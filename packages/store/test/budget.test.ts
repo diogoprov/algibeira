@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -25,6 +25,8 @@ describe("budget_cell", () => {
     const path = join(mkdtempSync(join(tmpdir(), "fin-store-")), "FinApp", "finapp.db");
     openStore(path).close();
     expect(existsSync(path)).toBe(true);
+    // Os bytes 24 a 27 do arquivo contam as gravações. Uma por tabela levava segundos no Windows.
+    expect(readFileSync(path).readUInt32BE(24)).toBeLessThanOrEqual(2);
   });
 
   it("migra banco do M1: adiciona status e marca o Orçamento Vivo como projetado", () => {

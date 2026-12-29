@@ -1,4 +1,4 @@
-# Compila, confere o estilo e testa cada PR. Os testes que leem arquivos reais são pulados aqui.
+# Compila, confere o estilo e testa cada PR, no Linux e no Windows. Os testes que leem arquivos reais são pulados aqui.
 name: Testes
 
 on:
@@ -9,7 +9,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # um sistema falhar não esconde o resultado do outro
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

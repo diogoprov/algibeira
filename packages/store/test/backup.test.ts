@@ -18,13 +18,16 @@ it("copia o banco uma vez por dia, mesmo com ele aberto e com sobra de cópia in
   const db = openStore(path);
   addInstitution(db, "Banco Fictício", "bank");
   const copy = dailyBackup(path, "2099-01-01")!;
-  expect(listInstitutions(openStore(copy))).toEqual(listInstitutions(db));
+  const copied = openStore(copy);
+  expect(listInstitutions(copied)).toEqual(listInstitutions(db));
+  copied.close(); // o Windows não apaga arquivo em uso
   writeFileSync(copy, "não refazer");
   expect(dailyBackup(path, "2099-01-01")).toBe(copy);
   expect(readFileSync(copy, "utf8")).toBe("não refazer");
   writeFileSync(join(dir, "backup", "auto-2099-01-02.db.parcial"), "lixo");
   dailyBackup(path, "2099-01-02");
   expect(readdirSync(join(dir, "backup")).filter((f) => f.endsWith(".db"))).toEqual(["auto-2099-01-01.db", "auto-2099-01-02.db"]);
+  db.close();
 });
 
 it("leva a cópia para outra pasta uma vez só; sem a pasta de cima (iCloud desligado), não faz nada", async () => {
@@ -41,7 +44,7 @@ it("leva a cópia para outra pasta uma vez só; sem a pasta de cima (iCloud desl
 
 it("falha quando não consegue gravar a cópia", async () => {
   const path = join(dir, "x.db");
-  openStore(path);
+  openStore(path).close();
   writeFileSync(join(dir, "backup"), "um arquivo no lugar da pasta");
   expect(() => dailyBackup(path, "2099-01-01")).toThrow();
   mkdirSync(join(dir, "icloud"));
