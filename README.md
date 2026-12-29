@@ -14,11 +14,21 @@ investimentos e dívidas em um só lugar, no seu computador.
 
 As imagens usam **dados fictícios**.
 
-![Início: sobra do mês, para onde foi o dinheiro e a sobra de cada mês](assets/telas/inicio.png)
+**Início:** sobra do mês, para onde foi o dinheiro e a sobra de cada mês.
 
-| Planilha | Planejar | Investimentos |
-|:---:|:---:|:---:|
-| [![Planilha: valor de cada categoria, mês a mês](assets/telas/planilha.png)](assets/telas/planilha.png) | [![Planejar: sobra projetada para dois anos e onde dá para cortar](assets/telas/planejar.png)](assets/telas/planejar.png) | [![Investimentos: patrimônio, carteira por instituição e divisão por classe](assets/telas/investimentos.png)](assets/telas/investimentos.png) |
+![Tela Início](assets/telas/inicio.png)
+
+**Planilha:** valor de cada categoria, mês a mês.
+
+![Tela Planilha](assets/telas/planilha.png)
+
+**Planejar:** sobra projetada para dois anos e onde dá para cortar.
+
+![Tela Planejar](assets/telas/planejar.png)
+
+**Investimentos:** patrimônio, carteira por instituição e divisão por classe.
+
+![Tela Investimentos](assets/telas/investimentos.png)
 
 ## O que faz
 
@@ -54,6 +64,20 @@ Mantenha o nome original dos arquivos da XP e do Itaú: a data sai dele.
 
 ## Instalar
 
+### No Mac, pelo arquivo pronto
+
+Para Mac com Apple Silicon (M1 ou mais novo) e macOS 14 ou mais novo. Não precisa de Node.
+
+1. Baixe o `.dmg` da [versão mais recente](https://github.com/diogoprov/algibeira/releases/latest).
+2. Abra o arquivo e arraste o FinApp para **Aplicativos**.
+3. Abra o FinApp. O macOS bloqueia a primeira abertura, porque o app não tem a assinatura da Apple.
+4. Em **Ajustes do Sistema > Privacidade e Segurança**, role até o aviso sobre o FinApp e clique em **Abrir Mesmo Assim**.
+
+O banco é criado vazio em `~/FinApp/finapp.db`; comece pela tela **Importar**. Para atualizar, feche o app e repita os passos com a versão
+nova: seus dados ficam fora do app e continuam lá.
+
+### Pelo código
+
 Precisa do [Node.js](https://nodejs.org) 24 ou mais novo.
 
 ```bash
@@ -62,7 +86,7 @@ npm run build
 npm run server
 ```
 
-Abra <http://127.0.0.1:4317>. O banco é criado vazio em `~/FinApp/finapp.db`; comece pela tela **Importar**.
+Abra <http://127.0.0.1:4317>. O banco é criado vazio em `~/FinApp/finapp.db`, o mesmo que o app do Mac usa.
 
 No Mac com Apple Silicon e macOS 14 ou mais novo, `npm run app` monta o `FinApp.app` em `/Applications`. O app pronto leva tudo dentro dele
 (cerca de 190 MB) e não depende desta pasta nem do Node instalado. A montagem precisa das ferramentas de linha de comando do Xcode e, na
@@ -81,8 +105,6 @@ Criar uma tag como `v1.2.3` na `main` faz o GitHub testar o código, montar o ap
 git tag v1.2.3
 git push origin v1.2.3
 ```
-
-O app não tem a assinatura da Apple. Ao abrir pela primeira vez um `.dmg` baixado, o macOS bloqueia: libere em **Ajustes > Privacidade e Segurança**.
 
 ## Seus dados
 
