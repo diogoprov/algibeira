@@ -9,6 +9,7 @@ testes novos; **G** = várias entregas.
 
 - Orçamento por categoria e mês, com realizado separado de projetado.
 - Importação de faturas, extratos e posições de investimento, com prévia antes de gravar. Vários arquivos de uma vez, um por vez na tela.
+- Lista, no Início, das faturas, extratos e saldos que faltam para fechar o mês.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
 - Relatório anual e resumo para o Imposto de Renda.
@@ -19,8 +20,7 @@ testes novos; **G** = várias entregas.
 
 | Item | Por quê | Tamanho | Pronto quando |
 |---|---|---|---|
-| **Lista do fechamento** | Saber quais faturas, extratos e saldos ainda faltam no mês | M | O Início mostra o que falta para o mês fechar |
-| Pasta de entrada | Hoje é preciso arrastar cada arquivo para o app | G | Um arquivo colocado na pasta aparece no app para revisar, e o original não muda |
+| **Pasta de entrada** | Hoje é preciso arrastar cada arquivo para o app | G | Um arquivo colocado na pasta aparece no app para revisar, e o original não muda |
 
 A pasta de entrada depende de uma decisão: gravar sem clique quando a soma confere, ou manter a confirmação de hoje.
 

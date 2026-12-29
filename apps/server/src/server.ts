@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { comparableServices, DebtError, type Decision, DECISIONS, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
+  closingList,
   addAccount,
   addCategory,
   addInstitution,
@@ -238,6 +239,8 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
       }
       const invoices = req.method === "GET" ? /^\/invoices\/open\?on=(\d{4}-\d{2}-\d{2})$/.exec(req.url ?? "") : null;
       if (invoices) return send(res, 200, openInvoices(db, invoices[1]!).map((i) => ({ ...i, amount: i.amount.amount.toFixed(2) })));
+      const closing = req.method === "GET" ? /^\/closing\/(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(req.url ?? "") : null;
+      if (closing) return send(res, 200, closingList(db, closing[1]!));
       if (req.method === "GET" && req.url === "/rules") return send(res, 200, loadRules(db));
       // Um valor mensal esperado: cria (id null), troca ou remove; devolve a lista nova.
       if (req.method === "POST" && req.url === "/rules") {
