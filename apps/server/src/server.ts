@@ -114,9 +114,12 @@ async function sendPage(res: ServerResponse, webDir: string, url: string): Promi
   res.end(body);
 }
 
+// Onde a cópia de segurança de hoje falhou.
+export type BackupPlace = "mac" | "icloud";
+
 // webDir: pasta das telas. Os dados respondem com ou sem /api na frente (o Vite tira o prefixo).
-// inbox: pasta de entrada. ask: pergunta ao modelo local; os testes trocam.
-export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel, inbox?: string): Server {
+// inbox: pasta de entrada. failedBackups: main.ts preenche, e a do iCloud pode chegar com o servidor já aberto. ask: pergunta ao modelo local; os testes trocam.
+export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel, inbox?: string, failedBackups: readonly BackupPlace[] = []): Server {
   return createServer(async (req, res) => {
     if (!hostAllowed(req)) return send(res, 403, { error: "host não permitido" });
     if (req.method !== "GET" && !writeAllowed(req)) return send(res, 403, { error: "origem não permitida" });
@@ -135,6 +138,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         }
         return send(res, 201, addInstitution(db, body.name, body.kind));
       }
+      if (req.method === "GET" && req.url === "/backup") return send(res, 200, { failed: failedBackups });
       // Pasta de entrada: a lista e o arquivo, que a tela trata como se tivesse sido solto nela.
       if (req.method === "GET" && inbox && req.url === "/inbox") return send(res, 200, { path: shortPath(inbox), files: await listInbox(db, inbox) });
       if (req.method === "GET" && inbox && req.url?.startsWith("/inbox/file?")) {

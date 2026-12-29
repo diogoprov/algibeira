@@ -26,11 +26,16 @@ export function dailyBackup(dbPath: string, day = today()): string | null {
 
 export const ICLOUD_BACKUP = join(homedir(), "Library/Mobile Documents/com~apple~CloudDocs/FinApp");
 
-// Leva a cópia do dia para outra pasta (iCloud Drive), se ainda não estiver lá. A pasta de cima tem de
-// existir: sem iCloud ativo, falha em vez de criar uma pasta que ninguém sincroniza. Assíncrona porque
+// Leva a cópia do dia para outra pasta (iCloud Drive), se ainda não estiver lá. Sem a pasta de cima
+// (iCloud Drive desligado), não faz nada, em vez de criar uma pasta que ninguém sincroniza. Assíncrona porque
 // o macOS pode parar aqui para pedir permissão, e as telas não podem travar junto.
 export async function copyBackup(copy: string, folder: string): Promise<void> {
-  await access(dirname(folder));
+  try {
+    await access(dirname(folder));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw e;
+  }
   await mkdir(folder, { recursive: true });
   const target = join(folder, basename(copy));
   if (await access(target).then(() => true, () => false)) return;

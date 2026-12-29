@@ -16,6 +16,28 @@ export async function read<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
+// Lê `path` e relê quando `version` muda ou a pessoa volta ao app, que é quando pode haver novidade.
+export function useFresh<T>(path: string, version?: unknown): { value: T | null; error: boolean } {
+  const [value, setValue] = useState<T | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      void read<T>(path).then((next) => {
+        if (!active) return;
+        setValue(next);
+        setError(false);
+      }, () => active && setError(true));
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", load);
+    };
+  }, [path, version]);
+  return { value, error };
+}
+
 // Patrimônio = investimentos + contas correntes + bens − dívidas, no último mês com saldo investido completo.
 // `version` muda quando os dados do ano mudam: relê os saldos.
 export function useNetWorth({ invested, year, month, version }: { invested: string; year: number; month: number; version: unknown }) {

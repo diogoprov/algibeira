@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -26,7 +26,7 @@ it("copia o banco uma vez por dia, mesmo com ele aberto e com sobra de cópia in
   expect(readdirSync(join(dir, "backup")).filter((f) => f.endsWith(".db"))).toEqual(["auto-2099-01-01.db", "auto-2099-01-02.db"]);
 });
 
-it("leva a cópia para outra pasta uma vez só, e falha se a pasta de cima não existe", async () => {
+it("leva a cópia para outra pasta uma vez só; sem a pasta de cima (iCloud desligado), não faz nada", async () => {
   const copy = join(dir, "auto-2099-01-01.db");
   writeFileSync(copy, "um");
   await copyBackup(copy, join(dir, "nuvem"));
@@ -34,6 +34,16 @@ it("leva a cópia para outra pasta uma vez só, e falha se a pasta de cima não 
   await copyBackup(copy, join(dir, "nuvem"));
   expect(readdirSync(join(dir, "nuvem"))).toEqual(["auto-2099-01-01.db"]);
   expect(readFileSync(join(dir, "nuvem", "auto-2099-01-01.db"), "utf8")).toBe("um");
-  await expect(copyBackup(copy, join(dir, "sem-icloud", "FinApp"))).rejects.toThrow();
+  await copyBackup(copy, join(dir, "sem-icloud", "FinApp"));
   expect(existsSync(join(dir, "sem-icloud"))).toBe(false);
+});
+
+it("falha quando não consegue gravar a cópia", async () => {
+  const path = join(dir, "x.db");
+  openStore(path);
+  writeFileSync(join(dir, "backup"), "um arquivo no lugar da pasta");
+  expect(() => dailyBackup(path, "2099-01-01")).toThrow();
+  mkdirSync(join(dir, "icloud"));
+  writeFileSync(join(dir, "icloud", "FinApp"), "um arquivo no lugar da pasta");
+  await expect(copyBackup(path, join(dir, "icloud", "FinApp"))).rejects.toThrow();
 });

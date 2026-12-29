@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BackupNotice } from "./BackupNotice";
 import { Debts } from "./Debts";
 import { addMonths, formatBRL, MONTH_ABBR, projectionYears, type RecurringRule, today } from "@finapp/core";
 import { type ExpectedInflation, inflationByYear, withExpected } from "./annualReport";
@@ -154,6 +155,7 @@ export function App() {
       {ready && view === "planejar" && <Plan onChanged={onChanged} toGoals={target === "metas"} />}
       {ready && view === "extratos" && <Statements onChanged={onChanged} onGo={follow} />}
       {(byYear || view === "inicio" || !ready) && error && <p role="alert">{error}</p>}
+      {view === "inicio" && <BackupNotice />}
       {view === "inicio" && data && <Home year={year} month={month} data={data.expected} onMonth={setPicked} onGo={follow} firstUse={year === THIS_YEAR && firstYear === THIS_YEAR} />}
       {view === "investimentos" && data && <Investments year={year} data={data.expected} onRates={refresh} onGo={follow} />}
       {view === "relatorio" && data && <Report data={data.grid} expected={data.expected} month={month} onMonth={setPicked} onGo={follow} />}
