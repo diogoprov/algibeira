@@ -14,7 +14,8 @@ const REVERSAL = "REV JUROS PROJETADOS";
 const ORIGIN = /^Valor e símbolo da moeda de origem: ([\d.]+,\d{2}) ([A-Z]{3})/;
 
 export function parseInterFatura(raw: readonly string[]): Invoice {
-  const text = raw.map((l) => l.replace(/R\$ ?/g, "R$ ")); // o PDF às vezes cola o valor no "R$"
+  // O PDF às vezes cola o valor no "R$" ou põe espaços no meio dele ("R$ 123, 4 5").
+  const text = raw.map((l) => l.replace(/R\$ ?/g, "R$ ").replace(/(?<=R\$ )[\d.,][\d., ]*$/, (v) => v.replaceAll(" ", "")));
   const header = text.map((l) => HEADER.exec(l)).find((m) => m !== null);
   if (!header) throw new Error("o PDF não é uma fatura do cartão Inter");
   const total = parseBRL(header[4]!);
