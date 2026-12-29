@@ -44,6 +44,20 @@ Também faltam:
 - Primeiro uso guiado. Os pontos de partida no Início já existem; falta acompanhar o que foi feito. (M)
 - Mais bancos, para faturas e para extratos sem OFX. Cada leitor novo precisa de um arquivo de exemplo anonimizado. (M por banco)
 
+### Windows
+
+Cálculos, leitores de arquivo, banco, servidor e telas devem servir como estão; isso ainda não foi testado no Windows. Em ordem:
+
+| Passo | O que fazer | Tamanho |
+|---|---|---|
+| 1. Testes no Windows | Rodar os testes atuais em uma máquina Windows do GitHub, a cada PR, para ver o que quebra | P |
+| 2. Ajustes | Caminhos com `\`, textos que citam o Mac e a cópia do iCloud, que poderia ir para o OneDrive | P |
+| 3. Janela | Reescrever em C#, com o WebView2, a janela que no Mac é em Swift: ligar e desligar o servidor, imprimir e escolher arquivos | M |
+| 4. Instalador | Juntar Node, servidor e telas em um `.exe`, com ícone e atalho, testado e publicado pelo GitHub a cada versão | M |
+| 5. Teste com uma pessoa | Conferir janela, impressão e importação em um computador com Windows | P |
+
+Sem assinatura digital paga, o Windows deve mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
+
 ## Fora do plano
 
 - Conexão com bancos e senhas bancárias: o app lê arquivos que você baixa.
