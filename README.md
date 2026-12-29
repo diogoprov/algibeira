@@ -12,11 +12,29 @@ investimentos e dívidas em um só lugar, no seu computador.
 
 ## Como é
 
-As imagens usam **dados fictícios**.
+As imagens usam **dados fictícios** e mostram o código atual. A versão 0.3.0, a mais recente para baixar, ainda não tem os próximos
+vencimentos, os velocímetros, a lista do que falta no mês, a pasta de entrada, o OFX nem o botão "corrigir" dos extratos. Para usar tudo
+isso agora, instale [pelo código](#pelo-código).
 
-**Início:** sobra do mês, para onde foi o dinheiro e a sobra de cada mês.
+**Início:** sobra do mês, arquivos esperando revisão e o que falta importar para fechar o mês.
 
 ![Tela Início](assets/telas/inicio.png)
+
+**Próximos vencimentos:** o que entra e sai em 30 dias e o saldo depois de cada item. O app avisa o primeiro dia em que falta dinheiro.
+
+![Lista de próximos vencimentos, com aviso do dia em que falta dinheiro](assets/telas/vencimentos.png)
+
+**Metas:** um velocímetro por meta. A cor forte é o que já foi gasto; a clara, o que ainda é previsão.
+
+![Velocímetros das metas de custos fixos](assets/telas/metas.png)
+
+**Importar:** arquivos soltos na tela ou salvos na pasta de entrada, inclusive OFX. Cada um tem prévia e só entra quando você grava.
+
+![Tela Importar, com a prévia de um extrato OFX](assets/telas/importar.png)
+
+**Extratos:** cada lançamento da conta é ligado ao valor que já está no orçamento. Se o app ligar errado, você corrige.
+
+![Tela Extratos](assets/telas/extratos.png)
 
 **Planilha:** valor de cada categoria, mês a mês.
 
@@ -50,6 +68,40 @@ Em **Planejar**, a análise separa cobranças que se repetem todo mês, gastos q
 Marque um item para ver quanto ele muda na projeção. O app vê a cobrança, não o uso: a decisão é sua.
 
 No pé do menu, escolha entre modo claro, escuro ou automático (o padrão, que segue o sistema). A impressão usa sempre as cores claras.
+
+## Comparação com outros apps
+
+Lemos as páginas oficiais em 29/12/2026, sem testar os apps. Preços e funções mudam: confira no site de cada um.
+"Não achamos" quer dizer que as páginas lidas não falam do assunto, não que a função não exista.
+
+| App | Preço | Onde ficam os dados | Como os dados entram | Previsão | Investimentos e Imposto de Renda (IR) |
+|---|---|---|---|---|---|
+| **FinApp** | Grátis, código aberto | No seu computador, sem conta | Arquivos do banco: PDF, CSV, XLSX e OFX | Saldo dia a dia por 30 dias; projeção de dois anos com faixa provável e cenários | Rentabilidade, divisão por classe, FUNPRESP e apoio ao IR |
+| [Jabuti](https://github.com/lgili/jabuti) | Grátis, código aberto | No seu computador, sem conta | OFX, CSV, arquivos da B3, notas de corretagem e Open Finance opcional | Calendário de contas de 30 dias | Rentabilidade ao lado do CDI e do Ibovespa, e IR |
+| [Lume](https://uselume.app.br/) | Grátis, código aberto | No seu computador, sem cadastro online | Digitação; OFX e CSV estão planejados | Saldo previsto com os lançamentos futuros | Carteira pelo custo e planilha de IR para o contador |
+| [Actual Budget](https://actualbudget.org/) | Grátis, código aberto | No seu computador ou em um servidor seu | OFX, CSV e outros; [bancos brasileiros pela Pluggy](https://actualbudget.org/docs/advanced/bank-sync), com servidor e credencial sua | Contas e receitas agendadas | Não achamos |
+| [Mobills](https://www.mobills.com.br/pricing/) | R$ 99,90 por ano | No sistema do serviço | [OFX](https://ajuda.mobills.com.br/artigo/360051606394-como-importar-os-arquivos-do-meu-banco-ofx-para-o-mobills.html) e sincronização com bancos | Previsão do mês | Não achamos |
+| [Organizze](https://www.organizze.com.br/planos) | R$ 39 a R$ 79 por mês; menos no plano anual | Não achamos | Digitação; Open Finance a partir do segundo plano | Não achamos | Investimentos pelo Open Finance; IR, não achamos |
+| [Meu Dinheiro](https://www.meudinheiroweb.com.br/pessoal/planos/) | Não achamos o valor; plano básico grátis por 12 meses | Não achamos | Open Finance, OFX, XLS e PDF, conforme o plano | Saldo projetado | Módulo de investimentos pago à parte; Carnê-Leão nos planos maiores |
+| [Pierre](https://pierre.com/) | Grátis com 1 banco; planos de R$ 39 e R$ 59 por mês | Não achamos | Open Finance | Não achamos; tem lembretes de pagamento | Visão consolidada; IR, não achamos |
+
+### Onde o FinApp se destaca
+
+- **Privacidade:** sem conta, sem senha de banco, sem intermediário e sem telemetria. Seus dados ficam em um arquivo seu. Jabuti, Lume e
+  Actual Budget também guardam os dados com você.
+- **Aviso antes de faltar dinheiro:** mostra o dia em que o saldo não cobre as contas, e não só o total do mês.
+- **Futuro com incerteza:** a projeção de dois anos traz uma faixa provável, calculada pela variação dos seus gastos.
+- **Amortizar ou investir:** compara as duas opções com os dados da sua dívida. Não achamos essa comparação nos outros.
+- **FUNPRESP:** lê o extrato detalhado da previdência do servidor público federal. Também não achamos isso nos outros.
+- **Extrato contra orçamento:** mostra o que está no extrato e falta no orçamento, e o contrário.
+- **Importação com prévia:** nenhum arquivo entra sem a sua confirmação, e nenhuma importação troca um valor que você digitou.
+
+### Quando outro app serve melhor
+
+- **Você quer atualização automática pelo banco:** no FinApp, você baixa os arquivos. Pierre, Organizze, Meu Dinheiro e Jabuti usam Open Finance.
+- **Você quer usar no celular:** o FinApp não tem app de celular. Mobills, Organizze, Meu Dinheiro, Pierre e Jabuti têm.
+- **Você divide as contas com alguém:** o FinApp é para uma pessoa. O Meu Dinheiro tem planos com mais usuários.
+- **Seu cartão não é XP, Itaú nem Inter:** o FinApp ainda não lê a fatura de outros bancos, só o extrato da conta em OFX.
 
 ## Arquivos aceitos
 
@@ -163,7 +215,7 @@ com esses arquivos e com o `esperado.json`, que diz o que cada um deve dar.
 
 ## Para outras pessoas usarem
 
-O que falta está no [roadmap](ROADMAP.md#3-para-outras-pessoas-usarem), junto com os próximos passos do app.
+O que falta está no [roadmap](ROADMAP.md#2-para-outras-pessoas-usarem), junto com os próximos passos do app.
 
 ## Apoiar o projeto
 
