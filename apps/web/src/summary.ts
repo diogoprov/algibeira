@@ -46,6 +46,14 @@ export interface MonthSummary {
   net: MonthTotal; // receita − despesa; NA se faltar uma das duas
 }
 
+// Quanto já aconteceu: o realizado e, no mês aberto, o que já foi comprado ou apareceu no extrato.
+export const doneTotal = (cells: readonly Cell[]): Decimal =>
+  sumCells(cells.flatMap((c) => (c.status === "realized" ? [c] : c.done === undefined ? [] : [{ ...c, amount: c.done }])));
+export function doneInMonth(data: BudgetResponse, month: number, kind: "income" | "expense"): string {
+  const ids = new Set(data.categories.filter((c) => c.kind === kind).map((c) => c.id));
+  return doneTotal(data.cells.filter((c) => c.month === month && ids.has(c.categoryId))).toString();
+}
+
 export interface Part {
   name: string;
   amount: string;

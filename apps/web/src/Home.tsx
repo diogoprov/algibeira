@@ -9,7 +9,7 @@ import { useWidth } from "./chart";
 import { useInbox } from "./inbox";
 import { ownedAndOwed } from "./netWorth";
 import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
-import { allProjected, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
+import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
 import { treemap } from "./treemap";
 import { reviewReason, type Txn } from "./transactionList";
 import { read, useNetWorth } from "./WealthCards";
@@ -20,13 +20,14 @@ import { read, useNetWorth } from "./WealthCards";
 export type Goto = "revisar" | "relatorio" | "investimentos" | "planejar" | "metas" | "importar" | "ajustes" | "dividas" | "extratos";
 const thousands = (v: string) => new Decimal(v).div(1000).toFixed(0);
 
-function Result({ s, prior }: { s: MonthSummary; prior: MonthSummary | undefined }) {
+function Result({ s, prior, done }: { s: MonthSummary; prior: MonthSummary | undefined; done: { income: string; expense: string } }) {
   const r = monthResult(s, prior);
   const change = r.change === null ? null : new Decimal(r.change);
   const { income, expense } = s;
-  const partial = ([["receita", income], ["despesa", expense]] as const)
-    .filter(([, t]) => t.projected && !allProjected(t))
-    .map(([name, t]) => `${brl(t.projectedAmount)} de ${name}`);
+  // No mês aberto, a barra e a frase separam o que já aconteceu do que é previsão.
+  const partial = s.net.projected && !(new Decimal(done.income).isZero() && new Decimal(done.expense).isZero());
+  const spent = Math.min(100, r.spent ?? 0);
+  const spentSoFar = !expense.projected ? spent : income.amount === null || new Decimal(income.amount).lte(0) ? 0 : Math.max(0, Math.min(spent, new Decimal(done.expense).div(income.amount).times(100).toNumber()));
   return (
     <section className="card hero" aria-label="Resultado do mês">
       <h2>{r.title}</h2>
@@ -37,12 +38,13 @@ function Result({ s, prior }: { s: MonthSummary; prior: MonthSummary | undefined
         )}
         {income.amount === null ? "Nenhuma receita lançada" : `${allIn(income.projected)} ${brl(income.amount)}`} e{" "}
         {expense.amount === null ? "nenhuma despesa lançada" : `${allOut(expense.projected)} ${brl(expense.amount)}`}.
-        {partial.length > 0 && ` Desse total, ainda são previsão ${partial.join(" e ")}.`}
+        {partial && ` Até agora: ${brl(done.income)} recebidos e ${brl(done.expense)} gastos. O resto é previsão.`}
       </p>
       {r.spent !== null && (
         <>
           <div className="meter" aria-hidden="true">
-            <span className="fill-expense" style={{ width: `${Math.min(100, r.spent)}%` }} />
+            {spentSoFar > 0 && <span className="fill-expense" style={{ width: `${spentSoFar}%` }} />}
+            {spent > spentSoFar && <span className="fill-expense is-projected" style={{ width: `${spent - spentSoFar}%` }} />}
             {r.spent < 100 && <span className="fill-income" style={{ flex: 1 }} />}
           </div>
           <div className="meter-labels"><span>Gastos: {r.spent}% da renda</span>{r.spent < 100 && <span>Sobra: {100 - r.spent}%</span>}</div>
@@ -196,6 +198,7 @@ function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number;
               {g.percent === null ? "nada lançado no mês" : g.over ? `${g.over} em ${brl(g.excess)}` : `${g.percent === g.realizedPercent ? "restam" : "devem restar"} ${brl(g.left)}`}
             </span>
             <span className="muted">{g.spent !== null && `${formatBRL(g.spent)} `}de {formatBRL(g.goal)}</span>
+            {g.spent !== null && g.percent !== g.realizedPercent && <span className="muted">já gasto: {formatBRL(g.done)}</span>}
           </li>
         ))}
       </ul>
@@ -339,7 +342,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   return (
     <>
       {error && <p role="alert">Não consegui ler os lançamentos, as metas, a projeção ou o que falta no mês.</p>}
-      <Result s={s} prior={summaries[month - 2]} />
+      <Result s={s} prior={summaries[month - 2]} done={{ income: doneInMonth(data, month, "income"), expense: doneInMonth(data, month, "expense") }} />
       {inboxCount > 0 && (
         <button className="card notice" onClick={() => onGo("importar")}>
           <span>{inboxCount} {inboxCount === 1 ? "arquivo" : "arquivos"} na pasta de entrada para revisar</span>

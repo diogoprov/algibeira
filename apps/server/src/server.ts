@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { comparableServices, DebtError, type Decision, DECISIONS, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, withPayment, withQuote } from "@finapp/core";
+import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -23,6 +23,7 @@ import {
   listInstitutions,
   loadCategories,
   loadGrid,
+  loadHappened,
   loadPlan,
   loadAssetValues,
   loadDebts,
@@ -364,6 +365,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
       if (budget) {
         // Grade de um ano. Valores vão como texto decimal exato; quem exibe arredonda.
         const year = Number(budget[1]);
+        const done = loadHappened(db);
         const cells = loadGrid(db)
           .filter((c) => c.year === year)
           .map((c) => ({
@@ -373,6 +375,8 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
             currency: c.amount.currency,
             provenance: c.provenance,
             status: c.status,
+            // Mês aberto: quanto do valor já aconteceu; o resto é previsão.
+            ...(c.status === "projected" && done.has(cellKey(c)) ? { done: done.get(cellKey(c))!.toString() } : {}),
           }));
         // Orçado congelado do ano (vazio se o ano não foi congelado).
         return send(res, 200, { year, categories: loadCategories(db), cells, plan: loadPlan(db, year) });

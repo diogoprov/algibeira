@@ -49,6 +49,10 @@ describe("withExpected", () => {
     expect(r.projected).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(r.summaries[0]!.balance.amount).toBe("1000");
   });
+  it("o que já aconteceu continua na célula quando o esperado é maior", () => {
+    const open = { ...cells, cells: cells.cells.map((c) => (c.month === 2 ? { ...c, amount: "20", done: "15" } : c)) };
+    expect(withExpected(open, rules, "2099-02").cells.find((c) => c.month === 2 && c.categoryId === id("expense", "Supermercado"))).toMatchObject({ amount: "60.00", done: "15" });
+  });
   it("sem meses abertos, nada muda", () => {
     expect(withExpected(cells, rules, "2100-01").cells).toEqual(cells.cells);
   });

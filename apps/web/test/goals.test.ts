@@ -20,6 +20,10 @@ describe("goalStatus", () => {
     const d = data([cell(1, "Energia", "40"), cell(1, "Água", "20", "projected")]);
     expect(goalStatus(d, goals, 1)[1]).toMatchObject({ over: "deve passar", excess: "10", percent: 120, realizedPercent: 80 });
     expect(goalStatus(d, goals, 1)[0]).toMatchObject({ over: null, left: "40", percent: 60, realizedPercent: 40 });
+    // Mês aberto: a parte já gasta de um valor projetado conta; se ela sozinha passa, já passou.
+    const open = data([{ ...cell(1, "Energia", "80", "projected"), done: "30" }, cell(1, "Água", "5", "projected")]);
+    expect(goalStatus(open, goals, 1)[1]).toMatchObject({ spent: "85", done: "30", percent: 170, realizedPercent: 60, over: "deve passar", excess: "35" });
+    expect(goalStatus(data([{ ...cell(1, "Energia", "80", "projected"), done: "60" }]), goals, 1)[1]).toMatchObject({ over: "passou", excess: "10" });
     expect(goalStatus(d, goals, 2)[1]).toMatchObject({ spent: null, percent: null, realizedPercent: null, over: null });
   });
   it("gasto que não se repete fica fora; grupo que não existe mais é ignorado", () => {

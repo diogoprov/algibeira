@@ -2,6 +2,7 @@ import { type BudgetCell, type Category, kindOf } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { isFixed } from "./freedom";
 import type { BudgetResponse } from "./grid";
+import { doneTotal } from "./summary";
 
 // Metas de custos fixos. "Fixo" é o mesmo da Liberdade financeira: a regra de cada categoria, em Ajustes. Resposta de GET /goals; `target` vazio = todos os custos fixos.
 export interface SpendingGoal {
@@ -15,6 +16,7 @@ export const fixedGroups = (categories: readonly Category[]) => [...new Set(cate
 export interface GoalStatus {
   target: string;
   goal: string;
+  done: string; // o que já aconteceu
   spent: string | null; // com as previsões; null = nada lançado no mês
   percent: number | null; // da meta, inteiro, com as previsões
   realizedPercent: number | null; // só o que já aconteceu
@@ -28,13 +30,13 @@ export function goalStatus(data: BudgetResponse, goals: readonly SpendingGoal[],
     const ids = new Set(data.categories.filter(inTarget(target)).map((c) => c.id));
     if (ids.size === 0) return []; // o grupo deixou de existir
     const cells = data.cells.filter((c) => c.month === month && ids.has(c.categoryId));
-    if (cells.length === 0) return [{ target, goal: amount, spent: null, percent: null, realizedPercent: null, over: null, excess: "0", left: amount }];
+    if (cells.length === 0) return [{ target, goal: amount, done: "0", spent: null, percent: null, realizedPercent: null, over: null, excess: "0", left: amount }];
     const add = (list: typeof cells) => list.reduce((s, c) => s.plus(c.amount), new Decimal(0));
-    const [spent, realized] = [add(cells), add(cells.filter((c) => c.status === "realized"))];
+    const [spent, realized] = [add(cells), doneTotal(cells)];
     const over = realized.gt(amount) ? "passou" : spent.gt(amount) ? "deve passar" : null;
     const percent = (v: Decimal) => v.div(amount).times(100).toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber();
     return [{
-      target, goal: amount, spent: spent.toString(), over,
+      target, goal: amount, done: realized.toString(), spent: spent.toString(), over,
       percent: percent(spent), realizedPercent: percent(realized),
       excess: over === null ? "0" : (over === "passou" ? realized : spent).minus(amount).toString(),
       left: over === null ? new Decimal(amount).minus(spent).toString() : "0",
