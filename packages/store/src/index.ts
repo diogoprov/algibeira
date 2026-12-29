@@ -2,6 +2,7 @@ export * from "./budget.js";
 export * from "./institutions.js";
 export * from "./schema.js";
 export * from "./closedMonth.js";
+export * from "./closing.js";
 export * from "./readers.js";
 export * from "./plan.js";
 export * from "./transactions.js";

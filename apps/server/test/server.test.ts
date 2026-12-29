@@ -156,6 +156,8 @@ describe("servidor local", () => {
     expect(await call("127.0.0.1", "GET", "/inflation")).toEqual({ status: 200, json: [] });
     expect(await call("127.0.0.1", "GET", "/first-year")).toMatchObject({ status: 200, json: { year: expect.any(Number) } });
     expect(await call("127.0.0.1", "GET", "/positions")).toEqual({ status: 200, json: [] });
+    expect(await call("127.0.0.1", "GET", "/closing/2099-01")).toEqual({ status: 200, json: [] });
+    expect((await call("127.0.0.1", "GET", "/closing/2099-13")).status).toBe(404);
     expect(await call("127.0.0.1", "GET", "/returns/2099")).toEqual({ status: 200, json: [] });
     expect((await call("127.0.0.1", "POST", "/rates/refresh")).status).toBe(403);
   });

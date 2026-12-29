@@ -197,6 +197,43 @@ function SurplusCard({ m }: { m: MonthlySurplus }) {
   );
 }
 
+// Resposta de GET /closing/:mes. missingFrom: primeiro dia sem extrato, ou dia 1º; null = nada falta.
+interface ClosingItem {
+  kind: "invoice" | "statement" | "balance";
+  account: string;
+  missingFrom: string | null;
+}
+const CLOSING_KIND = { invoice: "Fatura", statement: "Extrato", balance: "Saldo de investimento" };
+
+// O que falta importar ou preencher para o mês fechar.
+function ClosingCard({ list, month, onImport }: { list: ClosingItem[]; month: number; onImport: () => void }) {
+  const missing = list.filter((i) => i.missingFrom !== null);
+  const done = list.filter((i) => i.missingFrom === null);
+  const name = MONTH_NAME[month - 1]!;
+  const label = (i: ClosingItem) => `${CLOSING_KIND[i.kind]}: ${i.account}`;
+  if (list.length === 0) return null;
+  if (missing.length === 0) return <p className="muted small">Arquivos e saldos de {name}: nada falta.</p>;
+  return (
+    <Card title={`Falta para fechar ${name}`} sub="O app espera o que cada conta teve nos três meses anteriores. Se um cartão não teve fatura, não é preciso fazer nada.">
+      <ul className="queue">
+        {missing.map((i) => (
+          <li key={label(i)}>
+            {label(i)}
+            {i.missingFrom!.endsWith("-01") ? "" : <span className="muted"> · falta a partir de {i.missingFrom!.split("-").reverse().slice(0, 2).join("/")}</span>}
+          </li>
+        ))}
+      </ul>
+      {done.length > 0 && (
+        <details>
+          <summary>Já no app ({done.length})</summary>
+          <ul className="queue">{done.map((i) => <li key={label(i)}>{label(i)}</li>)}</ul>
+        </details>
+      )}
+      <div className="actions"><button onClick={onImport}>Importar arquivos</button></div>
+    </Card>
+  );
+}
+
 function NetWorthTile({ onOpen, ...props }: { invested: string; year: number; month: number; version: unknown; onOpen: () => void }) {
   const { n, error } = useNetWorth(props);
   if (error) return <p role="alert">Não consegui ler o patrimônio.</p>;
@@ -217,7 +254,19 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   const [pending, setPending] = useState(0);
   const [plan, setPlan] = useState<ReturnType<typeof baseProjection> | null>(null);
   const [goals, setGoals] = useState<SpendingGoal[] | null>(null);
+  const [closing, setClosing] = useState<{ period: string; list: ClosingItem[] } | null>(null);
   const [error, setError] = useState(false);
+  // Só mês encerrado: no mês em curso, faltar arquivo é o normal.
+  const period = `${year}-${String(month).padStart(2, "0")}`;
+  const ended = period < today().slice(0, 7);
+  useEffect(() => {
+    if (!ended) return;
+    let active = true;
+    read<ClosingItem[]>(`/closing/${period}`).then((list) => active && setClosing({ period, list }), () => active && setError(true));
+    return () => {
+      active = false;
+    };
+  }, [data, period, ended]);
   useEffect(() => {
     let active = true;
     Promise.all([read<Txn[]>("/transactions"), loadPlan(), read<SpendingGoal[]>("/goals")]).then(([txns, loaded, saved]) => {
@@ -262,8 +311,9 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   }));
   return (
     <>
-      {error && <p role="alert">Não consegui ler os lançamentos, as metas e a projeção.</p>}
+      {error && <p role="alert">Não consegui ler os lançamentos, as metas, a projeção ou o que falta no mês.</p>}
       <Result s={s} prior={summaries[month - 2]} />
+      {ended && closing?.period === period && <ClosingCard list={closing.list} month={month} onImport={() => onGo("importar")} />}
       {pending > 0 && (
         <button className="card notice" onClick={() => onGo("revisar")}>
           <span>{pending} {pending === 1 ? "lançamento" : "lançamentos"} para revisar</span>
