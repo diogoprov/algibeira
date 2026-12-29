@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { type Debt, debtBalance, formatBRL, MONTH_ABBR, MONTH_NAME, today } from "@finapp/core";
+import { send, useSave } from "./api";
 import { Empty, type Go } from "./Empty";
 import { FlowChart, FlowLegend } from "./figures";
 import type { BudgetResponse } from "./grid";
@@ -79,6 +80,53 @@ function Unusual({ data, summaries, onMonth }: { data: BudgetResponse; summaries
   );
 }
 
+// Meses com receita ou despesa muito baixa. "Está completo" encerra o aviso do mês, e dá para voltar atrás.
+function Incomplete({ year, months }: { year: number; months: number[] }) {
+  const [checked, setChecked] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { busy, error, save } = useSave();
+  useEffect(() => {
+    let active = true;
+    read<string[]>("/checked-months").then((list) => active && setChecked(list), () => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!checked && !failed) return null; // sem saber o que já foi conferido, o aviso piscaria
+  const key = (m: number) => `${year}-${String(m).padStart(2, "0")}`;
+  const open = months.filter((m) => !checked?.includes(key(m)));
+  const done = months.filter((m) => !open.includes(m));
+  const mark = (m: number, value: boolean) => void save(async () => setChecked((await send("/checked-months", { month: key(m), checked: value })) as string[]));
+  const list = (of: number[], label: string, value: boolean) => (
+    <ul>
+      {of.map((m) => (
+        <li key={m}>
+          {MONTH_NAME[m - 1]}
+          {checked && <button className="link keep no-print" disabled={busy} aria-label={`${label}: ${MONTH_NAME[m - 1]}`} onClick={() => mark(m, value)}>{label}</button>}
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="incomplete">
+      {open.length > 0 && (
+        <>
+          <p className="card-sub"><strong>Confira se falta algum lançamento.</strong> A receita ou a despesa ficou abaixo de um quarto do mês típico. Se faltar, o total do ano ainda muda.</p>
+          {list(open, "está completo", true)}
+        </>
+      )}
+      {done.length > 0 && (
+        <>
+          <p className="card-sub">Valores baixos que você já conferiu:</p>
+          {list(done, "desfazer", false)}
+        </>
+      )}
+      {failed && <p role="alert">Não consegui ler os meses já conferidos.</p>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function Annual({ data, onMonth }: { data: BudgetResponse; onMonth: (month: number) => void }) {
   const r = annualReport(data);
   const { year } = data;
@@ -96,7 +144,7 @@ function Annual({ data, onMonth }: { data: BudgetResponse; onMonth: (month: numb
           Os números somam a Planilha{data.cells.some((c) => c.provenance === "rule") && " e, nos meses ainda abertos, os valores esperados do Planejar"}, com empréstimos recebidos dentro da receita.
         </p>
         {r.projected.length > 0 && <p className="card-sub">Ainda com valores projetados: {names(r.projected)}.</p>}
-        {r.suspicious.length > 0 && <p className="card-sub"><strong>Confira: {names(r.suspicious)}.</strong> A receita ou a despesa ficou abaixo de um quarto do mês típico. Se faltar lançamento, o total do ano ainda muda.</p>}
+        {r.suspicious.length > 0 && <Incomplete year={year} months={r.suspicious} />}
         <FlowLegend />
         <FlowChart summaries={r.summaries} year={year} selected={0} />
         <div className="scroll-x">

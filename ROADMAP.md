@@ -15,7 +15,7 @@ testes novos; **G** = várias entregas.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
-- Relatório anual e resumo para o Imposto de Renda.
+- Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
 - Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita.
 
@@ -23,7 +23,6 @@ testes novos; **G** = várias entregas.
 
 | Item | Por quê | Tamanho |
 |---|---|---|
-| Botão "mês conferido" | Encerra o aviso de mês possivelmente incompleto | P |
 | Testes automáticos em cada PR | Hoje só rodam no computador de quem desenvolve | P |
 | Impedir que outra página abra o app dentro dela | Proteção simples que falta no servidor | P |
 
