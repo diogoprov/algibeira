@@ -18,3 +18,4 @@ export * from "./goals.js";
 export * from "./allocation.js";
 export * from "./theme.js";
 export * from "./backup.js";
+export * from "./inbox.js";

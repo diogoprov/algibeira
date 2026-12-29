@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { ImportBankFile } from "./ImportBankFile";
+import { openInboxFile, useInbox } from "./inbox";
 import { add, EMPTY, type FileState, go, next, type Queue, saved, stateOf, waiting } from "./importQueue";
 
-// Tela Importar: soltar (ou escolher) um ou mais arquivos, ver a prévia de cada um e só então gravar.
+// Tela Importar: soltar, escolher ou pegar da pasta de entrada um ou mais arquivos, ver a prévia de cada um e só então gravar.
 // O arquivo vai para o servidor local (127.0.0.1) e fica só em memória; o original não muda.
 
 const FILE_STATE: Record<FileState, string> = { open: "na tela", saved: "gravado", skipped: "não gravado", waiting: "na fila" };
@@ -13,6 +14,13 @@ export function Import({ onImported }: { onImported: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const drop = (files: File[]) => setQueue((q) => add(q, files));
   const file = queue.items[queue.current]?.file;
+  const { inbox, error } = useInbox(queue);
+  const [failed, setFailed] = useState<string | null>(null);
+  const fresh = inbox?.files.filter((f) => !queue.items.some((i) => i.file.name === f.name && i.file.lastModified === f.modified)) ?? [];
+  const review = () => {
+    setFailed(null);
+    Promise.all(fresh.map(openInboxFile)).then(drop, (e: unknown) => setFailed(e instanceof Error ? e.message : "Não consegui abrir os arquivos da pasta de entrada."));
+  };
 
   return (
     <>
@@ -41,6 +49,7 @@ export function Import({ onImported }: { onImported: () => void }) {
           Inter (.pdf). Extratos de conta: XP e Itaú (.pdf) e Inter (.csv). Extrato detalhado da FUNPRESP e
           extrato mensal da Global XP (.pdf). Posição detalhada da XP (.xlsx), com o nome original.
         </p>
+        {inbox && <p className="muted small">O que você salvar em {inbox.path} também aparece aqui. O app não muda nem apaga os arquivos.</p>}
         <input
           ref={input}
           type="file"
@@ -53,6 +62,17 @@ export function Import({ onImported }: { onImported: () => void }) {
           }}
         />
       </div>
+
+      {error && <p role="alert">Não consegui ler a pasta de entrada.</p>}
+      {failed && <p role="alert">{failed}</p>}
+      {fresh.length > 0 && (
+        <section className="card">
+          <h2>Na pasta de entrada ({fresh.length})</h2>
+          <p className="card-sub">Ainda não gravados. Para tirar um da lista sem gravar, tire o arquivo da pasta.</p>
+          <ul className="queue">{fresh.map((f) => <li key={f.name}>{f.name}</li>)}</ul>
+          <div className="actions"><button className="primary" onClick={review}>Revisar {fresh.length === 1 ? "arquivo" : "arquivos"}</button></div>
+        </section>
+      )}
 
       {queue.items.length > 1 && (
         <section className="card">

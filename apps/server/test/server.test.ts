@@ -274,6 +274,27 @@ describe("extratos", () => {
   });
 });
 
+describe("pasta de entrada", () => {
+  // ⚠️ Arquivo fictício, numa pasta temporária.
+  const dir = mkdtempSync(join(tmpdir(), "finapp-inbox-"));
+  writeFileSync(join(dir, "a b.csv"), "oi");
+  const app = createApp(db, undefined, undefined, dir);
+  let base = "";
+  beforeAll(async () => {
+    base = `http://127.0.0.1:${await listen(app, 0)}`;
+  });
+  afterAll(() => {
+    app.close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it("lista e entrega o arquivo; o que não está nela dá 404", async () => {
+    expect(await (await fetch(`${base}/api/inbox`)).json()).toEqual({ path: dir, files: [{ name: "a b.csv", modified: expect.any(Number) }] });
+    expect(await (await fetch(`${base}/api/inbox/file?nome=a%20b.csv`)).text()).toBe("oi");
+    expect((await fetch(`${base}/api/inbox/file?nome=..%2Ffinapp.db`)).status).toBe(404);
+  });
+});
+
 // ⚠️ Páginas fictícias, numa pasta temporária.
 describe("telas", () => {
   const dir = mkdtempSync(join(tmpdir(), "finapp-web-"));

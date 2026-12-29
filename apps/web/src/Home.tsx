@@ -6,6 +6,7 @@ import { brl, Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote,
 import { goalLabel, type GoalStatus, goalStatus, type SpendingGoal } from "./goals";
 import type { BudgetResponse } from "./grid";
 import { useWidth } from "./chart";
+import { useInbox } from "./inbox";
 import { ownedAndOwed } from "./netWorth";
 import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
 import { allProjected, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
@@ -251,6 +252,7 @@ function NetWorthTile({ onOpen, ...props }: { invested: string; year: number; mo
 }
 
 export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: number; month: number; data: BudgetResponse; firstUse: boolean; onMonth: (month: number) => void; onGo: (to: Goto) => void }) {
+  const inboxCount = useInbox(data).inbox?.files.length ?? 0;
   const [pending, setPending] = useState(0);
   const [plan, setPlan] = useState<ReturnType<typeof baseProjection> | null>(null);
   const [goals, setGoals] = useState<SpendingGoal[] | null>(null);
@@ -313,6 +315,12 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
     <>
       {error && <p role="alert">Não consegui ler os lançamentos, as metas, a projeção ou o que falta no mês.</p>}
       <Result s={s} prior={summaries[month - 2]} />
+      {inboxCount > 0 && (
+        <button className="card notice" onClick={() => onGo("importar")}>
+          <span>{inboxCount} {inboxCount === 1 ? "arquivo" : "arquivos"} na pasta de entrada para revisar</span>
+          <span className="go">Revisar</span>
+        </button>
+      )}
       {ended && closing?.period === period && <ClosingCard list={closing.list} month={month} onImport={() => onGo("importar")} />}
       {pending > 0 && (
         <button className="card notice" onClick={() => onGo("revisar")}>

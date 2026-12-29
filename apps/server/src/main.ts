@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { copyBackup, dailyBackup, defaultDbPath, ICLOUD_BACKUP, openStore } from "@finapp/store";
+import { copyBackup, dailyBackup, defaultDbPath, ICLOUD_BACKUP, inboxDir, openStore } from "@finapp/store";
 import { createApp, HOST, listen } from "./server.js";
 
 const dbPath = defaultDbPath();
@@ -11,7 +11,7 @@ try {
 } catch {
   console.error("Não consegui fazer a cópia de segurança de hoje."); // o app abre mesmo assim
 }
-const server = createApp(openStore(dbPath), fileURLToPath(new URL("../../web/dist", import.meta.url)));
+const server = createApp(openStore(dbPath), fileURLToPath(new URL("../../web/dist", import.meta.url)), undefined, inboxDir(dbPath));
 const actual = await listen(server, port);
 // Aberto pelo FinApp.app: quando ele fecha (ou cai), a entrada padrão termina e o servidor sai junto.
 if (process.env.FINAPP_EXIT_WITH_PARENT) process.stdin.on("end", () => process.exit(0)).resume();
