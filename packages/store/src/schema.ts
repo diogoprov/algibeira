@@ -249,7 +249,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 25;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];

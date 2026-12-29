@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { copyBackup, dailyBackup, defaultDbPath, ICLOUD_BACKUP, inboxDir, openStore } from "@finapp/store";
+import { copyBackup, dailyBackup, defaultDbPath, ICLOUD_BACKUP, inboxDir, openStore, upgradeBackup } from "@finapp/store";
 import { type BackupPlace, createApp, HOST, listen } from "./server.js";
 
 const dbPath = defaultDbPath();
@@ -10,6 +10,7 @@ const failedBackups: BackupPlace[] = [];
 let copy: string | null = null;
 try {
   copy = dailyBackup(dbPath);
+  upgradeBackup(dbPath);
 } catch {
   failedBackups.push("mac");
   console.error("Não consegui fazer a cópia de segurança de hoje."); // o app abre mesmo assim

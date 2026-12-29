@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { today } from "@finapp/core";
+import { SCHEMA_VERSION } from "./schema.js";
 
 // Uma cópia do banco por dia, em backup/ ao lado dele, antes de qualquer migração. Nada é apagado.
 // Devolve o caminho da cópia do dia, ou null se ainda não há banco.
@@ -11,17 +12,36 @@ export function dailyBackup(dbPath: string, day = today()): string | null {
   const target = join(dirname(dbPath), "backup", `auto-${day}.db`);
   if (!existsSync(dbPath)) return null;
   if (existsSync(target)) return target;
-  mkdirSync(dirname(target), { recursive: true });
-  const partial = `${target}.parcial`;
-  rmSync(partial, { force: true }); // sobra de uma cópia interrompida
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
-    db.prepare("VACUUM INTO ?").run(partial);
+    writeCopy(db, target);
   } finally {
     db.close();
   }
-  renameSync(partial, target); // só aparece com o nome final quando está completa
   return target;
+}
+
+function writeCopy(db: DatabaseSync, target: string): void {
+  mkdirSync(dirname(target), { recursive: true });
+  const partial = `${target}.parcial`;
+  rmSync(partial, { force: true }); // sobra de uma cópia interrompida
+  db.prepare("VACUUM INTO ?").run(partial);
+  renameSync(partial, target); // só aparece com o nome final quando está completa
+}
+
+// Cópia do banco como está, se abrir com openStore for mudar o formato dele. À parte da cópia do dia,
+// que pode ter sido feita antes das últimas gravações.
+export function upgradeBackup(dbPath: string): void {
+  if (!existsSync(dbPath)) return;
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const { user_version: version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+    if (version >= SCHEMA_VERSION || !db.prepare("SELECT 1 FROM sqlite_master LIMIT 1").get()) return;
+    const now = new Date().toLocaleString("sv-SE").replace(/\D/g, ""); // AAAAMMDDHHMMSS
+    writeCopy(db, join(dirname(dbPath), "backup", `formato-${version}-${now}.db`));
+  } finally {
+    db.close();
+  }
 }
 
 export const ICLOUD_BACKUP = join(homedir(), "Library/Mobile Documents/com~apple~CloudDocs/FinApp");
