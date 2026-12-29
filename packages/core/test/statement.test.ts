@@ -140,6 +140,17 @@ describe("conferência do extrato com o orçamento", () => {
     expect(r.open).toEqual([[contrato, "1040.5", "40.5"], [energia, "20", "20"]]);
   });
 
+  it("corrigir o que o app ligou sozinho solta o valor do orçamento, e o lançamento certo pode ocupar o lugar", () => {
+    const wrong = line("Loja", "-50");
+    const right = line("Energia SA", "-49");
+    expect(run([wrong, right], [cell(energia, "50")]).status).toEqual([["budgeted", energia], ["pending", null]]);
+    const outside = { ...wrong, decision: "outside" as const };
+    expect(run([outside, right], [cell(energia, "50")])).toEqual({ status: [["outside", null], ["pending", null]], open: [[energia, "50", "50"]] });
+    expect(run([outside, right], [cell(energia, "49")]).status).toEqual([["outside", null], ["budgeted", energia]]);
+    const auto = [line("Pix enviado para FULANO DE TAL", "-10"), line("Pagamento Fatura", "-7"), line("Rendimento automático", "0.1")];
+    expect(run(auto.map((l) => ({ ...l, decision: "entry", categoryId: energia })), []).status).toEqual(auto.map(() => ["entry", energia]));
+  });
+
   it("só vira lançamento da grade o rendimento e o que o usuário mandou lançar", () => {
     const entries = statementEntries([
       line("Rendimento automático", "0.1"), line("Taxa", "-20", { decision: "entry", categoryId: energia }), line("Reembolso", "5", { decision: "entry", categoryId: energia }),

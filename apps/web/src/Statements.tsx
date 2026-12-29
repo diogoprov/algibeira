@@ -154,7 +154,7 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
       )}
       <footer>
         “Já no orçamento” só liga o lançamento ao valor que existe. “Falta lançar” soma o valor à categoria naquele mês.
-        “Fora do orçamento” serve para empréstimo e acerto entre pessoas.
+        “Fora do orçamento” serve para empréstimo e acerto entre pessoas. Se o app ligou um lançamento errado, use “corrigir”: a sua escolha vale mais que a dele.
       </footer>
     </>
   );
@@ -162,15 +162,27 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
 
 type Decide = (line: Line, decision: Decision | null, categoryId: string | null) => Promise<void>;
 
+// Escolha do usuário se desfaz; o que o app decidiu sozinho se corrige com uma escolha, que vence a dele.
 function Settled({ line, decide }: { line: Line; decide: Decide }) {
+  const [fixing, setFixing] = useState(false);
   return (
     <>
       {STATUS[line.status]}
       {line.categoryId && <span className="muted"> · {categoryById(line.categoryId)?.name}</span>}
-      {line.decision && (
+      {line.decision ? (
         <button className="link keep" onClick={() => void decide(line, null, null)}>
           desfazer
         </button>
+      ) : (
+        <button className="link keep" aria-expanded={fixing} onClick={() => setFixing(!fixing)}>
+          {fixing ? "cancelar" : "corrigir"}
+        </button>
+      )}
+      {fixing && !line.decision && (
+        <>
+          {line.status === "invoice" && <p className="muted small">As compras da fatura já entram pelo cartão. “Falta lançar” contaria de novo.</p>}
+          <Decide line={line} decide={(...choice) => decide(...choice).then(() => setFixing(false))} />
+        </>
       )}
     </>
   );
