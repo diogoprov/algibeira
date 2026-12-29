@@ -11,6 +11,7 @@ testes novos; **G** = várias entregas.
 - Importação de faturas, extratos e posições de investimento, com prévia antes de gravar. Vários arquivos de uma vez, um por vez na tela.
 - Lista, no Início, das faturas, extratos e saldos que faltam para fechar o mês.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
+- Cópia de segurança diária, com aviso no Início se falhar.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
 - Relatório anual e resumo para o Imposto de Renda.
@@ -21,7 +22,6 @@ testes novos; **G** = várias entregas.
 
 | Item | Por quê | Tamanho |
 |---|---|---|
-| Avisar na tela quando a cópia de segurança falhar | O aviso só sai no terminal, que o app do Mac não mostra | P |
 | Cópia antes de atualizar o formato do banco pela linha de comando | O servidor já faz; a CLI, não | P |
 | Corrigir na tela uma ligação automática errada no extrato | "Desfazer" só existe para escolhas do usuário | M |
 | Botão "mês conferido" | Encerra o aviso de mês possivelmente incompleto | P |

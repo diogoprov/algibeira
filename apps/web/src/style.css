@@ -233,7 +233,7 @@ button.link { font: inherit; color: var(--accent); background: none; border: 0; 
 .meter-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 5px; }
 button.card { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.card:hover { border-color: var(--accent); }
-.notice { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; font-size: 14px; border-color: var(--warn-line); background: var(--warn); }
+.notice { box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; font-size: 14px; border-color: var(--warn-line); background: var(--warn); }
 button.notice { font-size: 14px; }
 .go { color: var(--accent); font-weight: 600; white-space: nowrap; }
 /* Telas sem dados */

@@ -1,0 +1,13 @@
+import { useFresh } from "./WealthCards";
+
+// Aviso de cópia de segurança que falhou ao abrir o app (GET /backup).
+const MESSAGE = {
+  mac: "A cópia de segurança de hoje falhou. Veja se há espaço no disco e se a pasta FinApp/backup aceita arquivos.",
+  icloud: "A cópia de hoje ficou só neste Mac: não consegui levá-la para o iCloud. Veja se há espaço no iCloud e se o FinApp tem permissão para usá-lo.",
+};
+
+export function BackupNotice() {
+  const { value, error } = useFresh<{ failed: (keyof typeof MESSAGE)[] }>("/backup");
+  if (error) return <p role="alert">Não consegui saber se a cópia de segurança de hoje foi feita.</p>;
+  return value?.failed.map((place) => <p key={place} className="card notice" role="alert">{MESSAGE[place]} Para tentar de novo, feche e abra o FinApp.</p>);
+}

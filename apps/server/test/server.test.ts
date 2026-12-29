@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { findCategory, money } from "@finapp/core";
 import { openStore } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
-import { createApp, listen } from "../src/server.js";
+import { type BackupPlace, createApp, listen } from "../src/server.js";
 
 const db = openStore(":memory:");
 const server = createApp(db);
@@ -271,6 +271,21 @@ describe("extratos", () => {
 
   it("arquivo que não é extrato é devolvido para a tela tratar como fatura", async () => {
     expect((await call("127.0.0.1", "POST", "/import/statement", Buffer.from("a;b\n"), APP)).json).toEqual({ status: "not-statement" });
+  });
+});
+
+describe("cópia de segurança", () => {
+  it("diz qual cópia de hoje falhou, inclusive depois de o servidor abrir", async () => {
+    const failed: BackupPlace[] = [];
+    const app = createApp(db, undefined, undefined, undefined, failed);
+    const url = `http://127.0.0.1:${await listen(app, 0)}/api/backup`;
+    try {
+      expect(await (await fetch(url)).json()).toEqual({ failed: [] });
+      failed.push("icloud");
+      expect(await (await fetch(url)).json()).toEqual({ failed: ["icloud"] });
+    } finally {
+      app.close();
+    }
   });
 });
 

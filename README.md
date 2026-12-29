@@ -110,9 +110,10 @@ git push origin v1.2.3
 ## Seus dados
 
 - O servidor só aceita conexões do próprio computador (`127.0.0.1`).
-- A única conexão externa busca CDI, IPCA, dólar e inflação esperada (Focus) no Banco Central, só quando você clica. Nenhum dado seu é enviado.
+- A única conexão que o app faz com a internet busca CDI, IPCA, dólar e inflação esperada (Focus) no Banco Central, só quando você clica. Nenhum dado seu é enviado ao Banco Central.
 - Opcional: o botão "Procurar serviços parecidos" (Planejar) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
+- Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive ligado, leva a cópia também para a pasta FinApp do seu iCloud. O Início avisa se uma delas falhar.
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.
 - O `.gitignore` bloqueia bancos, planilhas, PDFs, CSVs e OFX. Confira o que vai enviar mesmo assim.
 
