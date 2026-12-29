@@ -1,6 +1,6 @@
 # Roadmap
 
-O que vem a seguir no FinApp, em ordem. Atualizado em 28/12/2026.
+O que vem a seguir no FinApp, em ordem. Atualizado em 29/12/2026.
 
 Tamanho: **P** = um ou dois arquivos; **M** = vários arquivos e
 testes novos; **G** = várias entregas.
@@ -8,7 +8,7 @@ testes novos; **G** = várias entregas.
 ## Pronto
 
 - Orçamento por categoria e mês, com realizado separado de projetado.
-- Importação de faturas, extratos e posições de investimento, com prévia antes de gravar.
+- Importação de faturas, extratos e posições de investimento, com prévia antes de gravar. Vários arquivos de uma vez, um por vez na tela.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
 - Relatório anual e resumo para o Imposto de Renda.
@@ -19,8 +19,7 @@ testes novos; **G** = várias entregas.
 
 | Item | Por quê | Tamanho | Pronto quando |
 |---|---|---|---|
-| **Importar vários arquivos de uma vez** | Hoje só o primeiro é lido, sem aviso | M | Soltar cinco arquivos mostra cinco prévias, e cada um só entra com confirmação |
-| Lista do fechamento | Saber quais faturas, extratos e saldos ainda faltam no mês | M | O Início mostra o que falta para o mês fechar |
+| **Lista do fechamento** | Saber quais faturas, extratos e saldos ainda faltam no mês | M | O Início mostra o que falta para o mês fechar |
 | Pasta de entrada | Hoje é preciso arrastar cada arquivo para o app | G | Um arquivo colocado na pasta aparece no app para revisar, e o original não muda |
 
 A pasta de entrada depende de uma decisão: gravar sem clique quando a soma confere, ou manter a confirmação de hoje.
