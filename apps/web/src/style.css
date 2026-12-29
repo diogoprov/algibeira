@@ -188,8 +188,9 @@ table.assets th:first-child { white-space: normal; text-align: left; }
 .legend-mean { display: inline-block; width: 2px; height: 10px; background: var(--ink); vertical-align: -1px; }
 .alerts { border-color: var(--warn-line); background: var(--warn); }
 .alerts h2 span { color: var(--warn-ink); }
-.alerts ul { margin: 0; padding-left: 18px; font-size: 13px; }
-.alerts li { margin: 3px 0; }
+.alerts ul, .incomplete ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.alerts li, .incomplete li { margin: 3px 0; }
+.incomplete ul { margin-bottom: 10px; }
 button.link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 
 /* Rosca */
@@ -348,7 +349,7 @@ nav[hidden] { display: none; }
 .decide button { font: inherit; font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
 .decide button:disabled { opacity: 0.5; cursor: default; }
 
-.txns .keep { margin-left: 8px; }
+.txns .keep, .incomplete .keep { margin-left: 8px; }
 
 /* Planejar */
 .scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; margin-top: 8px; }

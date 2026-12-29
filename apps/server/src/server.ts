@@ -6,6 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { comparableServices, DebtError, type Decision, DECISIONS, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
+  checkedMonths,
   closingList,
   addAccount,
   addCategory,
@@ -45,6 +46,7 @@ import {
   setAssetValue,
   setLineDecision,
   setManualCell,
+  setMonthChecked,
   setTransactionCategory,
   shortPath,
   type StoredRule,
@@ -272,6 +274,13 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
       if (rule) {
         deleteRule(db, Number(rule[1]));
         return send(res, 200, loadRules(db));
+      }
+      if (req.method === "GET" && req.url === "/checked-months") return send(res, 200, checkedMonths(db));
+      if (req.method === "POST" && req.url === "/checked-months") {
+        const { month, checked } = (await readJson(req)) as { month?: unknown; checked?: unknown };
+        if (typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || typeof checked !== "boolean") return send(res, 400, { error: "month (AAAA-MM) e checked são obrigatórios" });
+        setMonthChecked(db, month, checked);
+        return send(res, 200, checkedMonths(db));
       }
       if (req.method === "GET" && req.url === "/theme") return send(res, 200, { theme: loadTheme(db) });
       if (req.method === "POST" && req.url === "/theme") {

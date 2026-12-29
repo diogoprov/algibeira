@@ -274,6 +274,16 @@ describe("extratos", () => {
   });
 });
 
+it("mês conferido: marca e desfaz, só pelo app e só com mês válido", async () => {
+  const post = (body: unknown, headers = APP as Record<string, string>) => call("127.0.0.1", "POST", "/checked-months", body, headers);
+  expect((await post({ month: "2099-03", checked: true }, {})).status).toBe(403);
+  expect((await post({ month: "2099-13", checked: true })).status).toBe(400);
+  expect((await post({ month: "2099-03" })).status).toBe(400);
+  expect((await post({ month: "2099-03", checked: true })).json).toEqual(["2099-03"]);
+  expect((await call("127.0.0.1", "GET", "/checked-months")).json).toEqual(["2099-03"]);
+  expect((await post({ month: "2099-03", checked: false })).json).toEqual([]);
+});
+
 describe("cópia de segurança", () => {
   it("diz qual cópia de hoje falhou, inclusive depois de o servidor abrir", async () => {
     const failed: BackupPlace[] = [];
