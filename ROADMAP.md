@@ -18,13 +18,13 @@ testes novos; **G** = várias entregas.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
+- Testes automáticos no GitHub em cada PR.
 - Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita.
 
 ## 1. Confiança nos dados (próximo)
 
 | Item | Por quê | Tamanho |
 |---|---|---|
-| Testes automáticos em cada PR | Hoje só rodam no computador de quem desenvolve | P |
 | Impedir que outra página abra o app dentro dela | Proteção simples que falta no servidor | P |
 
 ## 2. Uso no dia a dia
