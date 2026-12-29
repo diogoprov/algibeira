@@ -20,15 +20,10 @@ testes novos; **G** = várias entregas.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
 - Testes automáticos no GitHub em cada PR.
+- Proteção para que outra página não abra o app dentro dela.
 - Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita.
 
-## 1. Confiança nos dados (próximo)
-
-| Item | Por quê | Tamanho |
-|---|---|---|
-| Impedir que outra página abra o app dentro dela | Proteção simples que falta no servidor | P |
-
-## 2. Uso no dia a dia
+## 1. Uso no dia a dia (próximo)
 
 | Item | Por quê | Tamanho |
 |---|---|---|
@@ -38,7 +33,7 @@ testes novos; **G** = várias entregas.
 | Aviso de assinatura que subiu de preço | O app já reconhece a cobrança mensal, mas não avisa quando o valor aumenta | P |
 | Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
 
-## 3. Para outras pessoas usarem
+## 2. Para outras pessoas usarem
 
 O app já abre sem Node instalado e o instalador sai em Releases, por enquanto só para Apple Silicon. Falta testá-lo em outro Mac.
 

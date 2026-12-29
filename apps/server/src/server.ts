@@ -128,6 +128,8 @@ export type BackupPlace = "mac" | "icloud";
 // inbox: pasta de entrada. failedBackups: main.ts preenche, e a do iCloud pode chegar com o servidor já aberto. ask: pergunta ao modelo local; os testes trocam.
 export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel, inbox?: string, failedBackups: readonly BackupPlace[] = []): Server {
   return createServer(async (req, res) => {
+    // Outra página não pode abrir o app dentro dela e levar o usuário a clicar sem ver onde.
+    res.setHeader("content-security-policy", "frame-ancestors 'none'");
     if (!hostAllowed(req)) return send(res, 403, { error: "host não permitido" });
     if (req.method !== "GET" && !writeAllowed(req)) return send(res, 403, { error: "origem não permitida" });
 
