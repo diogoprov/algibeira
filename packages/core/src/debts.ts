@@ -22,8 +22,8 @@ export interface Debt {
   quotes: PayoffQuote[];
 }
 
-// Hoje, no fuso do usuário (AAAA-MM-DD).
-export const today = (now = new Date()): string => now.toLocaleDateString("sv-SE", { timeZone: "America/Campo_Grande" });
+// Hoje, no fuso do computador (AAAA-MM-DD).
+export const today = (now = new Date()): string => now.toLocaleDateString("sv-SE");
 
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 const years = (from: string, to: string) => new Decimal(Math.max(0, days(from, to))).div(365);

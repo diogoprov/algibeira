@@ -41,7 +41,7 @@ async function readFocus(get: Get): Promise<{ year: number; percent: string; asO
 }
 
 export async function refreshRates(db: DatabaseSync, get: Get = download, now = new Date()): Promise<void> {
-  const today = now.toLocaleDateString("pt-BR", { timeZone: "America/Campo_Grande", day: "2-digit", month: "2-digit", year: "numeric" });
+  const today = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
   const thisYear = Number(today.slice(6));
   const from = Math.max(firstYear(db, now), thisYear - MAX_YEARS + 1);
   // As séries são lidas antes de gravar: ou entram todas, ou nenhuma.

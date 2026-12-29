@@ -8,7 +8,7 @@ import { openStore } from "../src/schema.js";
 import { firstYear } from "../src/transactions.js";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099), no formato que a API do Banco Central devolve.
-const now = new Date("2099-02-10T12:00:00Z");
+const now = new Date("2099-02-10T12:00:00");
 const answer = (cdi: unknown, usd: unknown) => {
   const urls: string[] = [];
   const get = async (url: string) => {

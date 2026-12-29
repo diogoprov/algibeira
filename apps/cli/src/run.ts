@@ -171,8 +171,8 @@ function congelarOrcado(args: string[], out: Out): number {
   const r = freezePlan(db, year, values.confirmar === true);
   db.close();
   if (r.status === "exists") {
-    const when = new Date(r.frozenAt).toLocaleString("pt-BR", { timeZone: "America/Campo_Grande" });
-    out(`Orçado de ${year} já congelado em ${when} (horário de Campo Grande), ${r.n} valores. Nada a fazer.`);
+    const when = new Date(r.frozenAt).toLocaleString("pt-BR");
+    out(`Orçado de ${year} já congelado em ${when}, ${r.n} valores. Nada a fazer.`);
     return 0;
   }
   if (r.cells.length === 0) {

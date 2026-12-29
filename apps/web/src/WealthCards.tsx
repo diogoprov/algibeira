@@ -233,7 +233,7 @@ export function RatesCard({ year, version, onRefresh }: { year: number; version:
     }
   }
 
-  const current = new Date().toLocaleDateString("en-CA", { timeZone: "America/Campo_Grande" }).slice(0, 7);
+  const current = today().slice(0, 7);
   const inYear = rates.filter((r) => r.month.startsWith(`${year}-`));
   const series = returnSeries(year, current, returns, rates);
   const usd = MONTH_ABBR.map((_, i) => inYear.find((r) => Number(r.month.slice(5)) === i + 1)?.usd ?? null);
