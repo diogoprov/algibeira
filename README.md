@@ -22,7 +22,8 @@ As imagens usam **dados fictícios**.
 
 ![Tela Planilha](assets/telas/planilha.png)
 
-**Planejar:** sobra projetada para dois anos e onde dá para cortar.
+**Planejar:** sobra projetada para dois anos e onde dá para cortar. A área clara é a faixa provável: quanto mais os gastos variam de um mês
+para o outro, mais larga ela fica.
 
 ![Tela Planejar](assets/telas/planejar.png)
 
