@@ -16,9 +16,11 @@ export interface GoalStatus {
   target: string;
   goal: string;
   spent: string | null; // com as previsões; null = nada lançado no mês
-  percent: number | null; // da meta, inteiro
+  percent: number | null; // da meta, inteiro, com as previsões
+  realizedPercent: number | null; // só o que já aconteceu
   over: "passou" | "deve passar" | null; // "deve passar": só com o que ainda é previsão
   excess: string; // quanto passa da meta; "0" se não passa
+  left: string; // quanto ainda cabe na meta, com as previsões; "0" se passa
 }
 
 export function goalStatus(data: BudgetResponse, goals: readonly SpendingGoal[], month: number): GoalStatus[] {
@@ -26,16 +28,25 @@ export function goalStatus(data: BudgetResponse, goals: readonly SpendingGoal[],
     const ids = new Set(data.categories.filter(inTarget(target)).map((c) => c.id));
     if (ids.size === 0) return []; // o grupo deixou de existir
     const cells = data.cells.filter((c) => c.month === month && ids.has(c.categoryId));
-    if (cells.length === 0) return [{ target, goal: amount, spent: null, percent: null, over: null, excess: "0" }];
+    if (cells.length === 0) return [{ target, goal: amount, spent: null, percent: null, realizedPercent: null, over: null, excess: "0", left: amount }];
     const add = (list: typeof cells) => list.reduce((s, c) => s.plus(c.amount), new Decimal(0));
     const [spent, realized] = [add(cells), add(cells.filter((c) => c.status === "realized"))];
     const over = realized.gt(amount) ? "passou" : spent.gt(amount) ? "deve passar" : null;
+    const percent = (v: Decimal) => v.div(amount).times(100).toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber();
     return [{
       target, goal: amount, spent: spent.toString(), over,
-      percent: spent.div(amount).times(100).toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber(),
+      percent: percent(spent), realizedPercent: percent(realized),
       excess: over === null ? "0" : (over === "passou" ? realized : spent).minus(amount).toString(),
+      left: over === null ? new Decimal(amount).minus(spent).toString() : "0",
     }];
   });
+}
+
+// Velocímetro: meia-volta de 0 a 150% da meta. Ponto a `r` do centro, com y para baixo, como no SVG.
+const GAUGE_MAX = 150;
+export function gaugePoint(percent: number, r: number): [number, number] {
+  const angle = Math.PI * (Math.max(0, Math.min(GAUGE_MAX, percent)) / GAUGE_MAX);
+  return [-r * Math.cos(angle), -r * Math.sin(angle)];
 }
 
 // Mês típico: mediana dos até 12 meses fechados mais recentes. Serve de referência ao escolher a meta; um mês
