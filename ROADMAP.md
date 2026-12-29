@@ -46,7 +46,7 @@ Também faltam:
 
 ### Windows
 
-Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows, sem mudar o código do app. As telas compilam, mas ninguém
+Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. As telas compilam, mas ninguém
 as abriu lá ainda. Falta, em ordem:
 
 | Passo | O que fazer | Tamanho |
