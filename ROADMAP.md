@@ -33,6 +33,8 @@ testes novos; **G** = várias entregas.
 |---|---|---|
 | Editar um valor direto na Planilha | Hoje só pela linha de comando | M |
 | Revisão da categoria "Outros" | Junta compras que não dizem o que são | P |
+| Vencimentos no calendário do celular | Exportar um arquivo `.ics` com os próximos vencimentos dá lembretes sem precisar de um app de celular | P |
+| Aviso de assinatura que subiu de preço | O app já reconhece a cobrança mensal, mas não avisa quando o valor aumenta | P |
 | Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
 
 ## 3. Para outras pessoas usarem
@@ -44,7 +46,8 @@ Assinatura da Apple: sem ela, o macOS bloqueia a primeira abertura até a pessoa
 Também faltam:
 
 - Primeiro uso guiado. Os pontos de partida no Início já existem; falta acompanhar o que foi feito. (M)
-- Mais bancos. Cada leitor novo precisa de um arquivo de exemplo anonimizado. (M por banco)
+- Extratos em OFX. Um leitor só abriria o app a outros bancos. Precisa de um arquivo de exemplo anonimizado. (M)
+- Mais bancos, para faturas e para extratos sem OFX. Cada leitor novo precisa de um arquivo de exemplo anonimizado. (M por banco)
 
 ## Fora do plano
 
