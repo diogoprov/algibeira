@@ -76,15 +76,28 @@ export function furthestBelow(rows: readonly ClassRow[]): ClassRow | null {
   return below.length === 0 ? null : below.reduce((a, b) => (new Decimal(b.gap!).gt(a.gap!) ? b : a));
 }
 
-// Cor de cada classe com valor (1 a 8, da paleta). As conhecidas têm cor fixa; as do usuário ocupam, em ordem
-// alfabética, as cores de conhecidas que não estão na carteira. Sem classe ou sem cor livre: null (cinza).
+// Cor de cada classe com valor (1 a 8, da paleta), para as oito maiores. As conhecidas têm cor fixa; as do usuário
+// ocupam, em ordem alfabética, as cores que sobram. As menores e o que não tem classe: null (cinza).
 export function classSlots(rows: readonly ClassRow[]): Map<string | null, number | null> {
   const held = rows.filter((r) => new Decimal(r.value).gt(0)).map((r) => r.className);
-  const free = KNOWN_CLASSES.flatMap((c, i) => (held.includes(c) ? [] : [i + 1]));
-  const own = held.filter((c) => c !== null && !KNOWN_CLASSES.includes(c)).sort((a, b) => a!.localeCompare(b!, "pt-BR"));
+  const colored = rows.filter((r) => r.className !== null && new Decimal(r.value).gt(0))
+    .sort((a, b) => new Decimal(b.value).comparedTo(a.value)).slice(0, KNOWN_CLASSES.length).map((r) => r.className);
+  const free = KNOWN_CLASSES.flatMap((c, i) => (colored.includes(c) ? [] : [i + 1]));
+  const own = colored.filter((c) => c !== null && !KNOWN_CLASSES.includes(c)).sort((a, b) => a!.localeCompare(b!, "pt-BR"));
   return new Map(held.map((c) => {
-    if (c === null) return [c, null];
+    if (c === null || !colored.includes(c)) return [c, null];
     const known = KNOWN_CLASSES.indexOf(c);
     return [c, known >= 0 ? known + 1 : (free[own.indexOf(c)] ?? null)];
   }));
+}
+
+// Fatias da pizza: as cinzas somadas numa só, para não haver duas fatias da mesma cor.
+export function classSlices(rows: readonly ClassRow[], slots: ReturnType<typeof classSlots>) {
+  const held = rows.filter((r) => new Decimal(r.value).gt(0));
+  const slice = (r: ClassRow) => ({ name: r.className ?? "Sem classe", amount: new Decimal(r.value).toFixed(2), slot: slots.get(r.className) ?? null });
+  const gray = held.filter((r) => !slots.get(r.className));
+  return [
+    ...held.filter((r) => slots.get(r.className)).map(slice),
+    ...(gray.length < 2 ? gray.map(slice) : [{ name: `Outras (${gray.length})`, amount: gray.reduce((s, r) => s.plus(r.value), new Decimal(0)).toFixed(2), slot: null }]),
+  ];
 }

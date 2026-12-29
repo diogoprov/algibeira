@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
 import { formatBRL } from "@finapp/core";
-import { type Allocation, allocationRows, type AssetClass, classedAssets, classSlots, defaultClass, furthestBelow, KNOWN_CLASSES } from "./allocation";
+import { type Allocation, allocationRows, type AssetClass, classedAssets, classSlices, classSlots, defaultClass, furthestBelow, KNOWN_CLASSES } from "./allocation";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
 import { brl, NegativeNote, Pie } from "./figures";
@@ -43,7 +43,8 @@ export function AllocationCard({ version, balances }: { version: unknown; balanc
   // Toda classe em uso entra com meta, mesmo zero, para ter a sua linha.
   const rows = allocationRows(assets, used.map((c) => ({ className: c, percent: typed(goals[c] ?? "") ?? "0" })));
   const slots = classSlots(rows);
-  const named = rows.map((r) => ({ name: r.className ?? "Sem classe", amount: r.value, slot: slots.get(r.className) ?? null }));
+  const named = rows.map((r) => ({ name: r.className ?? "Sem classe", amount: r.value }));
+  const slices = classSlices(rows, slots);
   const below = complete ? furthestBelow(rows) : null;
   const unclassed = assets.filter((a) => a.className === null).length;
   // Conta com saldo digitado e sem posição importada: o app não sabe os ativos dela.
@@ -88,7 +89,7 @@ export function AllocationCard({ version, balances }: { version: unknown; balanc
       {below && <p><strong>Mais longe da sua meta: {below.className}.</strong> {brl(below.gap)} abaixo.</p>}
       <form onSubmit={submit}>
         <div className="pie-row">
-        <Pie slices={named} label="Divisão da carteira por classe, hoje" />
+        <Pie slices={slices} label="Divisão da carteira por classe, hoje" />
         <div className="scroll-x">
           <table className="mini goals">
             <thead>
@@ -111,6 +112,7 @@ export function AllocationCard({ version, balances }: { version: unknown; balanc
           </table>
         </div>
         </div>
+        {slices.some((s) => s.name.startsWith("Outras (")) && <p className="card-sub">Em cinza, as classes menores, somadas numa fatia só no gráfico.</p>}
         <NegativeNote parts={named} />
         {!sum.isZero() && !complete && <p className="card-sub">As metas somam {comma(sum.toString())}%. Para ver a distância, precisam somar 100%.</p>}
         {complete && rows.some((r) => r.className !== null && r.goal === "0") && <p className="card-sub">Classe com a meta vazia conta como 0%.</p>}

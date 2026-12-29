@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allocationRows, classedAssets, classSlots, defaultClass, furthestBelow } from "../src/allocation";
+import { allocationRows, classedAssets, classSlices, classSlots, defaultClass, furthestBelow } from "../src/allocation";
 import type { AccountPosition } from "../src/netWorth";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099).
@@ -40,5 +40,14 @@ describe("divisão por classe", () => {
     ]);
     const many = Array.from({ length: 9 }, (_, i) => row(`Classe ${i + 1}`));
     expect(classSlots(many).get("Classe 9")).toBeNull();
+  });
+  it("com mais de oito classes, as maiores têm cores diferentes e as pequenas viram uma fatia só", () => {
+    const row = (className: string | null, value: string) => ({ className, value, percent: "0", goal: null, gap: null });
+    const rows = [row("Previdência Privada", "90"), row("Renda Fixa", "80"), row("Fundos de Investimentos", "70"), row("ETFs", "60"), row("Ações", "50"),
+      row("Tesouro Direto", "40"), row("UCITs", "30"), row("Fundos Imobiliários", "20"), row("COE", "4"), row("REIT", "3"), row(null, "2"), row("Vazia", "0")];
+    const slices = classSlices(rows, classSlots(rows));
+    expect(slices.map((s) => s.slot).slice(0, 8).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(slices.slice(8)).toEqual([{ name: "Outras (3)", amount: "9.00", slot: null }]);
+    expect(classSlices(rows.slice(0, 9), classSlots(rows.slice(0, 9))).at(-1)).toEqual({ name: "COE", amount: "4.00", slot: null }); // sozinha, mantém o nome
   });
 });
