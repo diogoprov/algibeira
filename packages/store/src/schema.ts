@@ -12,6 +12,7 @@ export function openStore(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA foreign_keys = ON;
+    BEGIN; -- todas as tabelas em uma gravação só
 
     CREATE TABLE IF NOT EXISTS institution (
       id   INTEGER PRIMARY KEY,
@@ -256,6 +257,7 @@ export function openStore(path: string): DatabaseSync {
       currency        TEXT NOT NULL DEFAULT 'BRL' CHECK (currency IN ('BRL', 'USD')),
       PRIMARY KEY (account, month, name)
     ) STRICT;
+    COMMIT;
   `);
   migrate(db);
   return db;
