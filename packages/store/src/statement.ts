@@ -7,11 +7,13 @@ import {
   isInterExtrato,
   isInvoicePayment,
   isItauExtrato,
+  isOfx,
   isXpExtrato,
   type Money,
   money,
   parseInterExtrato,
   parseItauExtrato,
+  parseOfx,
   parseXpExtrato,
   reconcile,
   type Statement,
@@ -31,6 +33,15 @@ export interface StatementFile {
   statement: Statement;
 }
 
+// OFX pode vir em Windows-1252, mesmo quando o cabeçalho diz outra coisa.
+function decode(bytes: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 // Tipo pelo conteúdo, não pelo nome (o Itaú baixa como "document.pdf"). null = não é extrato.
 export async function parseStatementFile(bytes: Buffer): Promise<StatementFile | null> {
   const fileHash = createHash("sha256").update(bytes).digest("hex");
@@ -40,7 +51,8 @@ export async function parseStatementFile(bytes: Buffer): Promise<StatementFile |
     if (isItauExtrato(rows)) return { fileHash, statement: parseItauExtrato(rows) };
     return null;
   }
-  const text = bytes.toString("utf8");
+  const text = decode(bytes);
+  if (isOfx(text)) return { fileHash, statement: parseOfx(text) };
   return isInterExtrato(text) ? { fileHash, statement: parseInterExtrato(text) } : null;
 }
 
@@ -58,16 +70,27 @@ function lineKeys(account: string, lines: readonly StatementLine[]): string[] {
 // Extratos podem se sobrepor: entra só o que falta. Se algo já gravado não está no arquivo novo, no
 // período que ele cobre, a leitura ou o banco mudou, e gravar contaria em dobro: recusa. O último
 // dia do arquivo fica de fora dessa conferência, porque pode ter sido emitido no meio do dia.
+// O OFX pode descrever o mesmo lançamento com outras palavras que o PDF ou o CSV do banco: entre um
+// e outro, vale a data com o valor.
+const OFX = " (OFX)";
 export function importStatement(db: DatabaseSync, file: StatementFile, commit: boolean) {
   if (db.prepare("SELECT 1 FROM import_batch WHERE file_hash = ?").get(file.fileHash)) return { status: "duplicate" as const };
-  const { account, holder, from, to, opening, lines } = file.statement;
+  const { account, holder, from, to, opening, lines, ofx } = file.statement;
   const keys = lineKeys(account, lines);
-  const stored = db.prepare("SELECT date, dedupe_key FROM statement_line WHERE account = ?").all(account) as { date: string; dedupe_key: string }[];
+  const stored = db.prepare("SELECT l.date, l.amount, l.dedupe_key, b.source FROM statement_line l JOIN import_batch b ON b.id = l.import_batch_id WHERE l.account = ?")
+    .all(account) as { date: string; amount: string; dedupe_key: string; source: string }[];
   const known = new Set(stored.map((r) => r.dedupe_key));
   const inFile = new Set(keys);
-  const fresh = lines.map((l, i) => ({ l, key: keys[i]! })).filter(({ key }) => !known.has(key));
-  const missing = stored.filter((r) => r.date >= from && r.date < to && !inFile.has(r.dedupe_key)).length;
-  const result = { account, from, to, inserted: fresh.length, unchanged: lines.length - fresh.length, missing };
+  const unseen = stored.filter((r) => !inFile.has(r.dedupe_key));
+  const fresh = lines.map((l, i) => ({ l, key: keys[i]! })).filter(({ l, key }) => {
+    if (known.has(key)) return false;
+    const same = unseen.findIndex((r) => (ofx || r.source.endsWith(OFX)) && r.date === l.date && l.amount.amount.equals(r.amount));
+    if (same === -1) return true;
+    unseen.splice(same, 1);
+    return false;
+  });
+  const missing = unseen.filter((r) => r.date >= from && r.date < to).length;
+  const result = { account, from, to, ofx: ofx === true, inserted: fresh.length, unchanged: lines.length - fresh.length, missing };
   if (missing > 0) return { status: "blocked" as const, ...result };
   if (!commit) return { status: "preview" as const, ...result };
 
@@ -78,7 +101,7 @@ export function importStatement(db: DatabaseSync, file: StatementFile, commit: b
         `INSERT INTO import_batch (source, file_hash, imported_at, parsed_count, inserted_count, conflict_count)
          VALUES (?, ?, ?, ?, ?, 0) RETURNING id`,
       )
-      .get(`extrato ${account}`, file.fileHash, new Date().toISOString(), lines.length, fresh.length) as { id: number };
+      .get(`extrato ${account}${ofx ? OFX : ""}`, file.fileHash, new Date().toISOString(), lines.length, fresh.length) as { id: number };
     db.prepare("INSERT INTO statement (account, holder, from_date, to_date, opening_balance, import_batch_id) VALUES (?, ?, ?, ?, ?, ?)")
       .run(account, holder, from, to, opening?.amount.toString() ?? null, id);
     const insert = db.prepare("INSERT INTO statement_line (account, date, amount, description, dedupe_key, import_batch_id) VALUES (?, ?, ?, ?, ?, ?)");

@@ -46,14 +46,14 @@ export function Import({ onImported }: { onImported: () => void }) {
         </p>
         <p className="muted small">
           Faturas de cartão: XP (.csv) e Itaú (.xlsx), com o nome original, e
-          Inter (.pdf). Extratos de conta: XP e Itaú (.pdf) e Inter (.csv). Extrato detalhado da FUNPRESP e
+          Inter (.pdf). Extratos de conta: XP e Itaú (.pdf), Inter (.csv) e qualquer banco em OFX (.ofx). Extrato detalhado da FUNPRESP e
           extrato mensal da Global XP (.pdf). Posição detalhada da XP (.xlsx), com o nome original.
         </p>
         {inbox && <p className="muted small">O que você salvar em {inbox.path} também aparece aqui. O app não muda nem apaga os arquivos.</p>}
         <input
           ref={input}
           type="file"
-          accept=".xlsx,.csv,.pdf"
+          accept=".xlsx,.csv,.pdf,.ofx"
           hidden
           multiple
           onChange={(e) => {

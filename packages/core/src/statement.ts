@@ -17,7 +17,8 @@ export interface Statement {
   readonly from: string;
   readonly to: string;
   readonly opening: Money | null; // saldo antes do primeiro lançamento; null se não há como saber
-  readonly lines: StatementLine[]; // do mais novo para o mais antigo, como nos três bancos
+  readonly lines: StatementLine[]; // do mais novo para o mais antigo
+  readonly ofx?: true; // a descrição pode ser outra no PDF ou no CSV do mesmo banco
 }
 
 // Já está no orçamento | falta lançar | fora do orçamento (empréstimo, acerto entre pessoas).
@@ -59,7 +60,7 @@ export function checkRunningBalance(rows: readonly { amount: Decimal; balance: D
 }
 
 const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-const YIELD = /^(rendimento automatico|rendimentos |cred pontos cashback)/;
+const YIELD = /^(rendimento automatico|rend pago aplic|rendimentos |cred pontos cashback)/;
 const INVOICE = /pagamento (de )?fatura/;
 // XP: conta investimento. Itaú: aplicação e resgate de fundo ("RESGATE INT …", "APLICAÇÃO … INT").
 const OWN_INVESTMENT = /^(transferencia (recebida da|enviada para( a)?) conta investimento$|(estorno de )?resgate int |aplicacao aplicacao )/;
