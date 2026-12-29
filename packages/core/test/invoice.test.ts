@@ -46,6 +46,10 @@ describe("parseInterFatura (linhas do PDF)", () => {
       ["2098-12-01", "REVISTA X", "58.27", null, "10"],
     ]);
   });
+  it("junta o valor que o PDF separa com espaços", () => {
+    expect(parseInterFatura(lines(" 158, 2 7"))).toMatchObject({ dueDate: "2099-01-02" });
+    expect(() => parseInterFatura(lines(" 158, 2 8"))).toThrow("não fecha");
+  });
   it("o estorno de juros projetados abate o total da fatura, mas não o do cartão", () => {
     const withReversal = [...lines("158,15").slice(0, 3), "26 de nov. 2098 REV JUROS PROJETADOS - + R$ 0,12", ...lines("158,15").slice(3)];
     expect(parseInterFatura(withReversal).lines.map((l) => l.amount.amount.toString())).toEqual(["100", "-0.12", "58.27"]);
