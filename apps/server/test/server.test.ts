@@ -28,7 +28,8 @@ function call(
   headers: Record<string, string> = {},
 ): Promise<{ status?: number; json?: unknown; error?: string }> {
   return new Promise((resolve) => {
-    const req = request({ host, port, method, path, headers, timeout: 2000 }, (res) => {
+    // 4 s: o Windows leva cerca de 2 s para avisar que a conexão foi recusada.
+    const req = request({ host, port, method, path, headers, timeout: 4000 }, (res) => {
       let data = "";
       res.on("data", (c) => (data += c));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, json: JSON.parse(data) }));
