@@ -18,6 +18,7 @@ import {
   importPosition,
   importStatement,
   isTypedAmount,
+  listInbox,
   listInstitutions,
   loadCategories,
   loadGrid,
@@ -36,6 +37,7 @@ import {
   parseInvoiceFile,
   parsePositionFile,
   parseStatementFile,
+  readInbox,
   refreshRates,
   RuleError,
   saveDebt,
@@ -44,6 +46,7 @@ import {
   setLineDecision,
   setManualCell,
   setTransactionCategory,
+  shortPath,
   type StoredRule,
   UnconfirmedError,
   updateAccount,
@@ -112,8 +115,8 @@ async function sendPage(res: ServerResponse, webDir: string, url: string): Promi
 }
 
 // webDir: pasta das telas. Os dados respondem com ou sem /api na frente (o Vite tira o prefixo).
-// ask: pergunta ao modelo local; os testes trocam.
-export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel): Server {
+// inbox: pasta de entrada. ask: pergunta ao modelo local; os testes trocam.
+export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel, inbox?: string): Server {
   return createServer(async (req, res) => {
     if (!hostAllowed(req)) return send(res, 403, { error: "host não permitido" });
     if (req.method !== "GET" && !writeAllowed(req)) return send(res, 403, { error: "origem não permitida" });
@@ -131,6 +134,14 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           return send(res, 400, { error: "name e kind são obrigatórios" });
         }
         return send(res, 201, addInstitution(db, body.name, body.kind));
+      }
+      // Pasta de entrada: a lista e o arquivo, que a tela trata como se tivesse sido solto nela.
+      if (req.method === "GET" && inbox && req.url === "/inbox") return send(res, 200, { path: shortPath(inbox), files: await listInbox(db, inbox) });
+      if (req.method === "GET" && inbox && req.url?.startsWith("/inbox/file?")) {
+        const bytes = await readInbox(db, inbox, new URL(req.url, "http://127.0.0.1").searchParams.get("nome") ?? "");
+        if (bytes === null) return send(res, 404, { error: "O arquivo não está mais na pasta de entrada." });
+        res.writeHead(200, { "content-type": "application/octet-stream", "x-content-type-options": "nosniff" });
+        return void res.end(bytes);
       }
       if (req.method === "POST" && /^\/import\/invoice\?/.test(req.url ?? "")) {
         return await importInvoiceRoute(db, req, res);

@@ -10,21 +10,14 @@ testes novos; **G** = várias entregas.
 - Orçamento por categoria e mês, com realizado separado de projetado.
 - Importação de faturas, extratos e posições de investimento, com prévia antes de gravar. Vários arquivos de uma vez, um por vez na tela.
 - Lista, no Início, das faturas, extratos e saldos que faltam para fechar o mês.
+- Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
 - Relatório anual e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
 - Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita.
 
-## 1. Fechar o mês com menos trabalho (próximo)
-
-| Item | Por quê | Tamanho | Pronto quando |
-|---|---|---|---|
-| **Pasta de entrada** | Hoje é preciso arrastar cada arquivo para o app | G | Um arquivo colocado na pasta aparece no app para revisar, e o original não muda |
-
-A pasta de entrada depende de uma decisão: gravar sem clique quando a soma confere, ou manter a confirmação de hoje.
-
-## 2. Confiança nos dados
+## 1. Confiança nos dados (próximo)
 
 | Item | Por quê | Tamanho |
 |---|---|---|
@@ -35,7 +28,7 @@ A pasta de entrada depende de uma decisão: gravar sem clique quando a soma conf
 | Testes automáticos em cada PR | Hoje só rodam no computador de quem desenvolve | P |
 | Impedir que outra página abra o app dentro dela | Proteção simples que falta no servidor | P |
 
-## 3. Uso no dia a dia
+## 2. Uso no dia a dia
 
 | Item | Por quê | Tamanho |
 |---|---|---|
@@ -43,7 +36,7 @@ A pasta de entrada depende de uma decisão: gravar sem clique quando a soma conf
 | Revisão da categoria "Outros" | Junta compras que não dizem o que são | P |
 | Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
 
-## 4. Para outras pessoas usarem
+## 3. Para outras pessoas usarem
 
 O app já abre sem Node instalado e o instalador sai em Releases, por enquanto só para Apple Silicon. Falta testá-lo em outro Mac.
 

@@ -103,6 +103,7 @@ export function ImportBankFile({ file, more, onImported, onReset }: ImportProps)
           </p>
           <p>
             {result.inserted} {result.inserted === 1 ? "lançamento novo" : "lançamentos novos"}, {result.unchanged} já no app.
+            {result.status === "preview" && result.inserted === 0 && " Vale gravar mesmo assim: o app passa a saber que o extrato cobre este período."}
           </p>
         </>
       )}
@@ -117,7 +118,7 @@ export function ImportBankFile({ file, more, onImported, onReset }: ImportProps)
       )}
       <div className="actions">
         {result.status === "preview" && (
-          <button className="primary" disabled={busy || result.inserted === 0} onClick={() => void send(true)}>
+          <button className="primary" disabled={busy} onClick={() => void send(true)}>
             Gravar extrato
           </button>
         )}

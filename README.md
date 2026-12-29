@@ -44,7 +44,7 @@ para o outro, mais larga ela fica.
 | Lançamentos | Compras do cartão: buscar, filtrar e corrigir a categoria |
 | Extratos | Liga cada lançamento da conta ao valor que já está no orçamento |
 | Ajustes | Criar, renomear e esconder categorias e contas de investimento; dizer o que é custo fixo, o que aceita corte e o que entra no IR; dar uma meta de rentabilidade a cada conta; digitar o saldo do mês de uma conta |
-| Importar | Recebe um ou mais arquivos e mostra a prévia de cada um; só grava quando você confirma |
+| Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
 
 Em **Planejar**, a análise separa cobranças que se repetem todo mês, gastos que variam, parcelas em aberto e compras avulsas.
 Marque um item para ver quanto ele muda na projeção. O app vê a cobrança, não o uso: a decisão é sua.
@@ -158,7 +158,7 @@ com esses arquivos e com o `esperado.json`, que diz o que cada um deve dar.
 
 ## Para outras pessoas usarem
 
-O que falta está no [roadmap](ROADMAP.md#4-para-outras-pessoas-usarem), junto com os próximos passos do app.
+O que falta está no [roadmap](ROADMAP.md#3-para-outras-pessoas-usarem), junto com os próximos passos do app.
 
 ## Apoiar o projeto
 
