@@ -3,7 +3,7 @@ import { Decimal } from "decimal.js";
 import { formatBRL, MONTH_NAME, today } from "@finapp/core";
 import { Empty, Welcome } from "./Empty";
 import { brl, Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
-import { goalLabel, type GoalStatus, goalStatus, type SpendingGoal } from "./goals";
+import { gaugePoint, goalLabel, type GoalStatus, goalStatus, type SpendingGoal } from "./goals";
 import type { BudgetResponse } from "./grid";
 import { useWidth } from "./chart";
 import { useInbox } from "./inbox";
@@ -158,19 +158,44 @@ function Groups({ data, groups, month }: { data: BudgetResponse; groups: Part[];
   );
 }
 
-// Metas do mês: barra até a meta; o texto diz quando passou, não só a cor.
-function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number; onEdit: () => void }) {
+// Arco de `from` a `to` (% da meta) e ponteiro no gasto do mês. Mais claro = previsão, como nos outros gráficos.
+const RADIUS = 46;
+const xy = (percent: number, r = RADIUS) => gaugePoint(percent, r).map((v) => v.toFixed(2)).join(" ");
+const arc = (from: number, to: number) => `M ${xy(from)} A ${RADIUS} ${RADIUS} 0 0 1 ${xy(to)}`;
+function Gauge({ g }: { g: GoalStatus }) {
+  const [now, realized] = [g.percent ?? 0, Math.max(0, g.realizedPercent ?? 0)];
+  const color = g.over ? "is-over" : "";
   return (
-    <Card title="Metas de custos fixos" sub={list.length > 0 ? `Gasto de ${MONTH_NAME[month - 1]} contra a sua meta, com as previsões.` : "Defina um limite por mês, e o app avisa quando você passar dele."}>
-      <ul className="ranked">
+    <svg className={`gauge ${color}`} viewBox="-60 -62 120 68" aria-hidden="true">
+      <path className="gauge-track" d={arc(0, 150)} />
+      {now > realized && <path className="gauge-fill is-projected" d={arc(realized, now)} />}
+      {realized > 0 && <path className="gauge-fill" d={arc(0, Math.min(realized, Math.max(now, 0)))} />}
+      <path className="gauge-goal" d={`M ${xy(100, RADIUS - 9)} L ${xy(100, RADIUS + 9)}`} />
+      <text x={30} y={-53}>meta</text>
+      {g.percent !== null && <path className="gauge-needle" d={`M 0 0 L ${xy(now, RADIUS - 10)}`} />}
+      <circle r={4} />
+    </svg>
+  );
+}
+
+// Metas do mês, um velocímetro por meta. O texto diz quanto falta ou passou, não só a cor.
+function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number; onEdit: () => void }) {
+  const projected = list.some((g) => g.percent !== g.realizedPercent);
+  return (
+    <Card
+      title="Metas de custos fixos"
+      sub={list.length > 0 ? `Gasto de ${MONTH_NAME[month - 1]} contra a sua meta${projected ? ", com as previsões (mais claro)" : ""}.` : "Defina um limite por mês, e o app avisa quando você passar dele."}
+    >
+      <ul className="gauges">
         {list.map((g) => (
-          <li key={g.target} className="goal">
-            <span>{goalLabel(g.target)}</span>
-            <span className="num">{g.spent === null ? "—" : formatBRL(g.spent)} <span className="muted">de {formatBRL(g.goal)}</span></span>
-            <span className="goal-track"><span className={g.over ? "fill-expense" : "fill-income"} style={{ width: `${Math.max(0, Math.min(100, g.percent ?? 0))}%` }} /></span>
-            <span className={g.over ? "goal-note bad" : "goal-note muted"}>
-              {g.percent === null ? "nada lançado no mês" : g.over ? `${g.over} em ${brl(g.excess)}` : `${g.percent}% da meta`}
+          <li key={g.target}>
+            <strong>{goalLabel(g.target)}</strong>
+            <Gauge g={g} />
+            <span className="gauge-value">{g.percent === null ? "—" : `${g.percent}%`}</span>
+            <span className={g.over ? "bad" : undefined}>
+              {g.percent === null ? "nada lançado no mês" : g.over ? `${g.over} em ${brl(g.excess)}` : `${g.percent === g.realizedPercent ? "restam" : "devem restar"} ${brl(g.left)}`}
             </span>
+            <span className="muted">{g.spent !== null && `${formatBRL(g.spent)} `}de {formatBRL(g.goal)}</span>
           </li>
         ))}
       </ul>
@@ -344,6 +369,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
           <span className="go">Ver relatório</span>
         </button>
       )}
+      {goals && <GoalsCard list={goalStatus(data, goals, month)} month={month} onEdit={() => onGo("metas")} />}
       <div className="cards-2">
         <Card title="Onde foi o dinheiro" sub={`Despesas de ${MONTH_NAME[month - 1]}. Quanto maior o bloco, maior o gasto. Clique para ver os itens.`}>
           <Groups key={`${year}-${month}`} data={data} groups={parts(data, "expense", "group", month)} month={month} />
@@ -358,10 +384,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
           <ColumnChart columns={columns} year={year} label={`Receita menos despesa por mês em ${year}`} selected={month} onSelect={onMonth} />
         </Card>
       </div>
-      <div className="cards-2">
-        {goals && <GoalsCard list={goalStatus(data, goals, month)} month={month} onEdit={() => onGo("metas")} />}
-        {plan?.monthly && <SurplusCard m={plan.monthly} />}
-      </div>
+      {plan?.monthly && <SurplusCard m={plan.monthly} />}
       <div className="stats">
         {latest && `${year}-01-01` <= today() && (
           <NetWorthTile invested={latest.balance.amount!} year={year} month={latest.month} version={data} onOpen={() => onGo("investimentos")} />

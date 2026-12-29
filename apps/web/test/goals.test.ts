@@ -1,6 +1,6 @@
 import { type BudgetCell, ACCOUNT_CATEGORIES, CATEGORIES, findCategory, money } from "@finapp/core";
 import { describe, expect, it } from "vitest";
-import { fixedGroups, goalStatus, typicalMonth } from "../src/goals";
+import { fixedGroups, gaugePoint, goalStatus, typicalMonth } from "../src/goals";
 import type { BudgetResponse } from "../src/grid";
 import { monthlySurplus } from "../src/projection";
 
@@ -14,18 +14,26 @@ const goals = [{ target: "", amount: "100.00" }, { target: "Habitação", amount
 describe("goalStatus", () => {
   it("passou quando o realizado supera; no limite exato, não", () => {
     const s = goalStatus(data([cell(1, "Energia", "50.10"), cell(1, "Combustível", "49.90")]), goals, 1);
-    expect(s).toMatchObject([{ spent: "100", percent: 100, over: null, excess: "0" }, { spent: "50.1", percent: 100, over: "passou", excess: "0.1" }]);
+    expect(s).toMatchObject([{ spent: "100", percent: 100, over: null, excess: "0", left: "0" }, { spent: "50.1", percent: 100, over: "passou", excess: "0.1", left: "0" }]);
   });
   it("só com previsão, deve passar; mês sem lançamento não é zero", () => {
     const d = data([cell(1, "Energia", "40"), cell(1, "Água", "20", "projected")]);
-    expect(goalStatus(d, goals, 1)[1]).toMatchObject({ over: "deve passar", excess: "10", percent: 120 });
-    expect(goalStatus(d, goals, 2)[1]).toMatchObject({ spent: null, percent: null, over: null });
+    expect(goalStatus(d, goals, 1)[1]).toMatchObject({ over: "deve passar", excess: "10", percent: 120, realizedPercent: 80 });
+    expect(goalStatus(d, goals, 1)[0]).toMatchObject({ over: null, left: "40", percent: 60, realizedPercent: 40 });
+    expect(goalStatus(d, goals, 2)[1]).toMatchObject({ spent: null, percent: null, realizedPercent: null, over: null });
   });
   it("gasto que não se repete fica fora; grupo que não existe mais é ignorado", () => {
     const d = data([cell(1, "Entrada do carro", "9999"), cell(1, "Combustível", "10")]);
     expect(goalStatus(d, [...goals, { target: "Nada", amount: "1.00" }], 1)).toMatchObject([{ spent: "10", over: null }, { spent: null }]);
     expect(fixedGroups(CATEGORIES)).not.toContain("Variáveis");
   });
+});
+
+it("velocímetro: vai de 0 a 150% da meta, e o ponteiro para nas pontas", () => {
+  const at = (percent: number) => gaugePoint(percent, 10).map((v) => Number(v.toFixed(2)) + 0);
+  expect([at(0), at(75), at(150)]).toEqual([[-10, 0], [0, -10], [10, 0]]);
+  expect(at(100)).toEqual([5, -8.66]);
+  expect([at(-20), at(400)]).toEqual([at(0), at(150)]);
 });
 
 it("typicalMonth: mediana dos meses fechados; sem histórico, nada", () => {

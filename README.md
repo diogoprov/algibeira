@@ -35,7 +35,7 @@ para o outro, mais larga ela fica.
 
 | Tela | Para quê |
 |---|---|
-| Início | Quanto sobrou no mês, o que falta revisar, para onde foi o dinheiro, metas e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
+| Início | Quanto sobrou no mês, o que falta revisar, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
 | Planilha | Categoria × mês, com o realizado separado do projetado |
 | Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira e aplicações do ano |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
