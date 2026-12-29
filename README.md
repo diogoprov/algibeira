@@ -14,11 +14,21 @@ investimentos e dívidas em um só lugar, no seu computador.
 
 As imagens usam **dados fictícios**.
 
-![Início: sobra do mês, para onde foi o dinheiro e a sobra de cada mês](assets/telas/inicio.png)
+**Início:** sobra do mês, para onde foi o dinheiro e a sobra de cada mês.
 
-| Planilha | Planejar | Investimentos |
-|:---:|:---:|:---:|
-| [![Planilha: valor de cada categoria, mês a mês](assets/telas/planilha.png)](assets/telas/planilha.png) | [![Planejar: sobra projetada para dois anos e onde dá para cortar](assets/telas/planejar.png)](assets/telas/planejar.png) | [![Investimentos: patrimônio, carteira por instituição e divisão por classe](assets/telas/investimentos.png)](assets/telas/investimentos.png) |
+![Tela Início](assets/telas/inicio.png)
+
+**Planilha:** valor de cada categoria, mês a mês.
+
+![Tela Planilha](assets/telas/planilha.png)
+
+**Planejar:** sobra projetada para dois anos e onde dá para cortar.
+
+![Tela Planejar](assets/telas/planejar.png)
+
+**Investimentos:** patrimônio, carteira por instituição e divisão por classe.
+
+![Tela Investimentos](assets/telas/investimentos.png)
 
 ## O que faz
 
