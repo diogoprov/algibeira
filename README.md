@@ -12,9 +12,7 @@ investimentos e dívidas em um só lugar, no seu computador.
 
 ## Como é
 
-As imagens usam **dados fictícios** e mostram o código atual. A versão 0.3.0, a mais recente para baixar, ainda não tem os próximos
-vencimentos, os velocímetros, a lista do que falta no mês, a pasta de entrada, o OFX nem o botão "corrigir" dos extratos. Para usar tudo
-isso agora, instale [pelo código](#pelo-código).
+As imagens usam **dados fictícios**.
 
 **Início:** sobra do mês, arquivos esperando revisão e o que falta importar para fechar o mês.
 
