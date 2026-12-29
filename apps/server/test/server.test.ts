@@ -264,7 +264,7 @@ describe("extratos", () => {
     expect((await call("127.0.0.1", "POST", path, { decision: "apagar" }, APP)).status).toBe(400);
     expect((await call("127.0.0.1", "POST", path, { decision: "entry", categoryId: energia }, APP)).status).toBe(200);
     const { cells } = (await call("127.0.0.1", "GET", "/budget/2099")).json as { cells: { month: number; categoryId: string; amount: string }[] };
-    expect(cells.filter((c) => c.month === 1 && c.categoryId === energia)).toMatchObject([{ amount: "2" }]);
+    expect(cells.filter((c) => c.month === 1 && c.categoryId === energia)).toMatchObject([{ amount: "2", done: "2" }]);
     await call("127.0.0.1", "POST", path, { decision: null }, APP);
     expect(((await call("127.0.0.1", "GET", "/statements")).json as Lines).lines[0]).toMatchObject({ status: "pending", categoryId: null });
   });

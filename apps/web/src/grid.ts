@@ -11,6 +11,7 @@ export interface BudgetResponse {
     currency: "BRL" | "USD";
     provenance: string;
     status: "projected" | "realized";
+    done?: string; // célula projetada: quanto já aconteceu (cartão já comprado, extrato); sem ele, nada
   }[];
   // Orçado congelado do ano (fin congelar-orcado); vazio se o ano não foi congelado.
   plan: { month: number; categoryId: string; amount: string; currency: "BRL" | "USD" }[];

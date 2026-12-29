@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   addTransactions,
   type Decision,
+  happened,
   isInterExtrato,
   isInvoicePayment,
   isItauExtrato,
@@ -17,6 +18,7 @@ import {
   type StatementLine,
   type StoredLine,
   sum,
+  today,
 } from "@finapp/core";
 import { loadCategories } from "./categories.js";
 import { loadCells } from "./budget.js";
@@ -98,9 +100,10 @@ export function loadStatementLines(db: DatabaseSync): StoredLine[] {
   }));
 }
 
-export function loadReconciliation(db: DatabaseSync) {
+// Só as linhas de um mês em diante, se `from` (AAAA-MM) vier: a conferência é mês a mês.
+export function loadReconciliation(db: DatabaseSync, from = "") {
   const holders = db.prepare("SELECT DISTINCT holder FROM statement WHERE holder IS NOT NULL").all() as { holder: string }[];
-  const lines = loadStatementLines(db);
+  const lines = loadStatementLines(db).filter((l) => l.date >= from);
   // Há Pix e débitos dessas contas gravados como lançamentos, e não na grade.
   // Compra de cartão fica de fora: ela não passa pela conta.
   const accounts = new Set(lines.map((l) => l.account));
@@ -111,6 +114,12 @@ export function loadReconciliation(db: DatabaseSync) {
   const { since } = db.prepare("SELECT MIN(from_date) AS since FROM statement").get() as { since: string | null };
   const covered = (o: { year: number; month: number }) => since !== null && `${o.year}-${String(o.month).padStart(2, "0")}-01` >= since;
   return { ...result, open: result.open.filter(covered) };
+}
+
+// O que já aconteceu em cada célula dos meses abertos, pela chave da célula.
+export function loadHappened(db: DatabaseSync, now = new Date()) {
+  const on = today(now);
+  return happened(loadEntries(db), loadReconciliation(db, on.slice(0, 7)).lines, on);
 }
 
 export interface AccountBalance {

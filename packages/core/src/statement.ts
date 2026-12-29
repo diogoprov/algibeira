@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import type { BudgetCell } from "./budget.js";
+import { type BudgetCell, cellKey } from "./budget.js";
 import { kindOf, findCategory } from "./categories.js";
 import { type Money, money } from "./money.js";
 import type { Transaction } from "./transactions.js";
@@ -145,4 +145,30 @@ export function statementEntries(lines: readonly StoredLine[]): Transaction[] {
     if (categoryId === null) return [];
     return [{ account: l.account, date: l.date, cashDate: l.date, amount: money(inCategory(l, categoryId), "BRL"), description: l.description, categoryId, installment: null }];
   });
+}
+
+// Quanto de cada célula já aconteceu até `on`, do mês de `on` em diante: compras de cartão já feitas, mesmo
+// que a fatura vença depois, e o que o extrato confirma. O resto da célula ainda é previsão. `txns` com o sinal da grade.
+export function happened(txns: readonly Transaction[], lines: readonly ReconciledLine[], on: string): Map<string, Decimal> {
+  const total = new Map<string, Decimal>();
+  const count = (date: string, categoryId: string, amount: Decimal) => {
+    if (date.slice(0, 7) < on.slice(0, 7)) return;
+    const key = cellKey({ year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)), categoryId });
+    total.set(key, (total.get(key) ?? new Decimal(0)).plus(amount));
+  };
+  const matched = lines.filter((l) => l.status === "budgeted" && l.matchedCategoryId !== null);
+  for (const l of matched) count(l.date, l.matchedCategoryId!, inCategory(l, l.matchedCategoryId!));
+  for (const t of statementEntries(lines)) count(t.date, t.categoryId, t.amount.amount);
+  for (const t of txns) {
+    if (t.cashDate === null) continue;
+    // A parcela 2 em diante é compra antiga, já devida, mesmo com data à frente.
+    if (t.account.startsWith("Cartão ")) {
+      if (t.date <= on || (t.installment?.n ?? 1) > 1) count(t.cashDate, t.categoryId, t.amount.amount);
+      continue;
+    }
+    // Pix ou débito gravado como lançamento: se o extrato já foi ligado à célula, ele está contado acima.
+    const month = t.cashDate.slice(0, 7);
+    if (t.cashDate <= on && !matched.some((l) => l.matchedCategoryId === t.categoryId && l.date.startsWith(month))) count(t.cashDate, t.categoryId, t.amount.amount);
+  }
+  return total;
 }

@@ -26,7 +26,8 @@ export function withExpected(data: BudgetResponse, rules: readonly RecurringRule
     for (const [categoryId, amount] of Object.entries(m.amounts)) {
       const key = `${i + 1}|${categoryId}`;
       if (new Decimal(cells.get(key)?.amount ?? NaN).eq(amount)) continue; // o valor da grade prevaleceu
-      cells.set(key, { month: i + 1, categoryId, amount, currency: "BRL", provenance: "rule", status: "projected" });
+      const done = cells.get(key)?.done;
+      cells.set(key, { ...(done === undefined ? {} : { done }), month: i + 1, categoryId, amount, currency: "BRL", provenance: "rule", status: "projected" });
     }
   });
   return { ...data, cells: [...cells.values()] };

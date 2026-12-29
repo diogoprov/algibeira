@@ -5,7 +5,8 @@ import { parseInterExtrato } from "../src/importers/interExtrato.js";
 import { parseItauExtrato } from "../src/importers/itauExtrato.js";
 import { parseXpExtrato } from "../src/importers/xpExtrato.js";
 import { money } from "../src/money.js";
-import { reconcile, type StatementLine, statementEntries, type StoredLine } from "../src/statement.js";
+import { happened, reconcile, type StatementLine, statementEntries, type StoredLine } from "../src/statement.js";
+import type { Transaction } from "../src/transactions.js";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099).
 const brief = (l: StatementLine) => [l.date, l.description, l.amount.amount.toString()];
@@ -159,5 +160,25 @@ describe("conferência do extrato com o orçamento", () => {
     expect(entries.map((t) => [t.categoryId, t.amount.amount.toString(), t.cashDate])).toEqual([
       [cat("income", "Rendimentos"), "0.1", "2099-01-05"], [energia, "20", "2099-01-05"], [energia, "-5", "2099-01-05"],
     ]);
+  });
+
+  it("já aconteceu: cartão comprado até hoje, parcela antiga e o que o extrato confirma; o resto é previsão", () => {
+    const buy = (account: string, date: string, amount: string, categoryId: string, over: Partial<Transaction> = {}): Transaction => ({
+      account, date, cashDate: "2099-02-10", amount: money(amount, "BRL"), description: "Loja", categoryId, installment: null, ...over,
+    });
+    const lines = [
+      line("Energia SA", "-50"), line("Rendimento automático", "0.1"), line("Taxa", "-20", { decision: "entry", categoryId: medicos }),
+      line("Pix enviado para Sicrano", "-3"), line("Clínica", "-7", { date: "2098-12-05", decision: "entry", categoryId: medicos }),
+    ];
+    const txns = [
+      buy("Cartão XP", "2099-01-20", "10", medicos), buy("Cartão XP", "2099-01-21", "99", medicos), buy("Cartão XP", "2099-02-03", "7", medicos, { installment: { n: 2, of: 3 } }),
+      buy("Cartão XP", "2099-01-19", "-4", medicos), buy("Cartão XP", "2098-12-01", "500", medicos, { cashDate: "2098-12-10" }), buy("Cartão XP", "2099-01-01", "1", medicos, { cashDate: null }),
+      // Pix gravado como lançamento: o extrato que o confirma não conta de novo.
+      buy("Conta XP", "2099-01-05", "30", energia, { cashDate: "2099-01-05" }), buy("Conta XP", "2099-01-06", "8", contrato, { cashDate: "2099-01-06" }),
+    ];
+    const done = happened(txns, reconcile(lines, [cell(energia, "50"), cell(contrato, "1000")], []).lines, "2099-01-20");
+    expect(Object.fromEntries([...done].map(([k, v]) => [k, v.toString()]))).toEqual({
+      [`2099-2-${medicos}`]: "13", [`2099-1-${medicos}`]: "20", [`2099-1-${energia}`]: "50", [`2099-1-${contrato}`]: "8", [`2099-1-${cat("income", "Rendimentos")}`]: "0.1",
+    });
   });
 });
