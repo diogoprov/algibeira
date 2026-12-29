@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { Decimal } from "decimal.js";
-import { type BudgetCell, type Currency, FILE_ACCOUNTS, isFunpresp, isGlobalXp, money, parseFunpresp, parseGlobalXp, parseXpPosition, type Position, sum, XP_POSITION_SHEET } from "@finapp/core";
+import { type BudgetCell, type Currency, FILE_ACCOUNTS, isFunpresp, isGlobalXp, money, parseFunpresp, parseGlobalXp, parseXpPosition, type Position, sum, today, XP_POSITION_SHEET } from "@finapp/core";
 import { readPdfLines, readXlsxSheets } from "./readers.js";
 import { loadCategories } from "./categories.js";
 
@@ -152,7 +152,7 @@ export interface AccountReturn {
 // Grava a rentabilidade mensal que a instituição informa ("-1,25"). Só mês fechado: o parcial mudaria.
 export function setAccountReturns(db: DatabaseSync, account: string, entries: { month: string; percent: string }[], commit: boolean, now = new Date()) {
   if (!FILE_ACCOUNTS.includes(account) && !loadCategories(db).some((c) => c.kind === "investBalance" && c.name === account)) throw new Error(`conta de investimento desconhecida: ${account}`);
-  const current = now.toLocaleDateString("en-CA", { timeZone: "America/Campo_Grande" }).slice(0, 7);
+  const current = today(now).slice(0, 7);
   const rows = entries.map(({ month, percent }) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("mês fora do formato AAAA-MM");
     if (month >= current) throw new Error(`${month} ainda não fechou`);

@@ -114,7 +114,7 @@ describe("importInvoice: proteção contra perda e contagem dupla", () => {
     const db = openStore(":memory:");
     putTransactions(db, [t("7", { account: "Cartão Itaú" })]);
     const file = { fileHash: "f", invoice: full };
-    const now = new Date("2099-02-15T12:00:00Z");
+    const now = new Date("2099-02-15T12:00:00");
     const r = importInvoice(db, file, false, { now });
     if (r.status === "duplicate") throw new Error("inesperado");
     expect(r.warnings).toEqual({ removesBank: false, closedMonth: true });
@@ -125,7 +125,7 @@ describe("importInvoice: proteção contra perda e contagem dupla", () => {
     expect(total(db)).toBe("67");
     // Mês ainda aberto, ou fatura que não muda o total: sem aviso.
     expect(importInvoice(db, { fileHash: "g", invoice: full }, false, { now })).toMatchObject({ warnings: { closedMonth: false } });
-    expect(importInvoice(openStore(":memory:"), file, false, { now: new Date("2099-01-31T12:00:00Z") })).toMatchObject({ warnings: { closedMonth: false } });
+    expect(importInvoice(openStore(":memory:"), file, false, { now: new Date("2099-01-31T12:00:00") })).toMatchObject({ warnings: { closedMonth: false } });
   });
 });
 

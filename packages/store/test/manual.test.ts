@@ -8,7 +8,7 @@ import { loadGrid } from "../src/transactions.js";
 import { putCells } from "./helpers.js";
 
 // ⚠️ VALORES FICTÍCIOS (ano 2099).
-const now = new Date("2099-06-15T12:00:00Z");
+const now = new Date("2099-06-15T12:00:00");
 const input = { category: "Salário", month: "2099-05", amount: "1.234,56" };
 const only = (db: ReturnType<typeof openStore>) => [...loadCells(db).values()][0];
 
@@ -39,8 +39,8 @@ describe("setManualCell", () => {
     putCells(db, [imported]);
     const status = (when: string) =>
       Object.fromEntries(loadGrid(db, new Date(when)).map((c) => [c.provenance, c.status]));
-    expect(status("2099-06-30T12:00:00Z")).toEqual({ manual: "projected", import: "projected" });
-    expect(status("2099-07-01T12:00:00Z")).toEqual({ manual: "realized", import: "projected" });
+    expect(status("2099-06-30T12:00:00")).toEqual({ manual: "projected", import: "projected" });
+    expect(status("2099-07-01T12:00:00")).toEqual({ manual: "realized", import: "projected" });
   });
 
   it("saldo investido do mês corrente é medido, não projetado; de mês futuro, projetado", () => {
