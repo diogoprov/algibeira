@@ -1,0 +1,23 @@
+{
+  "name": "@finapp/store",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@finapp/core": "0.0.0",
+    "decimal.js": "^10.6.0",
+    "pdfjs-dist": "^6.5.438",
+    "read-excel-file": "^9.3.30"
+  }
+}

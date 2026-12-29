@@ -1,0 +1,351 @@
+import { request } from "node:http";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findCategory, money } from "@finapp/core";
+import { openStore } from "@finapp/store";
+import { putTransactions } from "../../../packages/store/test/helpers.js";
+import { createApp, listen } from "../src/server.js";
+
+const db = openStore(":memory:");
+const server = createApp(db);
+let port = 0;
+
+beforeAll(async () => {
+  port = await listen(server, 0);
+});
+afterAll(() => {
+  server.close();
+});
+
+// Resolve com status e corpo, ou com o código de erro de conexão (ex.: ECONNREFUSED).
+function call(
+  host: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<{ status?: number; json?: unknown; error?: string }> {
+  return new Promise((resolve) => {
+    const req = request({ host, port, method, path, headers, timeout: 2000 }, (res) => {
+      let data = "";
+      res.on("data", (c) => (data += c));
+      res.on("end", () => resolve({ status: res.statusCode ?? 0, json: JSON.parse(data) }));
+    });
+    req.on("error", (e: NodeJS.ErrnoException) => resolve({ error: e.code ?? e.message }));
+    req.on("timeout", () => req.destroy(Object.assign(new Error("timeout"), { code: "TIMEOUT" })));
+    if (body !== undefined) req.write(Buffer.isBuffer(body) ? body : JSON.stringify(body));
+    req.end();
+  });
+}
+
+// Cabeçalho que só o próprio app manda (proteção contra CSRF).
+const APP = { "x-finapp": "1" };
+
+const lanIp = Object.values(networkInterfaces())
+  .flat()
+  .find((a) => a?.family === "IPv4" && !a.internal)?.address;
+
+describe("servidor local", () => {
+  it("responde em 127.0.0.1", async () => {
+    expect(await call("127.0.0.1", "GET", "/health")).toEqual({ status: 200, json: { ok: true } });
+  });
+
+  it.skipIf(!lanIp)("recusa conexão pelo IP da rede local", async () => {
+    const r = await call(lanIp!, "GET", "/health");
+    expect(r.error).toBe("ECONNREFUSED");
+  });
+
+  it("categorias: cria, edita e devolve a lista; explica o erro; exige o cabeçalho do app", async () => {
+    const post = (body: unknown, headers = APP as Record<string, string>) => call("127.0.0.1", "POST", "/categories", body, headers);
+    const list = (r: { json?: unknown }) => r.json as { id: string; name: string; hidden?: boolean }[];
+    const rules = { fixed: false, cuttable: true, tax: null };
+    const created = list(await post({ id: null, kind: "expense", group: "Casa", name: "Teste", ...rules })).find((c) => c.name === "Teste")!;
+    const edited = list(await post({ id: created.id, group: "Casa", name: "Teste 2", hidden: true, ...rules, tax: "health" }));
+    expect(edited.find((c) => c.id === created.id)).toMatchObject({ name: "Teste 2", hidden: true, fixed: false, cuttable: true, tax: "health" });
+    expect((await post({ id: created.id, group: "Casa", name: "Teste 2" })).status).toBe(400); // sem as regras, não adivinha
+    expect((await post({ id: created.id, group: "Casa", name: "Teste 2", ...rules, tax: "salary" })).status).toBe(400);
+    expect(list(await call("127.0.0.1", "GET", "/categories"))).toEqual(edited);
+    expect(await post({ id: null, kind: "expense", group: "Casa", name: "teste 2", ...rules })).toMatchObject({ status: 400, json: { error: expect.stringContaining("Já existe") } });
+    expect((await post({ id: null, kind: "expense", group: "Casa", name: "Outra" }, {})).status).toBe(403);
+  });
+
+  it("contas de investimento: cria, grava o saldo e só troca um valor existente com confirmação", async () => {
+    const post = (path: string, body: unknown, headers = APP as Record<string, string>) => call("127.0.0.1", "POST", path, body, headers);
+    const rules = { locked: false, goals: {} };
+    const list = (await post("/investments", { id: null, name: "Conta Teste", ...rules })).json as { id: string; kind: string; name: string }[];
+    const id = list.find((c) => c.kind === "investBalance" && c.name === "Conta Teste")!.id;
+    expect((await post("/investments", { id, name: "Conta Teste" })).status).toBe(400); // sem as regras, não adivinha
+    const edited = (await post("/investments", { id, name: "Conta Teste", locked: true, goals: { 2099: "4,5" } })).json as { id: string }[];
+    expect(edited.find((c) => c.id === id)).toMatchObject({ locked: true, goals: { 2099: "4.5" } });
+    const save = (over = {}) => post("/investments/balance", { id, month: "2020-01", amount: "1.000,00", ...over });
+    expect((await save()).json).toEqual({ saved: true, current: null });
+    expect((await save()).json).toEqual({ saved: true, current: null }); // o mesmo valor não pergunta
+    expect((await save({ amount: "5,00" })).json).toEqual({ saved: false, current: "1000" });
+    expect((await save({ amount: "5,00", replace: true })).json).toEqual({ saved: true, current: "1000" });
+    expect((await save({ amount: "7" })).json).toEqual({ saved: false, current: "5" });
+    for (const bad of [{ amount: "1.234" }, { month: "2999-01" }, { month: "2020-13" }, { id: findCategory("expense", "Outros").id }]) expect((await save(bad)).status).toBe(400);
+    expect(await post("/investments", { id: null, name: "conta teste", ...rules })).toMatchObject({ status: 400, json: { error: expect.stringContaining("Já existe") } });
+    expect((await post("/investments", { id: null, name: "Outra" }, {})).status).toBe(403);
+  });
+
+  it("valores esperados: cria, troca, remove; explica o erro; exige o cabeçalho do app", async () => {
+    const rule = { categoryId: findCategory("expense", "Energia").id, from: "2099-01", to: "2099-12", amount: "10.00", variable: false, adjusts: true };
+    const post = (body: unknown, headers = APP as Record<string, string>) => call("127.0.0.1", "POST", "/rules", body, headers);
+    expect((await post({ id: null, ...rule }, {})).status).toBe(403);
+    const [created] = (await post({ id: null, ...rule })).json as { id: number }[];
+    expect(created).toMatchObject({ id: created!.id, ...rule });
+    expect(await post({ id: null, ...rule })).toMatchObject({ status: 400, json: { error: expect.stringContaining("já tem um valor") } });
+    expect((await post({ id: null })).status).toBe(400);
+    expect((await post({ id: created!.id, ...rule, amount: "11.00" })).json).toMatchObject([{ id: created!.id, ...rule, amount: "11.00" }]);
+    expect((await call("127.0.0.1", "DELETE", `/rules/${created!.id}`)).status).toBe(403);
+    expect(await call("127.0.0.1", "DELETE", `/rules/${created!.id}`, undefined, APP)).toEqual({ status: 200, json: [] });
+  });
+
+  it("metas: grava a lista, explica o erro, exige o cabeçalho do app", async () => {
+    const goals = [{ target: "", amount: "500.00" }];
+    expect((await call("127.0.0.1", "POST", "/goals", { goals })).status).toBe(403);
+    expect(await call("127.0.0.1", "POST", "/goals", { goals }, APP)).toEqual({ status: 200, json: goals });
+    expect((await call("127.0.0.1", "POST", "/goals", {}, APP)).status).toBe(400);
+    expect(await call("127.0.0.1", "POST", "/goals", { goals: [null] }, APP)).toMatchObject({ status: 400, json: { error: expect.stringContaining("Confira") } });
+    expect((await call("127.0.0.1", "GET", "/goals")).json).toEqual(goals);
+  });
+
+  it("aparência: grava a escolha, recusa outro valor, exige o cabeçalho do app", async () => {
+    expect((await call("127.0.0.1", "GET", "/theme")).json).toEqual({ theme: "auto" });
+    expect((await call("127.0.0.1", "POST", "/theme", { theme: "dark" })).status).toBe(403);
+    expect((await call("127.0.0.1", "POST", "/theme", { theme: "rosa" }, APP)).status).toBe(400);
+    expect(await call("127.0.0.1", "POST", "/theme", { theme: "dark" }, APP)).toEqual({ status: 200, json: { theme: "dark" } });
+    expect((await call("127.0.0.1", "GET", "/theme")).json).toEqual({ theme: "dark" });
+  });
+
+  it("divisão da carteira: grava, explica o erro, exige o cabeçalho do app", async () => {
+    const allocation = { classes: [{ account: "XP", asset: "Fundo X", className: "Renda Fixa" }], goals: [{ className: "Renda Fixa", percent: "100" }] };
+    expect((await call("127.0.0.1", "POST", "/allocation", allocation)).status).toBe(403);
+    expect(await call("127.0.0.1", "POST", "/allocation", allocation, APP)).toEqual({ status: 200, json: allocation });
+    expect((await call("127.0.0.1", "POST", "/allocation", { classes: [] }, APP)).status).toBe(400);
+    expect((await call("127.0.0.1", "POST", "/allocation", { classes: [null], goals: [] }, APP)).status).toBe(400);
+    expect(await call("127.0.0.1", "POST", "/allocation", { classes: [], goals: [{ className: "A", percent: "50" }] }, APP)).toMatchObject({ status: 400, json: { error: expect.stringContaining("100%") } });
+    expect((await call("127.0.0.1", "GET", "/allocation")).json).toEqual(allocation);
+  });
+
+  it("dívidas e bens: cria, paga, cota e apaga; explica o erro; exige o cabeçalho do app", async () => {
+    const post = (path: string, body: unknown, headers = APP as Record<string, string>) => call("127.0.0.1", "POST", path, body, headers);
+    const input = { name: "Teste", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 };
+    expect((await post("/debts", input, {})).status).toBe(403);
+    expect(await post("/debts", { ...input, count: 0 })).toMatchObject({ status: 400, json: { error: expect.stringContaining("parcelas") } });
+    expect((await post("/debts", {})).status).toBe(400);
+    const id = ((await post("/debts", input)).json as { id: string }[])[0]!.id;
+    expect((await post(`/debts/${id}`, { payment: { number: 1, paid: { date: "2020-02-01", amount: "90.00" } } })).json).toMatchObject([{ installments: [{ paid: { amount: "90.00" } }, { paid: null }] }]);
+    expect((await post(`/debts/${id}`, { quote: { number: 2, payDate: "2020-02-01", amount: "80.00" } })).json).toMatchObject([{ quotes: [{ number: 2 }] }]);
+    expect((await post(`/debts/${id}`, {})).status).toBe(400);
+    expect((await post("/debts/nada", { quote: {} })).status).toBe(404);
+    expect((await call("127.0.0.1", "DELETE", `/debts/${id}`)).status).toBe(403);
+    expect(await call("127.0.0.1", "DELETE", `/debts/${id}`, undefined, APP)).toEqual({ status: 200, json: [] });
+
+    const asset = { name: "Casa", asOf: "2020-01-01", amount: "1.000,00" };
+    expect((await post("/assets", asset)).json).toEqual([{ ...asset, amount: "1000.00" }]);
+    for (const bad of [{ name: " " }, { asOf: "2999-01-01" }, { asOf: "x" }, { amount: "mil" }]) expect((await post("/assets", { ...asset, ...bad })).status).toBe(400);
+    expect((await post("/assets", { ...asset, amount: null })).json).toEqual([]);
+  });
+
+  it("saldos de conta e séries: vazios num banco novo; atualizar exige o cabeçalho do app", async () => {
+    expect(await call("127.0.0.1", "GET", "/accounts")).toEqual({ status: 200, json: [] });
+    expect(await call("127.0.0.1", "GET", "/rates")).toEqual({ status: 200, json: [] });
+    expect(await call("127.0.0.1", "GET", "/inflation")).toEqual({ status: 200, json: [] });
+    expect(await call("127.0.0.1", "GET", "/first-year")).toMatchObject({ status: 200, json: { year: expect.any(Number) } });
+    expect(await call("127.0.0.1", "GET", "/positions")).toEqual({ status: 200, json: [] });
+    expect(await call("127.0.0.1", "GET", "/returns/2099")).toEqual({ status: 200, json: [] });
+    expect((await call("127.0.0.1", "POST", "/rates/refresh")).status).toBe(403);
+  });
+
+  it("recusa Host de outro domínio (DNS rebinding)", async () => {
+    const r = await call("127.0.0.1", "GET", "/health", undefined, { host: "evil.example" });
+    expect(r.status).toBe(403);
+  });
+
+  it("não envia cabeçalho CORS", async () => {
+    const res = await new Promise<import("node:http").IncomingMessage>((resolve) =>
+      request({ host: "127.0.0.1", port, path: "/health" }, resolve).end(),
+    );
+    res.resume();
+    expect(res.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("grava e lê uma instituição no SQLite", async () => {
+    const created = await call("127.0.0.1", "POST", "/institutions", { name: "XP", kind: "broker" }, APP);
+    expect(created.status).toBe(201);
+    const list = await call("127.0.0.1", "GET", "/institutions");
+    expect(list.json).toEqual([{ id: 1, name: "XP", kind: "broker" }]);
+  });
+
+  it("GET /budget/:ano devolve categorias e células do ano (vazio sem dados)", async () => {
+    const r = await call("127.0.0.1", "GET", "/budget/2099");
+    const body = r.json as { year: number; categories: unknown[]; cells: unknown[]; plan: unknown[] };
+    expect(r.status).toBe(200);
+    expect(body.year).toBe(2099);
+    expect(body.categories.length).toBeGreaterThan(0);
+    expect(body.cells).toEqual([]);
+    expect(body.plan).toEqual([]);
+  });
+
+  it("rejeita kind fora da lista", async () => {
+    const r = await call("127.0.0.1", "POST", "/institutions", { name: "X", kind: "casino" }, APP);
+    expect(r.status).toBe(400);
+  });
+
+  it("recusa POST sem o cabeçalho do app ou com Origin de outro site (CSRF)", async () => {
+    expect((await call("127.0.0.1", "POST", "/institutions", { name: "Y", kind: "broker" })).status).toBe(403);
+    const r = await call("127.0.0.1", "POST", "/institutions", { name: "Y", kind: "broker" }, { ...APP, origin: "https://evil.example" });
+    expect(r.status).toBe(403);
+  });
+});
+
+describe("lançamentos", () => {
+  // ⚠️ DADOS FICTÍCIOS (ano 2098).
+  const academia = findCategory("expense", "Academia").id;
+  const outros = findCategory("expense", "Outros").id;
+
+  it("lista os lançamentos e grava a correção de categoria, que muda a grade", async () => {
+    putTransactions(db, [{ account: "Cartão", date: "2098-01-05", cashDate: "2098-02-10", amount: money("10.50", "BRL"), description: "Loja", categoryId: outros, installment: { n: 1, of: 3 } }]);
+    const list = (await call("127.0.0.1", "GET", "/transactions")).json as { id: number }[];
+    expect(list).toEqual([{
+      id: 1, account: "Cartão", date: "2098-01-05", cashDate: "2098-02-10", amount: "10.5", currency: "BRL",
+      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false,
+    }]);
+    const path = "/transactions/category";
+    const ids = [list[0]!.id];
+    expect((await call("127.0.0.1", "POST", path, { ids, categoryId: academia })).status).toBe(403); // sem cabeçalho do app
+    expect((await call("127.0.0.1", "POST", path, { ids, categoryId: "x" }, APP)).status).toBe(400);
+    for (const bad of [{ categoryId: academia }, { ids: [], categoryId: academia }, { ids }]) expect((await call("127.0.0.1", "POST", path, bad, APP)).status).toBe(400);
+    expect((await call("127.0.0.1", "POST", path, { ids, categoryId: academia }, APP)).status).toBe(200);
+    expect((await call("127.0.0.1", "GET", "/transactions")).json).toMatchObject([{ categoryId: academia, reviewed: true }]);
+    expect(((await call("127.0.0.1", "GET", "/budget/2098")).json as { cells: unknown[] }).cells).toMatchObject([{ month: 2, categoryId: academia, amount: "10.5" }]);
+    expect((await call("127.0.0.1", "POST", path, { ids, categoryId: null }, APP)).status).toBe(200); // desfazer
+    expect((await call("127.0.0.1", "GET", "/transactions")).json).toMatchObject([{ categoryId: outros, reviewed: false }]);
+  });
+
+  it("fatura do banco: prévia, gravação e erro claro", async () => {
+    const csv = Buffer.from("Data;Estabelecimento;Portador;Valor;Parcela\n05/01/2097;LOJA;FULANO;R$ 12,30;-\n");
+    const path = "/import/invoice?nome=Fatura2097-01-10.csv";
+    expect((await call("127.0.0.1", "POST", path, csv, APP)).json).toMatchObject({ status: "preview", total: "12.3", matched: 0, added: [{ description: "LOJA", amount: "12.3" }] });
+    expect((await call("127.0.0.1", "POST", `${path}&confirmar=1`, csv)).status).toBe(403); // sem cabeçalho do app
+    expect((await call("127.0.0.1", "POST", `${path}&confirmar=1`, csv, APP)).json).toMatchObject({ status: "imported" });
+    expect(((await call("127.0.0.1", "GET", "/budget/2097")).json as { cells: unknown[] }).cells).toMatchObject([{ month: 1, amount: "12.3" }]);
+    // Outra versão da mesma fatura, sem a compra: grava só com aceito=1.
+    const other = Buffer.from("Data;Estabelecimento;Portador;Valor;Parcela\n05/01/2097;OUTRA;FULANO;R$ 1,00;-\n");
+    expect((await call("127.0.0.1", "POST", path, other, APP)).json).toMatchObject({ status: "preview", warnings: { removesBank: true }, month: { before: "12.3", after: "1" } });
+    expect((await call("127.0.0.1", "POST", `${path}&confirmar=1`, other, APP)).status).toBe(409);
+    expect((await call("127.0.0.1", "POST", `${path}&confirmar=1&aceito=1`, other, APP)).json).toMatchObject({ status: "imported" });
+    const bad = await call("127.0.0.1", "POST", "/import/invoice?nome=x.csv", csv, APP);
+    expect(bad).toMatchObject({ status: 400, json: { error: expect.stringMatching(/FaturaAAAA-MM-DD/) } });
+  });
+});
+
+describe("extratos", () => {
+  // ⚠️ DADOS FICTÍCIOS (ano 2099).
+  const csv = Buffer.from(
+    " Extrato Conta Corrente \nConta ;1\nPeríodo ;01/01/2099 a 31/01/2099\nSaldo ;8,00\n\nData Lançamento;Histórico;Descrição;Valor;Saldo\n03/01/2099;Pix enviado ;Beltrano;-2,00;8,00\n02/01/2099;Pix recebido;Sicrano;10,00;10,00\n",
+  );
+  const energia = findCategory("expense", "Energia").id;
+  type Lines = { lines: { id: number; status: string; amount: string; categoryId: string | null }[] };
+
+  it("prévia, gravação, decisão e efeito na grade", async () => {
+    expect((await call("127.0.0.1", "POST", "/import/statement", csv, APP)).json).toMatchObject({ status: "preview", account: "Conta Inter", inserted: 2 });
+    expect((await call("127.0.0.1", "GET", "/statements")).json).toEqual({ lines: [], open: [] });
+    expect((await call("127.0.0.1", "POST", "/import/statement?confirmar=1", csv, APP)).json).toMatchObject({ status: "imported" });
+    const { lines } = (await call("127.0.0.1", "GET", "/statements")).json as Lines;
+    expect(lines.map((l) => [l.status, l.amount])).toEqual([["pending", "-2"], ["pending", "10"]]);
+    const path = `/statements/${lines[0]!.id}/decision`;
+    expect((await call("127.0.0.1", "POST", path, { decision: "entry", categoryId: energia })).status).toBe(403);
+    expect((await call("127.0.0.1", "POST", path, { decision: "apagar" }, APP)).status).toBe(400);
+    expect((await call("127.0.0.1", "POST", path, { decision: "entry", categoryId: energia }, APP)).status).toBe(200);
+    const { cells } = (await call("127.0.0.1", "GET", "/budget/2099")).json as { cells: { month: number; categoryId: string; amount: string }[] };
+    expect(cells.filter((c) => c.month === 1 && c.categoryId === energia)).toMatchObject([{ amount: "2" }]);
+    await call("127.0.0.1", "POST", path, { decision: null }, APP);
+    expect(((await call("127.0.0.1", "GET", "/statements")).json as Lines).lines[0]).toMatchObject({ status: "pending", categoryId: null });
+  });
+
+  it("arquivo que não é extrato é devolvido para a tela tratar como fatura", async () => {
+    expect((await call("127.0.0.1", "POST", "/import/statement", Buffer.from("a;b\n"), APP)).json).toEqual({ status: "not-statement" });
+  });
+});
+
+// ⚠️ Páginas fictícias, numa pasta temporária.
+describe("telas", () => {
+  const dir = mkdtempSync(join(tmpdir(), "finapp-web-"));
+  mkdirSync(join(dir, "assets"));
+  writeFileSync(join(dir, "index.html"), "<p>oi</p>");
+  writeFileSync(join(dir, "assets", "index-A_b1.js"), "1");
+  writeFileSync(join(dir, "segredo.js"), "2");
+  const app = createApp(db, dir);
+  let base = "";
+  beforeAll(async () => {
+    base = `http://127.0.0.1:${await listen(app, 0)}`;
+  });
+  afterAll(() => {
+    app.close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it("entrega a página e os arquivos de assets, com o tipo certo", async () => {
+    const page = await fetch(`${base}/`);
+    expect([page.status, page.headers.get("content-type"), await page.text()]).toEqual([200, "text/html; charset=utf-8", "<p>oi</p>"]);
+    expect((await fetch(`${base}/assets/index-A_b1.js`)).headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+  });
+  it("dados respondem em /api; POST continua exigindo o cabeçalho", async () => {
+    expect(await (await fetch(`${base}/api/health`)).json()).toEqual({ ok: true });
+    expect((await fetch(`${base}/api/rates/refresh`, { method: "POST" })).status).toBe(403);
+  });
+  it("não sai da pasta de assets", async () => {
+    for (const path of ["/assets/nada.js", "/assets/%2e%2e%2fsegredo.js", "/segredo.js", "/assets/"]) {
+      expect((await fetch(base + path)).status).toBe(404);
+    }
+    const status = await new Promise((ok) => {
+      const { port: p } = new URL(base);
+      request({ host: "127.0.0.1", port: p, path: "/assets/../segredo.js" }, (r) => ok(r.resume().statusCode)).end();
+    });
+    expect(status).toBe(404);
+  });
+});
+
+// ⚠️ DADOS FICTÍCIOS (ano 2099).
+describe("serviços com a mesma função", () => {
+  const store = openStore(":memory:");
+  const cat = findCategory("expense", "Software e IA").id;
+  const row = (description: string) => ({
+    account: "Cartão", date: "2099-01-05", cashDate: "2099-01-28", amount: money("987.65", "BRL"), description, categoryId: cat, installment: null,
+  });
+  let answer: () => unknown = () => ({ grupos: [] });
+  let asked: unknown = null;
+  const app = createApp(store, undefined, async (services) => {
+    asked = services;
+    return answer();
+  });
+  let own = 0;
+  const post = (headers: Record<string, string> = { "x-finapp": "1" }) => fetch(`http://127.0.0.1:${own}/services/similar`, { method: "POST", headers });
+  beforeAll(async () => {
+    own = await listen(app, 0);
+  });
+  afterAll(() => {
+    app.close();
+  });
+
+  it("sem o que comparar, nem chama o modelo; sem cabeçalho do app, recusa", async () => {
+    expect((await post({})).status).toBe(403);
+    expect(await (await post()).json()).toEqual({ compared: 0, groups: [] });
+    expect(asked).toBeNull();
+  });
+  it("devolve os grupos; erro do modelo vira mensagem sem dados", async () => {
+    putTransactions(store, [row("Alfa"), row("Beta")]);
+    answer = () => ({ grupos: [{ itens: ["Alfa", "Beta"], funcao: "arquivos", pergunta: "usa os dois?" }] });
+    expect(await (await post()).json()).toMatchObject({ compared: 2, groups: [{ reason: "arquivos", services: [{ amount: "987.65" }, {}] }] });
+    answer = () => {
+      throw new Error("Alfa 987.65");
+    };
+    const r = await post();
+    expect(r.status).toBe(502);
+    expect(await r.text()).not.toMatch(/Alfa|987/);
+  });
+});

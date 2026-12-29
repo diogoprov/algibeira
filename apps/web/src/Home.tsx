@@ -1,0 +1,331 @@
+import { useEffect, useState } from "react";
+import { Decimal } from "decimal.js";
+import { formatBRL, MONTH_NAME, today } from "@finapp/core";
+import { Empty, Welcome } from "./Empty";
+import { brl, Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
+import { goalLabel, type GoalStatus, goalStatus, type SpendingGoal } from "./goals";
+import type { BudgetResponse } from "./grid";
+import { useWidth } from "./chart";
+import { ownedAndOwed } from "./netWorth";
+import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
+import { allProjected, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
+import { treemap } from "./treemap";
+import { reviewReason, type Txn } from "./transactionList";
+import { read, useNetWorth } from "./WealthCards";
+
+// Tela Início: quanto sobrou no mês, o que está pendente, para onde foi o dinheiro e como estão
+// o patrimônio e a projeção. Os detalhes ficam em Relatório, Investimentos e Planejar.
+
+export type Goto = "revisar" | "relatorio" | "investimentos" | "planejar" | "metas" | "importar" | "ajustes" | "dividas" | "extratos";
+const thousands = (v: string) => new Decimal(v).div(1000).toFixed(0);
+
+function Result({ s, prior }: { s: MonthSummary; prior: MonthSummary | undefined }) {
+  const r = monthResult(s, prior);
+  const change = r.change === null ? null : new Decimal(r.change);
+  const { income, expense } = s;
+  const partial = ([["receita", income], ["despesa", expense]] as const)
+    .filter(([, t]) => t.projected && !allProjected(t))
+    .map(([name, t]) => `${brl(t.projectedAmount)} de ${name}`);
+  return (
+    <section className="card hero" aria-label="Resultado do mês">
+      <h2>{r.title}</h2>
+      <div className={`hero-value${r.amount === null ? " empty" : ""}`}>{brl(r.amount)}</div>
+      <p>
+        {change && !change.isZero() && (
+          <><strong className={change.gt(0) ? "good" : "bad"}>{change.gt(0) ? "▲" : "▼"} {brl(change.abs().toString())} {change.gt(0) ? "acima" : "abaixo"} de {MONTH_NAME[s.month - 2]}.</strong>{" "}</>
+        )}
+        {income.amount === null ? "Nenhuma receita lançada" : `${allIn(income.projected)} ${brl(income.amount)}`} e{" "}
+        {expense.amount === null ? "nenhuma despesa lançada" : `${allOut(expense.projected)} ${brl(expense.amount)}`}.
+        {partial.length > 0 && ` Desse total, ainda são previsão ${partial.join(" e ")}.`}
+      </p>
+      {r.spent !== null && (
+        <>
+          <div className="meter" aria-hidden="true">
+            <span className="fill-expense" style={{ width: `${Math.min(100, r.spent)}%` }} />
+            {r.spent < 100 && <span className="fill-income" style={{ flex: 1 }} />}
+          </div>
+          <div className="meter-labels"><span>Gastos: {r.spent}% da renda</span>{r.spent < 100 && <span>Sobra: {100 - r.spent}%</span>}</div>
+        </>
+      )}
+    </section>
+  );
+}
+const allIn = (projected: boolean) => (projected ? "Devem entrar" : "Entraram");
+const allOut = (projected: boolean) => (projected ? "devem sair" : "saíram");
+
+// Itens com valor no mês; os outros ficam recolhidos.
+function GroupDetail({ data, group, month }: { data: BudgetResponse; group: string; month: number }) {
+  const items = groupDetail(data, group, month);
+  const spent = items.filter((i) => i.amount !== null && !new Decimal(i.amount).isZero());
+  const idle = items.filter((i) => !spent.includes(i));
+  const label = MONTH_NAME[month - 1]!;
+  return (
+    <div className="group-detail">
+      <h3>{group} em {label}</h3>
+      <p className="card-sub"><span className="legend-bar" /> valor no mês · <span className="legend-mean" /> média dos meses realizados do ano</p>
+      <GroupItems items={spent} monthLabel={label} />
+      {idle.length > 0 && (
+        <details>
+          <summary>{idle.length === 1 ? "1 item sem gasto no mês" : `${idle.length} itens sem gasto no mês`}</summary>
+          <GroupItems items={idle} monthLabel={label} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+const TREEMAP_HEIGHT = 300;
+
+// Partes de um todo por área. A cor é do grupo (posição em `order`), igual em todos os meses; o nome
+// escrito no bloco ou na linha abaixo identifica sem depender dela. Cada bloco abre o detalhe.
+function Treemap({
+  parts,
+  order,
+  label,
+  selected,
+  onSelect,
+}: {
+  parts: Part[];
+  order: string[];
+  label: string;
+  selected: string | null;
+  onSelect: (name: string) => void;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const shown = parts.filter((p) => new Decimal(p.amount).gt(0));
+  const total = partsTotal(shown.map((p) => p.amount));
+  const tiles = treemap(shown.map((p) => px(p.amount)), width, TREEMAP_HEIGHT);
+  // O nome quebra entre palavras; se nem a maior palavra cabe (~7px por letra), vai na linha abaixo.
+  const fits = tiles.map((t, i) => {
+    const words = shown[i]!.name.split(" ");
+    return t.w >= Math.max(...words.map((w) => w.length)) * 7 + 18 && t.h >= 18 * words.length + 10;
+  });
+  const small = shown.filter((_, i) => !fits[i]);
+  return (
+    <>
+      {shown.length === 0 && <p className="muted">Sem despesa neste mês.</p>}
+      <div className="treemap" ref={ref} role="group" aria-label={label} style={{ height: shown.length === 0 ? 0 : TREEMAP_HEIGHT }}>
+        {tiles.map((t, i) => {
+          const p = shown[i]!;
+          const pct = share(p.amount, total);
+          return (
+            <button
+              key={p.name}
+              className={`block slot-${order.indexOf(p.name) + 1}${selected === p.name ? " is-selected" : ""}`}
+              style={{ left: t.x, top: t.y, width: Math.max(t.w - 2, 1), height: Math.max(t.h - 2, 1) }}
+              title={`${p.name}: ${brl(p.amount)} (${pct})`}
+              aria-label={`${p.name}: ${brl(p.amount)}, ${pct}`}
+              aria-expanded={selected === p.name}
+              onClick={() => onSelect(p.name)}
+            >
+              {fits[i] && <span className="block-name">{p.name}</span>}
+              {fits[i] && t.w >= 84 && t.h >= 62 && <span className="block-value">{formatBRL(p.amount)}</span>}
+              {fits[i] && t.w >= 84 && t.h >= 80 && <span className="block-value">{pct}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {small.length > 0 && (
+        <p className="card-sub block-note">
+          Blocos sem nome:
+          {small.map((p) => (
+            <span key={p.name}>
+              <span className={`swatch slot-${order.indexOf(p.name) + 1}`} />
+              {p.name} ({brl(p.amount)})
+            </span>
+          ))}
+        </p>
+      )}
+      <NegativeNote parts={parts} />
+    </>
+  );
+}
+
+// Mosaico dos grupos do mês. A cor é do grupo, não do tamanho. Clicar abre os itens do grupo.
+function Groups({ data, groups, month }: { data: BudgetResponse; groups: Part[]; month: number }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const order = [...new Set(data.categories.filter((c) => c.kind === "expense").map((c) => c.group))];
+  return (
+    <>
+      <Treemap parts={groups} order={order} label={`Despesa por grupo em ${MONTH_NAME[month - 1]}`} selected={open} onSelect={(g) => setOpen(open === g ? null : g)} />
+      {open && (
+        <div className={`bars-${order.indexOf(open) + 1}`}>
+          <GroupDetail data={data} group={open} month={month} />
+        </div>
+      )}
+    </>
+  );
+}
+
+// Metas do mês: barra até a meta; o texto diz quando passou, não só a cor.
+function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number; onEdit: () => void }) {
+  return (
+    <Card title="Metas de custos fixos" sub={list.length > 0 ? `Gasto de ${MONTH_NAME[month - 1]} contra a sua meta, com as previsões.` : "Defina um limite por mês, e o app avisa quando você passar dele."}>
+      <ul className="ranked">
+        {list.map((g) => (
+          <li key={g.target} className="goal">
+            <span>{goalLabel(g.target)}</span>
+            <span className="num">{g.spent === null ? "—" : formatBRL(g.spent)} <span className="muted">de {formatBRL(g.goal)}</span></span>
+            <span className="goal-track"><span className={g.over ? "fill-expense" : "fill-income"} style={{ width: `${Math.max(0, Math.min(100, g.percent ?? 0))}%` }} /></span>
+            <span className={g.over ? "goal-note bad" : "goal-note muted"}>
+              {g.percent === null ? "nada lançado no mês" : g.over ? `${g.over} em ${brl(g.excess)}` : `${g.percent}% da meta`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="actions"><button onClick={onEdit}>{list.length > 0 ? "Ajustar metas" : "Definir metas"}</button></div>
+    </Card>
+  );
+}
+
+const monthOf = (m: string) => `${MONTH_NAME[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}`;
+function SurplusCard({ m }: { m: MonthlySurplus }) {
+  const short = m.surplus.startsWith("-");
+  return (
+    <Card title={`${short ? "Falta" : "Sobra"} estimada por mês, depois das contas`} sub={`Média de ${monthOf(m.from)} a ${monthOf(m.to)}, com os valores esperados do Planejar.`}>
+      <div className="stat-value">{brl(m.surplus.replace("-", ""))}</div>
+      <table className="mini">
+        <tbody>
+          <tr><th scope="row">Entram, em média</th><td className="num">{formatBRL(m.income)}</td></tr>
+          <tr><th scope="row">Saem, em média</th><td className="num">{formatBRL(m.expense)}</td></tr>
+          <tr><th scope="row">Sobra em um mês típico</th><td className="num">{formatBRL(m.typical)}</td></tr>
+          <tr><th scope="row">Mês mais apertado, {monthOf(m.lowest.month)}</th><td className="num">{formatBRL(m.lowest.surplus)}</td></tr>
+        </tbody>
+      </table>
+      <p className="card-sub">O mês típico não é puxado pelo 13º nem pelas contas anuais: metade dos meses fica abaixo dele.</p>
+    </Card>
+  );
+}
+
+function NetWorthTile({ onOpen, ...props }: { invested: string; year: number; month: number; version: unknown; onOpen: () => void }) {
+  const { n, error } = useNetWorth(props);
+  if (error) return <p role="alert">Não consegui ler o patrimônio.</p>;
+  if (!n) return null;
+  const { owned, owed } = ownedAndOwed(n.parts);
+  return (
+    <button className="card tile" onClick={onOpen}>
+      <span className="stat-label">Patrimônio em {MONTH_NAME[props.month - 1]}</span>
+      <span className={`stat-value${n.total === null ? " empty" : ""}`}>{brl(n.total)}</span>
+      <span className="stat-sub">
+        {n.total !== null ? `Tem ${brl(owned)}, deve ${brl(owed)}` : `Falta o extrato do mês: ${n.missing.join(", ") || "nenhuma conta importada"}`}
+      </span>
+    </button>
+  );
+}
+
+export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: number; month: number; data: BudgetResponse; firstUse: boolean; onMonth: (month: number) => void; onGo: (to: Goto) => void }) {
+  const [pending, setPending] = useState(0);
+  const [plan, setPlan] = useState<ReturnType<typeof baseProjection> | null>(null);
+  const [goals, setGoals] = useState<SpendingGoal[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    Promise.all([read<Txn[]>("/transactions"), loadPlan(), read<SpendingGoal[]>("/goals")]).then(([txns, loaded, saved]) => {
+      if (!active) return;
+      setPending(txns.filter((t) => reviewReason(t) !== null).length);
+      setPlan(loaded.rules.length > 0 ? baseProjection(loaded, today().slice(0, 7)) : null);
+      setGoals(saved);
+      setError(false);
+    }, () => active && setError(true));
+    return () => {
+      active = false;
+    };
+  }, [data]);
+
+  if (data.cells.length === 0) {
+    return firstUse ? <Welcome onGo={onGo} /> : (
+      <Empty title={`Nada em ${year} ainda`} actions={[["Importar", () => onGo("importar")], ["Planejar", () => onGo("planejar")]]}>
+        Importe uma fatura ou um extrato, ou preencha o que espera receber e gastar.
+      </Empty>
+    );
+  }
+  const summaries = monthSummaries(data);
+  const s = summaries[month - 1]!;
+  const alert = expenseAlerts(data, summaries).find((a) => a.month === month);
+  // Além do mês na tela, o mês corrente: ainda dá tempo de segurar o gasto.
+  const now = today().slice(0, 7);
+  const watched = [...new Set([month, ...(now.startsWith(`${year}-`) ? [Number(now.slice(5))] : [])])];
+  const overGoal = watched.flatMap((m) => {
+    const over = goalStatus(data, goals ?? [], m).filter((g) => g.over !== null);
+    return over.length === 0 ? [] : [{ month: m, over }];
+  });
+  const latest = lastBalanceMonth(summaries, 12);
+  const ytd = yearSummary(summaries);
+  const columns = summaries.map((m) => ({
+    amount: m.net.amount,
+    projected: m.net.projected,
+    rows: [
+      { key: "income", label: "receita", value: brl(m.income.amount), note: projNote(m.income) },
+      { key: "expense", label: "despesa", value: brl(m.expense.amount), note: projNote(m.expense) },
+      { key: "none", label: "receita − despesa", value: brl(m.net.amount) },
+    ],
+  }));
+  return (
+    <>
+      {error && <p role="alert">Não consegui ler os lançamentos, as metas e a projeção.</p>}
+      <Result s={s} prior={summaries[month - 2]} />
+      {pending > 0 && (
+        <button className="card notice" onClick={() => onGo("revisar")}>
+          <span>{pending} {pending === 1 ? "lançamento" : "lançamentos"} para revisar</span>
+          <span className="go">Revisar</span>
+        </button>
+      )}
+      {overGoal.map(({ month: m, over }) => (
+        <button key={m} className="card notice" onClick={() => onGo("metas")}>
+          <span>
+            <strong>Gastos de {MONTH_NAME[m - 1]} {over.some((g) => g.over === "passou") ? "acima da meta" : "devem passar da meta"}.</strong> {over.map((g) => `${goalLabel(g.target)}: ${g.over} em ${brl(g.excess)}`).join("; ")}.
+          </span>
+          <span className="go">Ajustar metas</span>
+        </button>
+      ))}
+      {alert && (
+        <button className="card notice" onClick={() => onGo("relatorio")}>
+          <span>
+            Mês fora do normal: a despesa foi {alert.ratio.replace(".", ",")}× a de um mês típico. Maior item: {alert.topItem.name} ({brl(alert.topItem.amount)}).
+          </span>
+          <span className="go">Ver relatório</span>
+        </button>
+      )}
+      <div className="cards-2">
+        <Card title="Onde foi o dinheiro" sub={`Despesas de ${MONTH_NAME[month - 1]}. Quanto maior o bloco, maior o gasto. Clique para ver os itens.`}>
+          <Groups key={`${year}-${month}`} data={data} groups={parts(data, "expense", "group", month)} month={month} />
+        </Card>
+        <Card
+          title="Sobra em cada mês"
+          sub={
+            (ytd.months.length > 0 ? `Nos meses fechados de ${year}: ${brl(ytd.net)}${ytd.savingsRate === null ? "" : `, ${ytd.savingsRate.replace(".", ",")}% da renda`}. ` : "") +
+            `Clique em um mês para abrir.${columns.some((c) => c.projected) ? " Mais claro = previsão." : ""}`
+          }
+        >
+          <ColumnChart columns={columns} year={year} label={`Receita menos despesa por mês em ${year}`} selected={month} onSelect={onMonth} />
+        </Card>
+      </div>
+      <div className="cards-2">
+        {goals && <GoalsCard list={goalStatus(data, goals, month)} month={month} onEdit={() => onGo("metas")} />}
+        {plan?.monthly && <SurplusCard m={plan.monthly} />}
+      </div>
+      <div className="stats">
+        {latest && `${year}-01-01` <= today() && (
+          <NetWorthTile invested={latest.balance.amount!} year={year} month={latest.month} version={data} onOpen={() => onGo("investimentos")} />
+        )}
+        {latest && (
+          <button className="card tile" onClick={() => onGo("investimentos")}>
+            <span className="stat-label">Investido em {MONTH_NAME[latest.month - 1]}</span>
+            <span className="stat-value">{brl(latest.balance.amount)}</span>
+            <span className="stat-sub">Soma de todas as contas de investimento</span>
+          </button>
+        )}
+        {plan && (
+          <button className="card tile" onClick={() => onGo("planejar")}>
+            <span className="stat-label">Sobra prevista até dez/{TO.slice(0, 4)}</span>
+            <span className="stat-value">{brl(plan.surplus)}</span>
+            <span className="stat-sub">
+              {plan.low !== null && plan.high !== null ? `Provável: de ${thousands(plan.low)} a ${thousands(plan.high)} mil` : "Sem contar rendimentos"}
+              {plan.missing.length > 0 && `. Sem inflação esperada para ${plan.missing.join(" e ")}`}
+            </span>
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

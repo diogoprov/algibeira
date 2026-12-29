@@ -1,0 +1,16 @@
+{
+  "name": "@finapp/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "fin": "./dist/main.js"
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@finapp/core": "0.0.0",
+    "@finapp/store": "0.0.0"
+  }
+}

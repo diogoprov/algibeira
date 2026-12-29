@@ -1,0 +1,78 @@
+# Uma tag v1.2.3 testa, monta o FinApp.app e publica o .dmg em Releases.
+# Num PR que mexe na montagem, faz o mesmo sem publicar; o .dmg fica anexado à execução por poucos dias.
+name: Instalador do Mac
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "apps/mac/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15 # Apple Silicon
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Montar o .dmg
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          mkdir dmg
+          FINAPP_VERSION=$version sh apps/mac/build.sh dmg
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname FinApp -srcfolder dmg -format UDZO "FinApp-$version-arm64.dmg"
+      - name: Abrir o servidor que está dentro do .dmg
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/mnt" FinApp-*.dmg
+          app="$RUNNER_TEMP/mnt/FinApp.app/Contents"
+          codesign --verify --strict "$RUNNER_TEMP/mnt/FinApp.app"
+          cd /
+          FINAPP_DB="$RUNNER_TEMP/pasta-nova/teste.db" FINAPP_PORT=4399 "$app/MacOS/node" "$app/Resources/server/apps/server/dist/main.js" &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4399/api/health
+          curl -fsS http://127.0.0.1:4399/ | grep -q '/assets/'
+          kill %1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dmg
+          path: FinApp-*.dmg
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read # baixar o .dmg do passo anterior
+    steps:
+      - name: Publicar em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name dmg
+          cat > notas.md <<'N'
+          Para Mac com Apple Silicon e macOS 14 ou mais novo.
+
+          1. Abra o `.dmg` e arraste o FinApp para Aplicativos.
+          2. Abra o FinApp. Como ele não tem a assinatura da Apple, o macOS bloqueia a primeira abertura: libere em **Ajustes > Privacidade e Segurança**.
+
+          Seus dados ficam em `~/FinApp`, fora do app. Atualizar não os apaga.
+          N
+          gh release create "$GITHUB_REF_NAME" FinApp-*.dmg --verify-tag --title "FinApp ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes

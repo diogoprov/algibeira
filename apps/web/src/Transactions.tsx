@@ -1,0 +1,240 @@
+import { useEffect, useMemo, useState } from "react";
+import { formatBRL, MONTH_ABBR } from "@finapp/core";
+import { Empty, type Go } from "./Empty";
+import { allCategories, categoryById, CategoryOptions, groupedOptions } from "./categoryList";
+import { send, useSave } from "./api";
+import { byDay, byName, cashMonths, type Filter, filterTransactions, formatDate, isRefund, longDate, NO_FILTER, reviewReason, totalBRL, type Txn } from "./transactionList";
+
+// Tela Lançamentos: compras do cartão e Pix por dia, com busca, filtros e correção de categoria. A fila
+// de revisão junta os de mesmo nome. A correção é gravada na hora e dá para desfazer; a categoria da
+// fonte continua guardada no banco.
+
+const monthLabel = (m: string) => `${MONTH_ABBR[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}`;
+
+export function Transactions({ onChanged, review, onGo }: { onChanged: () => void; review: boolean; onGo: Go }) {
+  const [list, setList] = useState<Txn[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  // O último gravado, como estava antes, para desfazer.
+  const [last, setLast] = useState<{ text: string; before: Txn[] } | null>(null);
+  const { busy, error, save: run } = useSave();
+  const [filter, setFilter] = useState<Filter>({ ...NO_FILTER, onlyReview: review });
+  const set = (patch: Partial<Filter>) => setFilter((f) => ({ ...f, ...patch }));
+
+  useEffect(() => {
+    fetch("/api/transactions")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setList)
+      .catch(() => setFailed(true));
+  }, []);
+
+  const replace = (txns: Txn[]) => setList((prev) => prev && prev.map((x) => txns.find((t) => t.id === x.id) ?? x));
+  const save: Save = (txns, categoryId) =>
+    void run(async () => {
+      setLast(null);
+      await send("/transactions/category", { ids: txns.map((t) => t.id), categoryId });
+      replace(txns.map((t) => ({ ...t, categoryId, reviewed: true })));
+      const what = txns.length === 1 ? txns[0]!.description : `${txns.length} lançamentos de ${txns[0]!.description}`;
+      setLast({ text: `Gravado: ${what} em ${categoryById(categoryId)?.name}.`, before: txns });
+      onChanged();
+    });
+  // Quem é gravado junto vem da fila, então todos estavam no mesmo estado.
+  const undo = (before: Txn[]) =>
+    void run(async () => {
+      await send("/transactions/category", { ids: before.map((t) => t.id), categoryId: before[0]!.reviewed ? before[0]!.categoryId : null });
+      replace(before);
+      setLast(null);
+      onChanged();
+    });
+
+  const shown = useMemo(() => (list ? filterTransactions(list, filter) : []), [list, filter]);
+  if (!list) return failed ? <p role="alert">Não consegui falar com o servidor local. Ele está rodando?</p> : <p className="muted">Lendo…</p>;
+  if (list.length === 0) {
+    return (
+      <Empty title="Nenhum lançamento ainda" actions={[["Importar fatura", () => onGo("importar")]]}>
+        Aqui ficam as compras do cartão, uma a uma, com a categoria de cada uma. Traga uma fatura da XP, do Itaú ou do Inter.
+      </Empty>
+    );
+  }
+
+  const { total, foreign } = totalBRL(shown);
+  const filtered = JSON.stringify({ ...filter, onlyReview: false }) !== JSON.stringify(NO_FILTER);
+
+  return (
+    <>
+      <nav aria-label="Lista" className="tabs">
+        <button aria-pressed={!filter.onlyReview} onClick={() => set({ onlyReview: false })}>
+          Todos ({list.length})
+        </button>
+        <button aria-pressed={filter.onlyReview} onClick={() => set({ onlyReview: true })}>
+          Para revisar ({list.filter((t) => reviewReason(t) !== null).length})
+        </button>
+      </nav>
+      <div className="filters wrap">
+        <input
+          type="search"
+          aria-label="Buscar"
+          placeholder="Buscar descrição ou categoria"
+          value={filter.search}
+          onChange={(e) => set({ search: e.target.value })}
+        />
+        <label>
+          Sai da conta em{" "}
+          <select value={filter.month} onChange={(e) => set({ month: e.target.value })}>
+            <option value="">todos os meses</option>
+            {cashMonths(list).map((m) => (
+              <option key={m} value={m}>
+                {monthLabel(m)}
+              </option>
+            ))}
+            <option value="none">sem fatura</option>
+          </select>
+        </label>
+        <label>
+          Conta{" "}
+          <select value={filter.account} onChange={(e) => set({ account: e.target.value })}>
+            <option value="">todas</option>
+            {[...new Set(list.map((t) => t.account))].sort().map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Categoria{" "}
+          <select value={filter.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
+            <option value="">todas</option>
+            {(["expense", "income"] as const).flatMap((kind) => groupedOptions(allCategories().map((c) => ({ ...c, hidden: false })), kind)).map(([g, cs]) => (
+              <optgroup key={g} label={g}>{cs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+            ))}
+          </select>
+        </label>
+        {filtered && <button onClick={() => setFilter({ ...NO_FILTER, onlyReview: filter.onlyReview })}>Limpar filtros</button>}
+      </div>
+
+      <p className="list-summary" aria-live="polite">
+        <strong>{shown.length}</strong> {shown.length === 1 ? "lançamento" : "lançamentos"} · <strong>R$ {formatBRL(total)}</strong>
+        {foreign > 0 && <span className="muted"> (sem contar {foreign} em dólar)</span>}
+      </p>
+
+      {shown.length === 0 ? (
+        <p className="muted">{filter.onlyReview && !filtered ? "Nada para revisar." : "Nenhum lançamento com esses filtros."}</p>
+      ) : (
+        filter.onlyReview ? <Queue list={shown} save={save} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} save={save} busy={busy} />
+      )}
+      {/* Preso embaixo da janela: quem rolou a lista também vê, e pode desfazer. */}
+      {(error || last) && (
+        <div className="toast" role={error ? "alert" : "status"}>
+          {error ?? last!.text}
+          {!error && <button className="link" disabled={busy} onClick={() => undo(last!.before)}>Desfazer</button>}
+        </div>
+      )}
+      <footer>Valor negativo = estorno ou desconto: numa categoria de despesa, abate o gasto; numa de receita, soma na renda. O mês do Início e da Planilha é o da saída da conta, não o da compra.</footer>
+    </>
+  );
+}
+
+type Save = (txns: Txn[], categoryId: string) => void;
+interface Saving { save: Save; busy: boolean }
+
+function Total({ txns }: { txns: Txn[] }) {
+  const { total, foreign } = totalBRL(txns);
+  return <span className="num">{foreign < txns.length && `R$ ${formatBRL(total)}`}{foreign > 0 && ` (${foreign} em dólar)`}</span>;
+}
+
+// Os dias mais recentes primeiro; o resto sob pedido, porque centenas de linhas deixam a busca lenta.
+const DAYS = 30;
+function Days({ list, save, busy }: { list: Txn[] } & Saving) {
+  const [count, setCount] = useState(DAYS);
+  const days = byDay(list);
+  return (
+    <>
+      {days.slice(0, count).map((d) => <Day key={d.date} {...d} save={save} busy={busy} />)}
+      {days.length > count && (
+        <div className="actions">
+          <button onClick={() => setCount(count + DAYS)}>Mostrar mais dias</button>
+          <span className="muted small">{count} de {days.length} dias na tela. A busca e o total contam todos.</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Day({ date, txns, save, busy }: { date: string; txns: Txn[] } & Saving) {
+  return (
+    <section className="card day">
+      <h2><span>{longDate(date)}</span>{txns.length > 1 && <Total txns={txns} />}</h2>
+      <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} busy={busy} />)}</ul>
+    </section>
+  );
+}
+
+// Primeiro o que dá para resolver aqui: a categoria. Sem fatura, só a importação resolve.
+function Queue({ list, save, busy }: { list: Txn[] } & Saving) {
+  const groups = byName(list.filter((t) => reviewReason(t) === "category"));
+  const single = groups.filter((g) => g.txns.length === 1).flatMap((g) => g.txns);
+  const noInvoice = list.filter((t) => reviewReason(t) === "invoice");
+  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} busy={busy} dated keep={keep} />)}</ul>;
+  return (
+    <>
+      {groups.length > 0 && <p className="muted small">Estes estão em “Outros”. Escolha a categoria certa ou mantenha em Outros: nos dois casos, saem da fila.</p>}
+      {groups.filter((g) => g.txns.length > 1).map((g) => (
+        <section className="card day" key={g.name}>
+          <h2><span>{g.name} · {g.txns.length} lançamentos</span><Total txns={g.txns} /></h2>
+          <Together txns={g.txns} save={save} busy={busy} />
+          <details>
+            <summary>Decidir um por um</summary>
+            {rows(g.txns, true)}
+          </details>
+        </section>
+      ))}
+      {single.length > 0 && <section className="card day"><h2>Aparecem uma vez só</h2>{rows(single, true)}</section>}
+      {noInvoice.length > 0 && (
+        <section className="card day">
+          <h2>Sem fatura conhecida</h2>
+          <p className="card-sub">Ficam fora do Início e da Planilha até uma importação trazer o vencimento.</p>
+          {rows(noInvoice, false)}
+        </section>
+      )}
+    </>
+  );
+}
+
+// Uma escolha para todos os de mesmo nome. Tem botão, para não mudar dezenas com um clique na lista.
+function Together({ txns, save, busy }: { txns: Txn[] } & Saving) {
+  const [categoryId, setCategoryId] = useState("");
+  return (
+    <div className="actions together">
+      <select aria-label={`Categoria para todos: ${txns[0]!.description}`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <option value="">escolha a categoria</option>
+        {txns.every(isRefund) && <CategoryOptions kind="income" />}
+        <CategoryOptions kind="expense" />
+      </select>
+      <button className="primary" disabled={busy || categoryId === ""} onClick={() => save(txns, categoryId)}>Aplicar aos {txns.length}</button>
+      <button disabled={busy} onClick={() => save(txns, txns[0]!.categoryId)}>Manter todos em Outros</button>
+    </div>
+  );
+}
+
+function Row({ t, save, busy, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
+  const details = [
+    dated && formatDate(t.date),
+    t.installment && `parcela ${t.installment.n} de ${t.installment.of}`,
+    t.account,
+    t.cashDate === null ? "sem fatura" : `sai da conta em ${formatDate(t.cashDate)}`,
+  ];
+  return (
+    <li className="txn">
+      <span className="txn-text">
+        <span className="txn-name">{t.description}</span>
+        <span className="txn-details">{details.filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="txn-category">
+        <select aria-label={`Categoria de ${t.description}`} disabled={busy} value={t.categoryId} onChange={(e) => save([t], e.target.value)}>
+          {isRefund(t) && <CategoryOptions kind="income" keep={t.categoryId} />}
+          <CategoryOptions kind="expense" keep={t.categoryId} />
+        </select>
+        {keep && <button className="link" disabled={busy} onClick={() => save([t], t.categoryId)}>manter</button>}
+      </span>
+      <span className="txn-value">{t.currency === "USD" ? "US$" : "R$"} {formatBRL(t.amount)}</span>
+    </li>
+  );
+}

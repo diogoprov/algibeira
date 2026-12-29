@@ -1,0 +1,21 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+# Configuração local do Claude Code
+.claude/
+
+# Dados reais nunca entram no git
+*.db
+*.db-journal
+*.sqlite
+data/
+entrada/
+samples/real/
+# Fontes de dados pessoais
+*.xlsx
+*.pdf
+*.ofx
+*.csv
+!samples/**/*.anon.csv

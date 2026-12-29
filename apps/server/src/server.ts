@@ -1,0 +1,437 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { comparableServices, DebtError, type Decision, DECISIONS, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, withPayment, withQuote } from "@finapp/core";
+import {
+  accountBalances,
+  addAccount,
+  addCategory,
+  addInstitution,
+  CategoryError,
+  deleteAssetValue,
+  deleteDebt,
+  deleteRule,
+  importInvoice,
+  importPosition,
+  importStatement,
+  isTypedAmount,
+  listInstitutions,
+  loadCategories,
+  loadGrid,
+  loadPlan,
+  loadAssetValues,
+  loadDebts,
+  loadPositions,
+  firstYear,
+  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, loadGoals, loadInflation, saveGoals, type SpendingGoal,
+  loadRules,
+  openInvoices,
+  loadRates,
+  loadReconciliation,
+  loadReturns,
+  loadTransactions,
+  parseInvoiceFile,
+  parsePositionFile,
+  parseStatementFile,
+  refreshRates,
+  RuleError,
+  saveDebt,
+  saveRule,
+  setAssetValue,
+  setLineDecision,
+  setManualCell,
+  setTransactionCategory,
+  type StoredRule,
+  UnconfirmedError,
+  updateAccount,
+  updateCategory,
+  loadTheme,
+  saveTheme,
+  type Theme,
+  THEMES,
+} from "@finapp/store";
+import { askLocalModel, LocalModelError } from "./localModel.js";
+
+// Fixo no código, não configurável: os dados nunca podem ficar acessíveis pela rede.
+export const HOST = "127.0.0.1";
+
+// Recusa Host diferente de localhost para bloquear DNS rebinding:
+// um site malicioso aberto no navegador não consegue falar com o servidor.
+function hostAllowed(req: IncomingMessage): boolean {
+  const host = (req.headers.host ?? "").replace(/:\d+$/, "");
+  return host === "127.0.0.1" || host === "localhost";
+}
+
+// Pedido que muda dados (POST) só vale vindo do próprio app. Um site qualquer aberto no navegador
+// consegue disparar um POST "simples" para 127.0.0.1 (CSRF), mas não com cabeçalho próprio: isso
+// exige permissão CORS, que este servidor nunca dá. Origin, quando vem, tem de ser local.
+export const APP_HEADER = "x-finapp";
+function writeAllowed(req: IncomingMessage): boolean {
+  if (req.headers[APP_HEADER] !== "1") return false;
+  const origin = req.headers.origin;
+  return origin === undefined || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
+}
+
+// Arquivo de importação: limite generoso para .xlsx e PDF, mas finito.
+const MAX_UPLOAD = 25 * 1024 * 1024;
+
+async function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) return null;
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+function send(res: ServerResponse, status: number, body: unknown): void {
+  // Sem cabeçalho Access-Control-Allow-Origin: nada de CORS aberto.
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+// Telas prontas (apps/web/dist): só a página inicial e arquivos diretos de assets/, sem subpastas.
+const CONTENT_TYPE: Record<string, string> = { html: "text/html", js: "text/javascript", css: "text/css" };
+async function sendPage(res: ServerResponse, webDir: string, url: string): Promise<void> {
+  const path = url === "/" ? "index.html" : /^\/assets\/\w[\w-]*\.(js|css)$/.test(url) ? url.slice(1) : null;
+  const body = path && (await readFile(join(webDir, path)).catch(() => null));
+  if (!path || !body) return send(res, 404, { error: "não encontrado" });
+  res.writeHead(200, { "content-type": `${CONTENT_TYPE[path.split(".").at(-1)!]}; charset=utf-8`, "cache-control": "no-cache" });
+  res.end(body);
+}
+
+// webDir: pasta das telas. Os dados respondem com ou sem /api na frente (o Vite tira o prefixo).
+// ask: pergunta ao modelo local; os testes trocam.
+export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel): Server {
+  return createServer(async (req, res) => {
+    if (!hostAllowed(req)) return send(res, 403, { error: "host não permitido" });
+    if (req.method !== "GET" && !writeAllowed(req)) return send(res, 403, { error: "origem não permitida" });
+
+    try {
+      if (req.method === "GET" && webDir && /^\/($|assets\/)/.test(req.url ?? "")) return await sendPage(res, webDir, req.url!);
+      req.url = req.url?.replace(/^\/api(?=\/)/, "");
+      if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true });
+      if (req.method === "GET" && req.url === "/institutions") {
+        return send(res, 200, listInstitutions(db));
+      }
+      if (req.method === "POST" && req.url === "/institutions") {
+        const body = (await readJson(req)) as { name?: unknown; kind?: unknown };
+        if (typeof body.name !== "string" || typeof body.kind !== "string") {
+          return send(res, 400, { error: "name e kind são obrigatórios" });
+        }
+        return send(res, 201, addInstitution(db, body.name, body.kind));
+      }
+      if (req.method === "POST" && /^\/import\/invoice\?/.test(req.url ?? "")) {
+        return await importInvoiceRoute(db, req, res);
+      }
+      if (req.method === "POST" && /^\/import\/statement(\?.*)?$/.test(req.url ?? "")) {
+        return await importStatementRoute(db, req, res);
+      }
+      if (req.method === "GET" && req.url === "/statements") {
+        const { lines, open } = loadReconciliation(db);
+        return send(res, 200, {
+          lines: lines.map(({ amount, matchedCategoryId, ...l }) => ({ ...l, categoryId: matchedCategoryId, amount: amount.amount.toString() })),
+          open: open.map((o) => ({ ...o, amount: o.amount.amount.toString(), missing: o.missing.amount.toString() })),
+        });
+      }
+      const decide = req.method === "POST" ? /^\/statements\/(\d+)\/decision$/.exec(req.url ?? "") : null;
+      if (decide) {
+        const { decision, categoryId } = (await readJson(req)) as { decision?: unknown; categoryId?: unknown };
+        if (decision !== null && !DECISIONS.includes(decision as Decision)) return send(res, 400, { error: "decisão inválida" });
+        setLineDecision(db, Number(decide[1]), decision as Decision | null, typeof categoryId === "string" ? categoryId : null);
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === "GET" && req.url === "/transactions") {
+        return send(
+          res,
+          200,
+          loadTransactions(db).map((t) => ({ ...t, amount: t.amount.amount.toString(), currency: t.amount.currency })),
+        );
+      }
+      if (req.method === "GET" && req.url === "/categories") return send(res, 200, loadCategories(db));
+      // Cria (id null) ou edita uma categoria; devolve a lista nova.
+      if (req.method === "POST" && req.url === "/categories") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        if (typeof b.group !== "string" || typeof b.name !== "string") return send(res, 400, { error: "nome e grupo são obrigatórios" });
+        const { fixed, cuttable, tax } = b;
+        if (typeof fixed !== "boolean" || typeof cuttable !== "boolean" || (tax !== null && typeof tax !== "string")) return send(res, 400, { error: "faltam as regras da categoria" });
+        const rules = { fixed, cuttable, tax: tax as TaxUse | null }; // o uso no IR é conferido ao gravar
+        try {
+          if (typeof b.id === "string") updateCategory(db, b.id, { group: b.group, name: b.name, hidden: b.hidden === true, rules });
+          else addCategory(db, { kind: String(b.kind), group: b.group, name: b.name, rules });
+        } catch (e) {
+          if (e instanceof CategoryError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadCategories(db));
+      }
+      // Cria (id null) ou edita (nome, regras, esconder) uma conta de investimento; devolve a lista nova.
+      if (req.method === "POST" && req.url === "/investments") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        if (typeof b.name !== "string") return send(res, 400, { error: "nome é obrigatório" });
+        const { locked, goals } = b;
+        if (typeof locked !== "boolean" || typeof goals !== "object" || goals === null || !Object.values(goals).every((g) => typeof g === "string")) return send(res, 400, { error: "faltam as regras da conta" });
+        const rules = { locked, goals: goals as Record<string, string> };
+        try {
+          if (typeof b.id === "string") updateAccount(db, b.id, { name: b.name, hidden: b.hidden === true, rules });
+          else addAccount(db, b.name, rules);
+        } catch (e) {
+          if (e instanceof CategoryError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadCategories(db));
+      }
+      // Saldo digitado de uma conta num mês. Se já houver outro valor, só grava com replace: digitado vence sempre.
+      if (req.method === "POST" && req.url === "/investments/balance") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        const [id, month, amount] = [String(b.id), String(b.month), String(b.amount).trim()];
+        if (!loadCategories(db).some((c) => c.id === id && c.kind === "investBalance")) return send(res, 400, { error: "Escolha a conta." });
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > today().slice(0, 7)) return send(res, 400, { error: "Escolha um mês até o atual." });
+        if (!isTypedAmount(amount)) return send(res, 400, { error: "Use um valor como 1.234,00." });
+        const { cell } = setManualCell(db, { category: id, month, amount }, false);
+        const before = loadGrid(db).find((c) => c.year === cell.year && c.month === cell.month && c.categoryId === id)?.amount;
+        const current = before && !(before.currency === "BRL" && before.amount.eq(cell.amount.amount)) ? before.amount.toString() : null;
+        if (current !== null && b.replace !== true) return send(res, 200, { saved: false, current });
+        setManualCell(db, { category: id, month, amount }, true);
+        return send(res, 200, { saved: true, current });
+      }
+      // Categoria de um ou mais lançamentos; null desfaz a escolha.
+      if (req.method === "POST" && req.url === "/transactions/category") {
+        const { ids, categoryId } = (await readJson(req)) as { ids?: unknown; categoryId?: unknown };
+        if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id): id is number => Number.isInteger(id)) || (typeof categoryId !== "string" && categoryId !== null)) {
+          return send(res, 400, { error: "ids e categoryId são obrigatórios" });
+        }
+        setTransactionCategory(db, ids, categoryId);
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === "GET" && req.url === "/accounts") {
+        return send(res, 200, accountBalances(db).map((b) => ({ ...b, amount: b.amount.amount.toString() })));
+      }
+      if (req.method === "GET" && req.url === "/positions") return send(res, 200, loadPositions(db));
+      if (req.method === "GET" && req.url === "/debts") return send(res, 200, loadDebts(db));
+      // Cria uma dívida; muda (pagamento ou cotação) ou apaga uma existente. Devolve a lista nova.
+      if (req.method === "POST" && req.url === "/debts") {
+        const input = (await readJson(req)) as unknown as NewDebt;
+        return debtAnswer(res, db, () => saveDebt(db, newDebt(randomUUID(), input, today())));
+      }
+      const debtId = /^\/debts\/([a-z0-9-]+)$/.exec(req.url ?? "")?.[1];
+      if (debtId && (req.method === "POST" || req.method === "DELETE")) {
+        const debt = loadDebts(db).find((d) => d.id === debtId);
+        if (!debt) return send(res, 404, { error: "Esta dívida não existe mais. Abra a tela de novo." });
+        if (req.method === "DELETE") return debtAnswer(res, db, () => deleteDebt(db, debtId));
+        const b = (await readJson(req)) as { payment?: { number: number; paid: { date: string; amount: string } | null }; quote?: PayoffQuote };
+        return debtAnswer(res, db, () => {
+          if (b.payment) saveDebt(db, withPayment(debt, b.payment.number, b.payment.paid, today()));
+          else if (b.quote) saveDebt(db, withQuote(debt, b.quote));
+          else throw new DebtError("Nada para gravar.");
+        });
+      }
+      const invoices = req.method === "GET" ? /^\/invoices\/open\?on=(\d{4}-\d{2}-\d{2})$/.exec(req.url ?? "") : null;
+      if (invoices) return send(res, 200, openInvoices(db, invoices[1]!).map((i) => ({ ...i, amount: i.amount.amount.toFixed(2) })));
+      if (req.method === "GET" && req.url === "/rules") return send(res, 200, loadRules(db));
+      // Um valor mensal esperado: cria (id null), troca ou remove; devolve a lista nova.
+      if (req.method === "POST" && req.url === "/rules") {
+        const { id, categoryId, from, to, amount, variable, adjusts } = (await readJson(req)) as unknown as Omit<StoredRule, "id"> & { id: unknown };
+        try {
+          saveRule(db, typeof id === "number" ? id : null, { categoryId, from, to, amount, variable, adjusts });
+        } catch (e) {
+          if (e instanceof RuleError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadRules(db));
+      }
+      const rule = req.method === "DELETE" ? /^\/rules\/(\d+)$/.exec(req.url ?? "") : null;
+      if (rule) {
+        deleteRule(db, Number(rule[1]));
+        return send(res, 200, loadRules(db));
+      }
+      if (req.method === "GET" && req.url === "/theme") return send(res, 200, { theme: loadTheme(db) });
+      if (req.method === "POST" && req.url === "/theme") {
+        const { theme } = (await readJson(req)) as { theme?: unknown };
+        if (!THEMES.includes(theme as Theme)) return send(res, 400, { error: "Escolha automático, claro ou escuro." });
+        saveTheme(db, theme as Theme);
+        return send(res, 200, { theme });
+      }
+      if (req.method === "GET" && req.url === "/goals") return send(res, 200, loadGoals(db));
+      // Metas de custos fixos: troca a lista inteira e a devolve.
+      if (req.method === "POST" && req.url === "/goals") {
+        const { goals } = (await readJson(req)) as { goals?: unknown };
+        const list = Array.isArray(goals) ? goals.map((g: Partial<SpendingGoal> | null) => ({ target: String(g?.target), amount: String(g?.amount) })) : null;
+        if (!list) return send(res, 400, { error: "Faltou a lista de metas." });
+        try {
+          saveGoals(db, list);
+        } catch (e) {
+          if (e instanceof GoalError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadGoals(db));
+      }
+      if (req.method === "GET" && req.url === "/allocation") return send(res, 200, loadAllocation(db));
+      // Classes dos ativos e metas por classe: troca tudo e devolve o que ficou.
+      if (req.method === "POST" && req.url === "/allocation") {
+        const { classes, goals } = (await readJson(req)) as { classes?: unknown; goals?: unknown };
+        if (!Array.isArray(classes) || !Array.isArray(goals)) return send(res, 400, { error: "Faltaram as classes ou as metas." });
+        const text = (v: unknown) => (typeof v === "string" ? v : "");
+        try {
+          saveAllocation(db, {
+            classes: classes.map((c: Partial<Allocation["classes"][number]> | null) => ({ account: text(c?.account), asset: text(c?.asset), className: text(c?.className) })),
+            goals: goals.map((g: Partial<Allocation["goals"][number]> | null) => ({ className: text(g?.className), percent: text(g?.percent) })),
+          });
+        } catch (e) {
+          if (e instanceof AllocationError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadAllocation(db));
+      }
+      if (req.method === "GET" && req.url === "/assets") return send(res, 200, loadAssetValues(db));
+      // Valor de um bem em uma data: grava ou, com amount null, remove. Devolve a lista nova.
+      if (req.method === "POST" && req.url === "/assets") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        const [name, asOf] = [String(b.name ?? "").trim().replace(/\s+/g, " "), String(b.asOf)];
+        if (b.amount === null) deleteAssetValue(db, name, asOf);
+        else {
+          if (name === "" || name.length > 60) return send(res, 400, { error: "Informe o nome do bem, com até 60 letras." });
+          if (asOf > today()) return send(res, 400, { error: "A data não pode ser futura." });
+          try {
+            setAssetValue(db, name, asOf, String(b.amount), true);
+          } catch {
+            return send(res, 400, { error: "Confira a data e o valor, como 120.000,00." });
+          }
+        }
+        return send(res, 200, loadAssetValues(db));
+      }
+      if (req.method === "GET" && req.url === "/first-year") return send(res, 200, { year: firstYear(db) });
+      if (req.method === "GET" && req.url === "/inflation") return send(res, 200, loadInflation(db));
+      if (req.method === "GET" && req.url === "/rates") return send(res, 200, loadRates(db));
+      if (req.method === "POST" && req.url === "/rates/refresh") {
+        try {
+          await refreshRates(db);
+        } catch {
+          return send(res, 502, { error: "não consegui ler as séries do Banco Central; os valores gravados continuam valendo" });
+        }
+        return send(res, 200, loadRates(db));
+      }
+      // Serviços com a mesma função, pelo modelo local. Vão só nomes e categorias; nada é gravado.
+      if (req.method === "POST" && req.url === "/services/similar") {
+        const services = comparableServices(reviewSpending(loadTransactions(db), today()), loadRules(db), loadCategories(db));
+        if (services.length < 2) return send(res, 200, { compared: services.length, groups: [] });
+        try {
+          return send(res, 200, { compared: services.length, groups: similarServices(await ask(services), services) });
+        } catch (e) {
+          return send(res, 502, { error: e instanceof LocalModelError ? e.message : "O modelo local não deu uma resposta que dê para usar. Tente de novo." });
+        }
+      }
+      const returns = req.method === "GET" ? /^\/returns\/(\d{4})$/.exec(req.url ?? "") : null;
+      if (returns) return send(res, 200, loadReturns(db, Number(returns[1])));
+      const budget = req.method === "GET" ? /^\/budget\/(\d{4})$/.exec(req.url ?? "") : null;
+      if (budget) {
+        // Grade de um ano. Valores vão como texto decimal exato; quem exibe arredonda.
+        const year = Number(budget[1]);
+        const cells = loadGrid(db)
+          .filter((c) => c.year === year)
+          .map((c) => ({
+            month: c.month,
+            categoryId: c.categoryId,
+            amount: c.amount.amount.toString(),
+            currency: c.amount.currency,
+            provenance: c.provenance,
+            status: c.status,
+          }));
+        // Orçado congelado do ano (vazio se o ano não foi congelado).
+        return send(res, 200, { year, categories: loadCategories(db), cells, plan: loadPlan(db, year) });
+      }
+      return send(res, 404, { error: "não encontrado" });
+    } catch {
+      // Mensagem genérica: nunca devolver nem logar valores ou descrições.
+      return send(res, 400, { error: "requisição inválida" });
+    }
+  });
+}
+
+
+// POST /import/invoice?nome=<arquivo>&confirmar=1 — fatura de cartão no arquivo do banco (CSV da XP,
+// PDF do Inter). O nome só serve para achar o vencimento no CSV. Sem confirmar, só prévia.
+// aceito=1: o usuário leu o aviso de compra que sai, repetida ou de mês fechado.
+async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const q = new URL(req.url ?? "", "http://127.0.0.1").searchParams;
+  const bytes = await readBody(req, MAX_UPLOAD);
+  if (bytes === null) return send(res, 413, { error: "arquivo grande demais (máx. 25 MB)" });
+  let parsed;
+  try {
+    parsed = await parseInvoiceFile(bytes, q.get("nome") ?? "");
+  } catch (e) {
+    return send(res, 400, { error: `fatura não reconhecida: ${e instanceof Error ? e.message : "formato inválido"}` });
+  }
+  let r;
+  try {
+    r = importInvoice(db, parsed, q.get("confirmar") === "1", { accepted: q.get("aceito") === "1" });
+  } catch (e) {
+    if (e instanceof UnconfirmedError) return send(res, 409, { error: e.message });
+    throw e;
+  }
+  if (r.status === "duplicate") return send(res, 200, r);
+  const item = (t: Transaction) => ({
+    date: t.date,
+    description: t.description,
+    categoryId: t.categoryId,
+    amount: t.amount.amount.toString(),
+    currency: t.amount.currency,
+  });
+  return send(res, 200, {
+    ...r,
+    total: r.total.toString(),
+    month: { before: r.month.before.toString(), after: r.month.after.toString() },
+    resolved: r.resolved.map((t) => ({ ...item(t), billed: t.billed.toString() })),
+    added: r.added.map(item),
+    repeated: r.repeated.map((t) => ({ ...item(t), otherDueDate: t.otherDueDate })),
+    removed: r.removed.map(item),
+  });
+}
+
+// POST /import/statement?confirmar=1 — extrato de conta (PDF da XP e do Itaú, CSV do Inter) ou de
+// investimento (FUNPRESP, Global XP e XP; resposta com kind "position"). Arquivo que não é extrato volta como "not-statement", e a tela o trata como fatura.
+async function importStatementRoute(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const bytes = await readBody(req, MAX_UPLOAD);
+  if (bytes === null) return send(res, 413, { error: "arquivo grande demais (máx. 25 MB)" });
+  const confirm = new URL(req.url ?? "", "http://127.0.0.1").searchParams.get("confirmar") === "1";
+  let parsed;
+  try {
+    const position = await parsePositionFile(bytes);
+    if (position) return send(res, 200, { kind: "position", ...importPosition(db, position, confirm) });
+    parsed = await parseStatementFile(bytes);
+  } catch (e) {
+    return send(res, 400, { error: `arquivo não reconhecido: ${e instanceof Error ? e.message : "formato inválido"}` });
+  }
+  if (parsed === null) return send(res, 200, { status: "not-statement" });
+  return send(res, 200, importStatement(db, parsed, confirm));
+}
+
+export function listen(server: Server, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, HOST, () => {
+      const address = server.address();
+      resolve(typeof address === "object" && address ? address.port : port);
+    });
+  });
+}
+
+function debtAnswer(res: ServerResponse, db: DatabaseSync, change: () => void): void {
+  try {
+    change();
+  } catch (e) {
+    if (e instanceof DebtError) return send(res, 400, { error: e.message });
+    throw e;
+  }
+  return send(res, 200, loadDebts(db));
+}
