@@ -12,6 +12,7 @@ testes novos; **G** = várias entregas.
 - Lista, no Início, das faturas, extratos e saldos que faltam para fechar o mês.
 - Próximos vencimentos no Início: o que entra e sai em 30 dias, com aviso do primeiro dia em que o saldo não cobre.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
+- Extratos em OFX, de qualquer banco.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
@@ -46,7 +47,6 @@ Assinatura da Apple: sem ela, o macOS bloqueia a primeira abertura até a pessoa
 Também faltam:
 
 - Primeiro uso guiado. Os pontos de partida no Início já existem; falta acompanhar o que foi feito. (M)
-- Extratos em OFX. Um leitor só abriria o app a outros bancos. Precisa de um arquivo de exemplo anonimizado. (M)
 - Mais bancos, para faturas e para extratos sem OFX. Cada leitor novo precisa de um arquivo de exemplo anonimizado. (M por banco)
 
 ## Fora do plano

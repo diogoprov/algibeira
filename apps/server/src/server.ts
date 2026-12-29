@@ -446,7 +446,7 @@ async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: S
   });
 }
 
-// POST /import/statement?confirmar=1 — extrato de conta (PDF da XP e do Itaú, CSV do Inter) ou de
+// POST /import/statement?confirmar=1 — extrato de conta (PDF da XP e do Itaú, CSV do Inter, OFX de qualquer banco) ou de
 // investimento (FUNPRESP, Global XP e XP; resposta com kind "position"). Arquivo que não é extrato volta como "not-statement", e a tela o trata como fatura.
 async function importStatementRoute(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const bytes = await readBody(req, MAX_UPLOAD);

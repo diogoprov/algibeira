@@ -18,7 +18,7 @@ const MAX_SIZE = 25 * 1024 * 1024; // o mesmo limite da tela Importar
 export async function listInbox(db: DatabaseSync, dir: string): Promise<InboxFile[]> {
   await mkdir(dir, { recursive: true });
   const imported = db.prepare("SELECT 1 FROM import_batch WHERE file_hash = ?");
-  const entries = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && /^[^.].*\.(csv|pdf|xlsx)$/i.test(e.name) && !e.name.startsWith("~$"));
+  const entries = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isFile() && /^[^.].*\.(csv|ofx|pdf|xlsx)$/i.test(e.name) && !e.name.startsWith("~$"));
   const files = await Promise.all(entries.map(async ({ name }): Promise<InboxFile | null> => {
     try {
       const { size, mtimeMs } = await stat(join(dir, name));

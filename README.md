@@ -60,6 +60,10 @@ No pé do menu, escolha entre modo claro, escuro ou automático (o padrão, que 
 | Inter | `.pdf` | `.csv` | |
 | Global XP | | | `.pdf` (extrato mensal) |
 | FUNPRESP | | | `.pdf` (extrato detalhado) |
+| Outros bancos | | `.ofx` | |
+
+O OFX não traz o saldo de cada lançamento; se houver escolha, prefira o arquivo da tabela, que o app consegue conferir.
+O leitor foi conferido com um arquivo real do Inter e com exemplos públicos do Itaú, do Bradesco e do Nubank.
 
 Mantenha o nome original dos arquivos da XP e do Itaú: a data sai dele.
 

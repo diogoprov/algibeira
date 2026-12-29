@@ -11,6 +11,7 @@ export * from "./statement.js";
 export * from "./importers/xpExtrato.js";
 export * from "./importers/itauExtrato.js";
 export * from "./importers/interExtrato.js";
+export * from "./importers/ofx.js";
 export * from "./position.js";
 export * from "./importers/funpresp.js";
 export * from "./importers/globalXp.js";

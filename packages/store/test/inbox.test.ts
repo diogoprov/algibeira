@@ -25,9 +25,9 @@ it("lista só arquivos de banco soltos na pasta, em ordem de nome", async () => 
   mkdirSync(join(dir, "antigos.pdf"), { recursive: true });
   writeFileSync(join(base, "segredo.csv"), "x");
   symlinkSync(join(base, "segredo.csv"), join(dir, "atalho.csv"));
-  for (const n of ["b10.PDF", "b2.csv", "c.xlsx", "~$c.xlsx", ".oculto.csv", "nota.txt", "d.csv.crdownload"]) writeFileSync(join(dir, n), n);
+  for (const n of ["b10.PDF", "b2.csv", "b3.ofx", "c.xlsx", "~$c.xlsx", ".oculto.csv", "nota.txt", "d.csv.crdownload"]) writeFileSync(join(dir, n), n);
   writeFileSync(join(dir, "vazio.csv"), "");
-  expect(await names()).toEqual(["b2.csv", "b10.PDF", "c.xlsx"]);
+  expect(await names()).toEqual(["b2.csv", "b3.ofx", "b10.PDF", "c.xlsx"]);
 });
 
 it("arquivo já importado sai da lista pelo conteúdo, e o original fica como estava", async () => {

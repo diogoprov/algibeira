@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findCategory, money, type Statement } from "@finapp/core";
 import { describe, expect, it } from "vitest";
@@ -76,6 +76,19 @@ describe("importStatement", () => {
     expect(loadReconciliation(db).lines).toHaveLength(4);
   });
 
+  it("OFX e PDF do mesmo período: casa pela data e pelo valor, nos dois sentidos, sem juntar compras repetidas", () => {
+    const other = (hash: string, lines: Statement["lines"], ofx: boolean) => ({ fileHash: hash, statement: { ...st(hash, lines).statement, ...(ofx ? { ofx: true as const } : {}) } });
+    const pdf = [l("2099-01-20", "Pix enviado Fulano", "-20"), l("2099-01-10", "Tarifa", "-5"), l("2099-01-10", "Tarifa", "-5")];
+    const same = [l("2099-01-31", "Nova", "-1"), l("2099-01-20", "PIX FULANO", "-20"), l("2099-01-10", "TAR", "-5"), l("2099-01-10", "TAR", "-5"), l("2099-01-10", "TAR", "-5")];
+    for (const first of [false, true]) {
+      const db = openStore(":memory:");
+      importStatement(db, other("a", pdf, first), true);
+      expect(importStatement(db, other("b", same, !first), true)).toMatchObject({ status: "imported", inserted: 2, unchanged: 3, missing: 0 });
+      expect(importStatement(db, other("c", same.slice(0, 2), !first), true)).toMatchObject({ status: "blocked", missing: 3 });
+      expect(loadReconciliation(db).lines).toHaveLength(5);
+    }
+  });
+
   it("Pix que já está entre os lançamentos conta como já no orçamento; compra de cartão, não", () => {
     const db = openStore(":memory:");
     const t = (account: string, amount: string) => ({
@@ -134,6 +147,11 @@ describe("importStatement", () => {
   });
 });
 
+it("OFX em Windows-1252: acentos certos", async () => {
+  const text = "OFXHEADER:100\nENCODING:USASCII\n\n<OFX><STMTRS><CURDEF>BRL<BANKID>0341<DTSTART>20990101<DTEND>20990131<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20990105<TRNAMT>-1.00<MEMO>APLICAÇÃO</STMTTRN></STMTRS></OFX>";
+  expect((await parseStatementFile(Buffer.from(text, "latin1")))!.statement).toMatchObject({ account: "Conta Itaú", lines: [{ description: "APLICAÇÃO" }] });
+});
+
 it("arquivo que não é extrato: null, para a tela tentar como fatura", async () => {
   expect(await parseStatementFile(Buffer.from("Data;Estabelecimento;Portador;Valor;Parcela\n"))).toBeNull();
 });
@@ -152,5 +170,16 @@ describe.skipIf(!process.env.FINAPP_AMOSTRAS)("extratos reais", () => {
     expect(importStatement(db, long, true)).toMatchObject({ status: "imported", unchanged: n, inserted: long.statement.lines.length - n });
     expect(importStatement(db, await read(files.itau), true)).toMatchObject({ account: "Conta Itaú", status: "imported" });
     expect(importStatement(db, await read(files.inter), true)).toMatchObject({ account: "Conta Inter", inserted: files.interInserted });
+  });
+  // O banco manda o mesmo período em CSV e em OFX: os dois têm de dar a mesma coisa, menos os acentos, que o OFX perde.
+  it("Inter: o OFX dá o mesmo que o CSV", async () => {
+    const ofx = readdirSync(dir).filter((f) => f.endsWith("-OFX.ofx"));
+    expect(ofx.length).toBeGreaterThan(0);
+    const plain = (s: Statement) => ({ ...s, lines: s.lines.map((l) => ({ ...l, description: l.description.normalize("NFD").replace(/\p{M}/gu, "") })) });
+    for (const name of ofx) {
+      const { ofx: isOfx, ...fromOfx } = (await read(name)).statement;
+      expect(isOfx).toBe(true);
+      expect(plain(fromOfx)).toEqual(plain((await read(name.replace("-OFX.ofx", "-CSV.csv"))).statement));
+    }
   });
 });

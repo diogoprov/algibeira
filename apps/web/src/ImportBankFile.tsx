@@ -11,7 +11,7 @@ type PositionResult =
 type StatementResult =
   | { status: "duplicate" }
   | { status: "not-statement" }
-  | { status: "preview" | "imported" | "blocked"; account: string; from: string; to: string; inserted: number; unchanged: number; missing: number };
+  | { status: "preview" | "imported" | "blocked"; account: string; from: string; to: string; ofx: boolean; inserted: number; unchanged: number; missing: number };
 type Result = PositionResult | (StatementResult & { kind?: undefined });
 
 const formatMonth = (month: string) => month.split("-").reverse().join("/");
@@ -99,7 +99,7 @@ export function ImportBankFile({ file, more, onImported, onReset }: ImportProps)
       {result.status !== "duplicate" && (
         <>
           <p className="card-sub">
-            {result.account}, de {formatDate(result.from)} a {formatDate(result.to)} · os saldos conferem
+            {result.account}, de {formatDate(result.from)} a {formatDate(result.to)} · {result.ofx ? "o OFX não traz o saldo de cada lançamento: confira o número de lançamentos com o banco" : "os saldos conferem"}
           </p>
           <p>
             {result.inserted} {result.inserted === 1 ? "lançamento novo" : "lançamentos novos"}, {result.unchanged} já no app.
