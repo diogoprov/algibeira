@@ -1,6 +1,7 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { openStore } from "@finapp/store";
 import { describe, expect, it } from "vitest";
 import { run } from "../src/run.js";
@@ -62,5 +63,35 @@ describe("fin definir + grade + congelar-orcado", () => {
     expect((await capture(["congelar-orcado", "2099", "--db", db, "--confirmar"])).out).toMatch(/Congelado/);
     expect((await capture(["congelar-orcado", "2099", "--db", db, "--confirmar"])).out).toMatch(/já congelado/);
     expect((await capture(["congelar-orcado", "2098", "--db", db])).out).toMatch(/Nenhum valor projetado/);
+  });
+});
+
+describe("banco de um formato antigo", () => {
+  // ⚠️ DADOS FICTÍCIOS (ano 2099), em pasta temporária.
+  const dir = mkdtempSync(join(tmpdir(), "fin-test-"));
+  const path = join(dir, "test.db");
+  const version = () => {
+    const db = new DatabaseSync(path, { readOnly: true });
+    const { user_version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
+    db.close();
+    return user_version;
+  };
+
+  it("sem conseguir copiar, não muda o banco; com a cópia feita, atualiza", async () => {
+    const db = openStore(path);
+    const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+    db.exec("PRAGMA user_version = 24");
+    db.close();
+    writeFileSync(join(dir, "regras.json"), "[]");
+    writeFileSync(join(dir, "backup"), "um arquivo no lugar da pasta");
+    for (const args of [["grade", "2099"], ["planejar", join(dir, "regras.json")]]) {
+      const r = await capture([...args, "--db", path]);
+      expect([r.code, r.err]).toEqual([1, expect.stringMatching(/não consegui copiar o banco/)]);
+    }
+    expect(version()).toBe(24);
+    rmSync(join(dir, "backup"));
+    expect((await capture(["grade", "2099", "--db", path])).code).toBe(0);
+    expect(version()).toBe(current);
+    expect(readdirSync(join(dir, "backup"))).toEqual([expect.stringMatching(/^formato-24-\d{14}\.db$/)]);
   });
 });

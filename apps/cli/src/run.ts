@@ -24,6 +24,7 @@ import {
   setAccountReturns,
   setAssetValue,
   setManualCell,
+  upgradeBackup,
 } from "@finapp/store";
 
 // Lê a versão do package.json da CLI, para `fin --version` nunca divergir dele.
@@ -60,6 +61,11 @@ function dbPath(flag: string | undefined): string {
 function openExisting(flag: string | undefined) {
   const path = dbPath(flag);
   if (!existsSync(path)) throw new Error(`banco não encontrado: ${path}`);
+  try {
+    upgradeBackup(path);
+  } catch (e) {
+    throw new Error(`não consegui copiar o banco antes de atualizar o formato dele, e nada foi alterado: ${(e as Error).message}`, { cause: e });
+  }
   return openStore(path);
 }
 
@@ -144,7 +150,7 @@ function planejar(args: string[], out: Out): number {
   if (positionals[0] === undefined) throw new Error("informe o arquivo");
   const text = readFileSync(positionals[0], "utf8");
   // As categorias criadas pelo usuário estão no banco; sem banco, a prévia só conhece as do app.
-  const known = existsSync(dbPath(values.db)) ? openStore(dbPath(values.db)) : null;
+  const known = existsSync(dbPath(values.db)) ? openExisting(values.db) : null;
   const ids = known && new Set(loadCategories(known).map((c) => c.id));
   known?.close();
   const rules = parseRules(text, ids ? (id) => ids.has(id) : undefined);

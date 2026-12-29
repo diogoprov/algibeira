@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { copyBackup, dailyBackup } from "../src/backup.js";
+import { copyBackup, dailyBackup, upgradeBackup } from "../src/backup.js";
 import { addInstitution, listInstitutions } from "../src/index.js";
 import { openStore } from "../src/schema.js";
 
@@ -46,4 +47,25 @@ it("falha quando não consegue gravar a cópia", async () => {
   mkdirSync(join(dir, "icloud"));
   writeFileSync(join(dir, "icloud", "FinApp"), "um arquivo no lugar da pasta");
   await expect(copyBackup(path, join(dir, "icloud", "FinApp"))).rejects.toThrow();
+});
+
+it("copia o banco antes de mudar o formato, mesmo com a cópia do dia já feita", () => {
+  const path = join(dir, "x.db");
+  upgradeBackup(path); // sem banco
+  writeFileSync(path, "");
+  upgradeBackup(path); // vazio: nada a perder
+  const db = openStore(path);
+  upgradeBackup(path); // formato atual
+  expect(existsSync(join(dir, "backup"))).toBe(false);
+  dailyBackup(path);
+  addInstitution(db, "Banco Fictício", "bank"); // depois da cópia do dia
+  db.exec("PRAGMA user_version = 24");
+  db.close();
+  upgradeBackup(path);
+  const copies = readdirSync(join(dir, "backup")).filter((f) => f.startsWith("formato-24-"));
+  expect(copies).toHaveLength(1);
+  const copy = new DatabaseSync(join(dir, "backup", copies[0]!));
+  expect(copy.prepare("PRAGMA user_version").get()).toEqual({ user_version: 24 });
+  expect(copy.prepare("SELECT name FROM institution").all()).toEqual([{ name: "Banco Fictício" }]);
+  copy.close();
 });
