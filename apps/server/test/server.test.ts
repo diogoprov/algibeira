@@ -352,6 +352,11 @@ describe("telas", () => {
     expect([page.status, page.headers.get("content-type"), await page.text()]).toEqual([200, "text/html; charset=utf-8", "<p>oi</p>"]);
     expect((await fetch(`${base}/assets/index-A_b1.js`)).headers.get("content-type")).toBe("text/javascript; charset=utf-8");
   });
+  it("nenhuma outra página pode abrir o app dentro dela", async () => {
+    for (const path of ["/", "/assets/index-A_b1.js", "/api/health", "/nada"]) {
+      expect((await fetch(base + path)).headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
+    }
+  });
   it("dados respondem em /api; POST continua exigindo o cabeçalho", async () => {
     expect(await (await fetch(`${base}/api/health`)).json()).toEqual({ ok: true });
     expect((await fetch(`${base}/api/rates/refresh`, { method: "POST" })).status).toBe(403);
