@@ -31,7 +31,11 @@ import {
   firstYear,
   type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, loadGoals, loadInflation, saveGoals, type SpendingGoal,
   loadRules,
+  loadUpcoming,
   openInvoices,
+  saveDueDay,
+  saveTypedBalance,
+  UpcomingError,
   loadRates,
   loadReconciliation,
   loadReturns,
@@ -257,6 +261,19 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
       }
       const invoices = req.method === "GET" ? /^\/invoices\/open\?on=(\d{4}-\d{2}-\d{2})$/.exec(req.url ?? "") : null;
       if (invoices) return send(res, 200, openInvoices(db, invoices[1]!).map((i) => ({ ...i, amount: i.amount.amount.toFixed(2) })));
+      // Próximos vencimentos: saldos de partida, faturas em aberto e o dia de cada categoria. A tela monta a lista.
+      if (req.method === "GET" && req.url === "/upcoming") return send(res, 200, loadUpcoming(db, today()));
+      if (req.method === "POST" && (req.url === "/upcoming/day" || req.url === "/upcoming/balance")) {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        try {
+          if (req.url === "/upcoming/day") saveDueDay(db, b);
+          else saveTypedBalance(db, b, today());
+        } catch (e) {
+          if (e instanceof UpcomingError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadUpcoming(db, today()));
+      }
       const closing = req.method === "GET" ? /^\/closing\/(\d{4}-(?:0[1-9]|1[0-2]))$/.exec(req.url ?? "") : null;
       if (closing) return send(res, 200, closingList(db, closing[1]!));
       if (req.method === "GET" && req.url === "/rules") return send(res, 200, loadRules(db));

@@ -284,6 +284,16 @@ it("mês conferido: marca e desfaz, só pelo app e só com mês válido", async 
   expect((await post({ month: "2099-03", checked: false })).json).toEqual([]);
 });
 
+it("próximos vencimentos: só o app grava, e o erro diz o que corrigir", async () => {
+  const day = { categoryId: findCategory("expense", "Energia").id, day: 10, account: null };
+  expect((await call("127.0.0.1", "POST", "/upcoming/day", day)).status).toBe(403);
+  expect((await call("127.0.0.1", "POST", "/upcoming/day", { ...day, day: 40 }, APP)).json).toEqual({ error: "Use um dia de 1 a 31." });
+  expect((await call("127.0.0.1", "POST", "/upcoming/day", day, APP)).json).toMatchObject({ due: [day] });
+  expect((await call("127.0.0.1", "GET", "/upcoming")).json).toMatchObject({ due: [day] });
+  expect((await call("127.0.0.1", "POST", "/upcoming/balance", { account: "Conta X", amount: "1" }, APP)).status).toBe(400);
+  expect((await call("127.0.0.1", "POST", "/upcoming/day", { ...day, day: null }, APP)).json).toMatchObject({ due: [] });
+});
+
 describe("cópia de segurança", () => {
   it("diz qual cópia de hoje falhou, inclusive depois de o servidor abrir", async () => {
     const failed: BackupPlace[] = [];

@@ -179,6 +179,20 @@ export function openStore(path: string): DatabaseSync {
       price_base  TEXT NOT NULL   -- AAAA-MM: o valor está em preços deste mês
     ) STRICT;
 
+    -- Dia do mês em que cada categoria costuma vencer ou cair, e a conta. Só na lista de próximos vencimentos.
+    CREATE TABLE IF NOT EXISTS due_day (
+      category_id TEXT PRIMARY KEY,
+      day         INTEGER CHECK (day BETWEEN 1 AND 31),  -- NULL = sem dia; 31 = último dia do mês
+      account     TEXT                                   -- NULL = conta não informada
+    ) STRICT;
+
+    -- Saldo que o usuário digitou para uma conta. Extrato de data posterior passa a valer no lugar.
+    CREATE TABLE IF NOT EXISTS typed_balance (
+      account TEXT PRIMARY KEY,
+      as_of   TEXT NOT NULL,  -- AAAA-MM-DD
+      amount  TEXT NOT NULL   -- BRL
+    ) STRICT;
+
     -- Inflação esperada (IPCA) de cada ano, em %: mediana do Boletim Focus.
     CREATE TABLE IF NOT EXISTS expected_inflation (
       year    INTEGER PRIMARY KEY,
@@ -249,7 +263,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-export const SCHEMA_VERSION = 25;
+export const SCHEMA_VERSION = 26;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -370,6 +384,7 @@ function migrate(db: DatabaseSync): void {
     // v22 (28/12/2026): setting (criada acima).
     // v25 (28/12/2026): a origem da categoria é só o app ou o usuário.
     db.exec("UPDATE category SET origin = 'app' WHERE origin <> 'user'");
+    // v26 (29/12/2026): due_day e typed_balance (criadas acima).
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (e) {
