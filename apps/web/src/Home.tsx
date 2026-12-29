@@ -11,6 +11,7 @@ import { ownedAndOwed } from "./netWorth";
 import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
 import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
 import { treemap } from "./treemap";
+import { UpcomingCard } from "./Upcoming";
 import { reviewReason, type Txn } from "./transactionList";
 import { read, useNetWorth } from "./WealthCards";
 
@@ -356,6 +357,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
           <span className="go">Revisar</span>
         </button>
       )}
+      <UpcomingCard version={data} />
       {overGoal.map(({ month: m, over }) => (
         <button key={m} className="card notice" onClick={() => onGo("metas")}>
           <span>

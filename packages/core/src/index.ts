@@ -21,3 +21,4 @@ export * from "./instalments.js";
 export * from "./spending.js";
 export * from "./services.js";
 export * from "./uncertainty.js";
+export * from "./upcoming.js";

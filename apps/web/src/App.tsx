@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { BackupNotice } from "./BackupNotice";
 import { Debts } from "./Debts";
-import { addMonths, formatBRL, MONTH_ABBR, projectionYears, type RecurringRule, today } from "@finapp/core";
-import { type ExpectedInflation, inflationByYear, withExpected } from "./annualReport";
+import { addMonths, formatBRL, MONTH_ABBR, projectionYears, today } from "@finapp/core";
 import { Categories } from "./Categories";
-import { setCategories } from "./categoryList";
-import { type BudgetResponse, buildGrid } from "./grid";
+import { buildGrid } from "./grid";
 import { Empty } from "./Empty";
 import { type Goto, Home } from "./Home";
 import { Icon, type IconName } from "./icons";
@@ -18,7 +16,7 @@ import { Statements } from "./Statements";
 import { defaultMonth, monthSummaries } from "./summary";
 import { ThemeChoice } from "./theme";
 import { Transactions } from "./Transactions";
-import { read } from "./WealthCards";
+import { loadYear, type YearData } from "./yearData";
 
 const MONTHS = MONTH_ABBR;
 const THIS_YEAR = Number(today().slice(0, 4));
@@ -31,20 +29,6 @@ const MENU: [string, [IconName, string][]][] = [
   ["Fechamento", [["relatorio", "Relatório"], ["extratos", "Extratos"], ["importar", "Importar"], ["ajustes", "Ajustes"]]],
 ];
 const TITLE = Object.fromEntries(MENU.flatMap(([, items]) => items)) as Record<IconName, string>;
-
-// O ano como está na grade e com os valores esperados do Planejar nos meses abertos.
-interface YearData {
-  grid: BudgetResponse;
-  expected: BudgetResponse;
-  firstYear: number; // primeiro ano com dados
-}
-async function loadYear(year: number): Promise<YearData> {
-  const [grid, rules, inflation, first] = await Promise.all([
-    read<BudgetResponse>(`/budget/${year}`), read<RecurringRule[]>("/rules"), read<ExpectedInflation[]>("/inflation"), read<{ year: number }>("/first-year"),
-  ]);
-  setCategories(grid.categories);
-  return { grid, expected: withExpected(grid, rules, today().slice(0, 7), inflationByYear(inflation)), firstYear: first.year };
-}
 
 export function App() {
   const [view, setView] = useState<IconName>("inicio");

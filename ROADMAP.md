@@ -10,6 +10,7 @@ testes novos; **G** = várias entregas.
 - Orçamento por categoria e mês, com realizado separado de projetado.
 - Importação de faturas, extratos e posições de investimento, com prévia antes de gravar. Vários arquivos de uma vez, um por vez na tela.
 - Lista, no Início, das faturas, extratos e saldos que faltam para fechar o mês.
+- Próximos vencimentos no Início: o que entra e sai em 30 dias, com aviso do primeiro dia em que o saldo não cobre.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco.
