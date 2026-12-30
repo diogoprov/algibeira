@@ -59,6 +59,9 @@ ul, ol { padding-left: 1.2em; display: grid; gap: 10px; }
 .seals span { font-size: 16px; line-height: 1.4; }
 .only { background: var(--field); color: white; }
 .only .note, .only a { color: #d9efe9; }
+.support { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.sponsor { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 20px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-weight: 650; text-decoration: none; }
+.sponsor:hover span { text-decoration: underline; }
 footer { border-top: 1px solid var(--line); font-size: 16px; }
 footer .in { display: grid; gap: 14px; }
 footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
@@ -181,7 +184,24 @@ footer nav a { padding: 8px 0; }
   </div>
 </section>
 
-<section class="band data">
+<section class="band data" id="recomendacoes">
+  <div class="in stack">
+    <h2>Recomendações oficiais que o app atende</h2>
+    <p>Comparamos o app com guias públicos do Brasil e de fora, em dezembro de 2026. Estes são os pontos que ele atende:</p>
+    <div class="three">
+      <div><h3>Banco Central</h3><p>Orçamento em quatro etapas: planejar, registrar, agrupar e avaliar. O app também mostra quantos meses de despesa a sua reserva de emergência paga.</p></div>
+      <div><h3>ANPD</h3><p>Tratar só os dados necessários e fazer cópias de segurança. O app não tem conta nem telemetria e faz uma cópia por dia.</p></div>
+      <div><h3>Governo Digital</h3><p>Ter um canal para falhas de segurança e testar a volta das cópias. O aviso é privado, no GitHub, e um teste restaura uma cópia a cada mudança.</p></div>
+      <div><h3>NIST, dos Estados Unidos</h3><p>Vir seguro por padrão. O app só aceita conexões do próprio computador, e cada versão traz um código para conferir o instalador e a lista de componentes.</p></div>
+      <div><h3>CISA, dos Estados Unidos</h3><p>Dizer como avisar falhas e até quando cada versão tem suporte. Cada versão recebe correções até sair a próxima.</p></div>
+      <div><h3>OCDE</h3><p>Preferir apps de orçamento imparciais e conferir a privacidade antes de usar. O app não tem anúncios, não vende produtos e tem o código aberto.</p></div>
+    </div>
+    <p><strong>O que ainda não atende:</strong> o app não criptografa o banco de dados nem as cópias, e os instaladores não têm assinatura digital paga.</p>
+    <p class="note">Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos avaliou ou aprovou o app. <a href="https://github.com/diogoprov/algibeira#recomendações-oficiais">Veja cada critério e o guia de onde ele vem</a>.</p>
+  </div>
+</section>
+
+<section class="band">
   <div class="in stack">
     <h2>Serve para você?</h2>
     <div class="two">
@@ -206,7 +226,7 @@ footer nav a { padding: 8px 0; }
   </div>
 </section>
 
-<section class="band" id="instalar">
+<section class="band data" id="instalar">
   <div class="in stack">
     <h2>Como instalar</h2>
     <p>O app não tem assinatura digital paga. Por isso, o Mac bloqueia a primeira abertura e o Windows pode mostrar um alerta. Baixe só pela <a href="https://github.com/diogoprov/algibeira/releases/latest">página oficial das versões</a>.</p>
@@ -232,6 +252,14 @@ footer nav a { padding: 8px 0; }
     </div>
   </div>
 </section>
+
+<section class="band" id="apoiar">
+  <div class="in stack">
+    <h2>Apoie o projeto</h2>
+    <p>O app é grátis. A doação é opcional e não libera nenhuma função.</p>
+    <p class="support"><a class="sponsor" href="https://github.com/sponsors/diogoprov"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="#db61a2" d="M8 14.2 6.9 13.2C3.1 9.8 1 7.9 1 5.4 1 3.5 2.5 2 4.4 2c1.4 0 2.8.7 3.6 1.9C8.8 2.7 10.2 2 11.6 2 13.5 2 15 3.5 15 5.4c0 2.5-2.1 4.4-5.9 7.8z"/></svg><span>GitHub Sponsors</span></a> <a href="https://github.com/diogoprov/algibeira#apoiar-o-projeto">Doar por Pix</a></p>
+  </div>
+</section>
 </main>
 
 <footer class="band">
@@ -241,7 +269,7 @@ footer nav a { padding: 8px 0; }
       <a href="https://github.com/diogoprov/algibeira/blob/main/ROADMAP.md">O que vem a seguir</a>
       <a href="https://github.com/diogoprov/algibeira/issues">Avisar um problema</a>
       <a href="https://github.com/diogoprov/algibeira/blob/main/SECURITY.md">Falha de segurança</a>
-      <a href="https://github.com/diogoprov/algibeira#apoiar-o-projeto">Apoiar o projeto</a>
+      <a href="#apoiar">Apoiar o projeto</a>
     </nav>
     <p class="note">Código sob licença MIT. Até a versão 0.8.1, o app se chamava FinApp.</p>
     <p class="note">Esta página conta visitas com o <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>, sem cookies e sem gravar o seu IP: só totais por página, origem do acesso, país, idioma, navegador, sistema e largura da tela. O app não tem contador. A página fica no GitHub, e as imagens dos selos vêm do GitHub, da OpenSSF e do Codecov, que também podem registrar os acessos.</p>
