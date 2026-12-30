@@ -248,6 +248,8 @@ Rode `npm run fin` para ver todos os comandos. **Não use `npx fin`:** ele baixa
 
 ## Desenvolver
 
+Quer ajudar? Veja [como contribuir](CONTRIBUTING.md).
+
 ```bash
 npm test
 npm run lint
