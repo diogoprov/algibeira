@@ -47,6 +47,17 @@ Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprim
 
 Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 
+## Planejamento de vida
+
+O app já mostra quanto dá para retirar e o ciclo financeiro de vida. Falta ligar isso ao que você quer fazer e ao que pode dar errado. Em ordem:
+
+1. **Objetivos com valor e prazo.** Viagem, reforma, faculdade: quanto falta, quanto guardar por mês até a data e o efeito no ciclo financeiro de vida. O mesmo dinheiro não conta para dois objetivos nem para a reserva de emergência. (M)
+2. **Quanto guardar por mês.** O inverso da calculadora de retirada: você diz a renda que quer e a idade de parar, e ela diz a aplicação necessária em cada cenário de rendimento. (P)
+3. **Riscos e proteção.** E se a renda parar? Por quantos meses o dinheiro paga a casa em caso de perda da renda, doença ou morte, contando o seguro que você informar. O app não diz qual seguro contratar. (M)
+4. **Imposto com PGBL.** Quanto do limite de dedução já foi usado no ano e quanto uma aplicação reduziria do imposto. Antes de começar, conferir as regras do ano na Receita Federal; a tela mostra o ano da regra e lembra que o imposto é cobrado no resgate. (M)
+
+É conta, não recomendação. As fórmulas nascem com teste, com exemplos conferidos à mão.
+
 ## Cobertura dos testes
 
 Em 30/12/2026, o [Codecov](https://app.codecov.io/gh/diogoprov/algibeira) mostra 83%; eram 52% antes do passo 1. As linhas que algum teste executa:
