@@ -47,9 +47,9 @@ it("viver de renda mantendo o patrimônio: quando 1% do que há paga a despesa",
 });
 
 it("explica o que não dá para usar no plano; campo por preencher não é erro", () => {
-  const plan: RetirementPlan = { birth: "1986-12", stopAge: 60, untilAge: 90, monthly: "500.00", pension: "1000", pensionAge: 65, rates: ["0", null, "4.5"], excluded: ["Conta F"] };
+  const plan: RetirementPlan = { birth: "1986-12", state: null, stopAge: 60, untilAge: 90, monthly: "500.00", pension: "1000", pensionAge: 65, rates: ["0", null, "4.5"], excluded: ["Conta F"] };
   const bad: [Partial<RetirementPlan>, string][] = [
-    [{ birth: "1986-13" }, "Nascimento"], [{ birth: "12/1986" }, "Nascimento"], [{ stopAge: 17 }, "18 a 110"], [{ untilAge: 90.5 }, "18 a 110"], [{ untilAge: 60 }, "maior que a de parar"],
+    [{ birth: "1986-13" }, "Nascimento"], [{ birth: "12/1986" }, "Nascimento"], [{ state: "XX" }, "estado da lista"], [{ state: "toString" }, "estado da lista"], [{ stopAge: 17 }, "18 a 110"], [{ untilAge: 90.5 }, "18 a 110"], [{ untilAge: 60 }, "maior que a de parar"],
     [{ monthly: "-1" }, "1.234,00"], [{ pension: "abc" }, "1.234,00"], [{ pension: null }, "os dois vazios"], [{ pensionAge: null }, "os dois vazios"],
     [{ rates: ["1", "2"] }, "0 a 20"], [{ rates: ["1", "2", "20.01"] }, "0 a 20"], [{ rates: ["-1", null, null] }, "0 a 20"], [{ rates: ["3", null, "3"] }, "do menor para o maior"], [{ rates: ["9", "10", "2"] }, "do menor para o maior"],
     [{ excluded: [""] }, "Confira"], [{ excluded: ["A", "A"] }, "Confira"],
@@ -57,5 +57,5 @@ it("explica o que não dá para usar no plano; campo por preencher não é erro"
   for (const [change, message] of bad) expect(retirementProblem({ ...plan, ...change })).toContain(message);
   expect(retirementProblem(plan)).toBeNull();
   expect(retirementProblem({ ...plan, rates: ["9", "10", null] })).toBeNull(); // compara como número, não como texto
-  expect(retirementProblem({ birth: null, stopAge: null, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [] })).toBeNull();
+  expect(retirementProblem({ birth: null, state: null, stopAge: null, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [] })).toBeNull();
 });

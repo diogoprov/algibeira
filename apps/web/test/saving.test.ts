@@ -399,6 +399,11 @@ describe("Investimentos", () => {
     expect(ages()).toContain("41 anos e 9 meses"); // 22.000 + 900t ≥ 2.600 × (36 − t) → t = 20,5, sem aposentadoria e sem rendimento
     type("Aposentadoria por mês (R$)", "2.600,00", box);
     type("A partir de que idade", "41", box);
+    expect(box.textContent).toContain("Brasil"); // sem estado escolhido
+    const country = within(box).getByRole("row", { name: /^Homens/ }).textContent;
+    type("Estado onde você mora", "DF", box);
+    expect(within(box).getByRole("row", { name: /^Homens/ }).textContent).not.toBe(country);
+    expect(box.textContent).toMatch(/a média muda \+\d,\d ano para mulheres e \+\d,\d ano para homens/);
     expect(ages()).toContain("40 anos e 3 meses"); // 22.000 + 900t ≥ 2.600 × (12 − t) → t = 2,6
     expect(within(box).getByRole("row", { name: /^Idade para viver de renda sem gastar/ }).textContent).toContain("41 anos");
     press(box, "Gravar retirada");
@@ -406,7 +411,7 @@ describe("Investimentos", () => {
     cleanup();
     await open("#investimentos/2026");
     const again = await card("Quanto dá para retirar", "junto com a aposentadoria de R$ 2.600,00 a partir dos 41");
-    for (const [label, value] of [["Aplicação por mês até parar (R$)", "900,00"], ["A partir de que idade", "41"], ["Alto", "5,5"]] as const) expect(within(again).getByLabelText<HTMLInputElement>(label).value).toBe(value);
+    for (const [label, value] of [["Aplicação por mês até parar (R$)", "900,00"], ["A partir de que idade", "41"], ["Alto", "5,5"], ["Estado onde você mora", "DF"]] as const) expect(within(again).getByLabelText<HTMLInputElement>(label).value).toBe(value);
   });
 
   it("divisão por classe", async () => {

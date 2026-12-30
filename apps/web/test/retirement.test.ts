@@ -39,7 +39,7 @@ it("rendimento medido: sem inflação, sem imposto, pesado pelo saldo", () => {
   expect(measured([], [ret("A", 1, twelve("-10.00"))], ipca("0.00"), invested, [], "2100-01-10").rate!.percent.toString()).toBe("-10");
 });
 
-const plan: RetirementPlan = { birth: "2059-01", stopAge: 41, untilAge: 42, monthly: "100", pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"] };
+const plan: RetirementPlan = { birth: "2059-01", state: null, stopAge: 41, untilAge: 42, monthly: "100", pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"] };
 const none: Measured = { monthly: null, rate: null };
 const invested = [{ name: "A", amount: "1000" }, { name: "Fora", amount: "5000" }];
 const spending = { total: new Decimal(100), fixed: new Decimal(1), months: ["2098-12"] };

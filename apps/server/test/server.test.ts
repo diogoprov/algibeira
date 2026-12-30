@@ -148,7 +148,7 @@ describe("servidor local", () => {
   });
 
   it("retirada: guarda o que foi digitado, explica o erro e exige o cabeçalho do app", async () => {
-    const plan = { birth: "1986-12", stopAge: 60, untilAge: 90, monthly: "500.00", pension: null, pensionAge: null, rates: ["1", null, "4.5"], excluded: ["Conta F"] };
+    const plan = { birth: "1986-12", state: null, stopAge: 60, untilAge: 90, monthly: "500.00", pension: null, pensionAge: null, rates: ["1", null, "4.5"], excluded: ["Conta F"] };
     expect((await call("127.0.0.1", "POST", "/retirement", plan)).status).toBe(403);
     expect(await call("127.0.0.1", "POST", "/retirement", plan, APP)).toEqual({ status: 200, json: plan });
     for (const bad of [{}, { ...plan, birth: 1986 }, { ...plan, stopAge: "60" }, { ...plan, rates: [1, 2, 3] }, { ...plan, excluded: [null] }]) {
@@ -561,7 +561,7 @@ describe("pedidos que dão errado", () => {
         ["/categories", { kind: "expense", group: "Casa", name: "Segredo", fixed: false, cuttable: true, tax: null }], ["/investments", { name: "Segredo", locked: false, goals: {} }],
         ["/transactions/category", { ids: [1], categoryId: rule.categoryId }], ["/transactions/parts", { id: 1, parts: [] }], ["/rules", { id: null, ...rule }],
         ["/upcoming/day", { categoryId: rule.categoryId, day: 10, account: null }], ["/goals", { goals: [{ target: "", amount: "500.00" }] }],
-        ["/liquidity", { terms: [{ account: "Segredo", asset: "Fundo X", term: "31c" }] }], ["/reserve", { months: 6, sources: [] }], ["/retirement", { birth: null, stopAge: 60, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [] }], ["/allocation", { classes: [], goals: [] }],
+        ["/liquidity", { terms: [{ account: "Segredo", asset: "Fundo X", term: "31c" }] }], ["/reserve", { months: 6, sources: [] }], ["/retirement", { birth: null, state: null, stopAge: 60, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [] }], ["/allocation", { classes: [], goals: [] }],
         ["/fiis", { ticker: "TEST11", follow: true }], ["/debts", { name: "Segredo", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 }],
       ] as const) {
         const r = await fetch(`http://127.0.0.1:${own}${path}`, { method: "POST", headers: APP, body: JSON.stringify(body) });
