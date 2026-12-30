@@ -14,7 +14,7 @@ import { read } from "./WealthCards";
 interface Loaded { options: ReserveOption[]; classes: AssetClass[]; locked: string[]; years: BudgetResponse[] }
 
 // Liquidez e reserva de emergência partem dos mesmos saldos, os de hoje, qualquer que seja o ano da tela.
-export function LiquidityAndReserve({ version, classesVersion }: { version: unknown; classesVersion: number }) {
+export function LiquidityAndReserve({ version, classesVersion, onReserve }: { version: unknown; classesVersion: number; onReserve: () => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [terms, setTerms] = useState<LiquidityTerm[]>([]);
   const [failed, setFailed] = useState(false);
@@ -37,7 +37,7 @@ export function LiquidityAndReserve({ version, classesVersion }: { version: unkn
   return (
     <>
       <LiquidityCard rows={rows} terms={terms} onSaved={setTerms} />
-      <ReserveCard options={rows} years={loaded.years} version={version} />
+      <ReserveCard options={rows} years={loaded.years} version={version} onSaved={onReserve} />
     </>
   );
 }

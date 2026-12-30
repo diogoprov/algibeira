@@ -50,6 +50,16 @@ export function independence({ balance, monthly, percent, until, spending, pensi
   return { keep, spend };
 }
 
+// Quanto aplicar por mês, durante `months` meses, para juntar `goal`. Zero = o que há já basta. null = falta dinheiro e não há mais tempo.
+export function contribution({ goal, balance, percent, months }: { goal: Decimal; balance: Decimal; percent: Decimal; months: number }): Decimal | null {
+  const i = monthRate(percent);
+  const growth = i.plus(1).pow(months);
+  const missing = goal.minus(balance.times(growth));
+  if (missing.lte(0)) return new Decimal(0);
+  if (months === 0) return null;
+  return missing.div(i.isZero() ? months : growth.minus(1).div(i));
+}
+
 export interface SavingsInput extends Omit<WithdrawalInput, "monthly"> {
   income: Decimal; // renda por mês que se quer ao parar, já com a aposentadoria
   pension: Decimal;
@@ -68,13 +78,17 @@ export function requiredSavings({ balance, percent, stop, until, income, pension
   const needed = income.times(annuity(alone)).plus(later.times(annuity(until - stop - alone)).times(growth.pow(-alone)));
   const wait = before(Infinity);
   const lasting = later.isZero() ? income.times(annuity(wait)) : i.isZero() ? null : income.times(annuity(wait)).plus(later.div(i).times(growth.pow(-wait)));
-  const save = (goal: Decimal | null) => {
-    if (goal === null) return null;
-    const missing = goal.minus(balance.times(growth.pow(stop)));
-    if (missing.lte(0)) return new Decimal(0);
-    return stop === 0 ? null : missing.div(annuity(stop).times(growth.pow(stop)));
-  };
+  const save = (goal: Decimal | null) => (goal === null ? null : contribution({ goal, balance, percent, months: stop }));
   return { until: save(needed), forever: save(lasting) };
+}
+
+// Viagem, reforma, faculdade: um gasto com data. Valores em dinheiro de hoje.
+export interface Objective {
+  name: string;
+  reason: string; // por que importa; pode ficar vazio
+  by: string; // AAAA-MM em que se paga
+  cost: string;
+  saved: string; // o que já está separado para ele, dentro dos investimentos ou das contas
 }
 
 // O que o usuário digitou na calculadora de retirada. null = não preenchido: a tela usa o que o app mediu ou avisa que falta. Valores em dinheiro de hoje.
@@ -91,9 +105,10 @@ export interface RetirementPlan {
   rates: (string | null)[]; // rendimento acima da inflação, % ao ano: baixo, médio e alto
   excluded: string[]; // contas de investimento que não entram na soma
   changes: LifeChange[]; // só para o ciclo financeiro de vida
+  objectives: Objective[];
 }
 // O que impede usar o plano, em palavras; null = nada. Campo por preencher não é erro.
-export function retirementProblem({ birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes }: RetirementPlan): string | null {
+export function retirementProblem({ birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes, objectives }: RetirementPlan): string | null {
   const age = (v: number | null) => v === null || (Number.isInteger(v) && v >= 18 && v <= 110);
   const month = (v: string) => /^(19|20|21)\d\d-(0[1-9]|1[0-2])$/.test(v);
   const amount = (v: string | null) => v === null || /^\d{1,12}(\.\d{1,2})?$/.test(v);
@@ -112,6 +127,12 @@ export function retirementProblem({ birth, state, stopAge, untilAge, monthly, sp
     if (!month(from)) return `${name}: use mês e ano, como 05/2035.`;
     if (!CHANGE_KINDS.includes(kind)) return `${name}: escolha o que muda.`;
     if (!/^-?\d{1,12}(\.\d{1,2})?$/.test(value) || Number(value) === 0 || (kind === "other" && value.startsWith("-"))) return `${name}: use um valor como 1.234,00.`;
+  }
+  for (const { name, reason, by, cost, saved } of objectives) {
+    if (name.trim() === "" || name.length > 60) return "Dê um nome de até 60 letras a cada objetivo.";
+    if (reason.length > 200) return `${name}: escreva o motivo em até 200 letras.`;
+    if (!month(by)) return `${name}: use mês e ano, como 05/2035.`;
+    if (!amount(cost) || Number(cost) === 0 || !amount(saved)) return `${name}: use um valor como 1.234,00.`;
   }
   return null;
 }

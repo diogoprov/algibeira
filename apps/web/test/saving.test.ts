@@ -428,6 +428,45 @@ describe("Investimentos", () => {
     for (const [label, value] of [["Aplicação por mês até parar (R$)", "900,00"], ["A partir de que idade", "41"], ["Alto", "5,5"], ["Estado onde você mora", "DF"]] as const) expect(within(again).getByLabelText<HTMLInputElement>(label).value).toBe(value);
   });
 
+  it("objetivos: calcula, confere com a reserva, mostra o efeito no ciclo e só grava no botão", async () => {
+    await open("#investimentos/2026");
+    const box = await card("Objetivos com valor e prazo", "Nenhum objetivo ainda.");
+    const before = everything();
+    const fill = (values: Record<string, string>) => { for (const [label, value] of Object.entries(values)) type(label, value, box); };
+    fill({ Objetivo: "Viagem", "Por que importa": "Descansar", "Quanto custa hoje (R$)": "12.000,00", "Já separado (R$)": "3.000,00", "Para quando (mês/ano)": "11/2026" });
+    press(box, "Acrescentar objetivo");
+    expect(box.textContent).toContain("Viagem: use um mês a partir de agora.");
+    type("Para quando (mês/ano)", "6/2027", box);
+    press(box, "Acrescentar objetivo"); // (12.000 − 3.000) ÷ 6
+    expect(within(box).getByRole("row", { name: /^Viagem/ }).textContent).toMatch(/Até 06\/2027\. Custa 12\.000,00, com 3\.000,00 já separados\..*9\.000,001\.500,00$/);
+    expect(box.textContent).toContain("no rendimento baixo: R$ 1.500,00 por mês. Você aplica R$ 900,00 por mês: faltam R$ 600,00.");
+    expect(box.textContent).toContain("Para ver o efeito no ciclo financeiro de vida, complete");
+    const calc = await card("Quanto dá para retirar", "Para calcular");
+    for (const [label, value] of [["Nascimento (mês/ano)", "12/1986"], ["Parar com que idade", "41"], ["O dinheiro dura até que idade", "42"], ["Médio", "0,01"]] as const) type(label, value, calc);
+    // 32.800 − 12 × 2.600 = 1.600 e um pouco de rendimento; com a viagem, 20.800 pagam 8 meses.
+    expect(box.textContent).toMatch(/com os objetivos, o dinheiro acaba aos 41 anos e 8 meses; sem eles, sobram R\$ 1\.60\d,\d\d aos 42 anos\./);
+    // Há 22.000 investidos e 7.450 na conta. Com o Título Teste na reserva, sobram 11.450.
+    press(box, "Alterar Viagem");
+    fill({ "Já separado (R$)": "11.500,00" });
+    press(box, "Trocar objetivo");
+    expect(box.textContent).not.toContain("O mesmo dinheiro");
+    expect(everything()).toBe(before);
+    const reserve = await card("Reserva de emergência");
+    fireEvent.click(within(reserve).getByLabelText(/^Título Teste/));
+    press(reserve, "Gravar reserva");
+    await card("Objetivos com valor e prazo", "Você separou R$ 11.500,00 para os objetivos, mas fora da reserva de emergência há R$ 11.450,00");
+    press(box, "Alterar Viagem");
+    press(box, "Cancelar");
+    expect(within(box).getByLabelText<HTMLInputElement>("Objetivo").value).toBe("");
+    press(box, "Gravar objetivos");
+    await card("Objetivos com valor e prazo", "Objetivos gravados.");
+    cleanup();
+    await open("#investimentos/2026");
+    const again = await card("Objetivos com valor e prazo", "Descansar", "11.500,00");
+    press(again, "Remover Viagem");
+    expect(again.textContent).toContain("Nenhum objetivo ainda.");
+  });
+
   it("ciclo financeiro de vida: mudanças mudam o gráfico na hora e só gravam no botão", async () => {
     await open("#investimentos/2026");
     await card("Ciclo financeiro de vida", "complete os campos de Quanto dá para retirar");

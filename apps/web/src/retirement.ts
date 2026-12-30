@@ -60,18 +60,24 @@ export type RetirementView =
   | { status: "problem"; message: string }
   | { status: "ok"; balance: Decimal; age: number; start: number; monthly: Decimal; scenarios: Scenario[] }; // idades em meses
 
+export const NO_PLAN: RetirementPlan = { birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [], objectives: [] };
+// "5/2035" → "2035-05". O que não dá para ler segue como está: a regra do plano explica o erro.
+export const typedMonth = (text: string) => text.trim().replace(/^(\d)\//, "0$1/").split("/").reverse().join("-");
+// Vazio: baixo = só acompanha a inflação; médio = o que o app mediu; alto = não aparece.
+export const usedRates = (plan: RetirementPlan, known: Measured) =>
+  [plan.rates[0] ?? "0", plan.rates[1] ?? (known.rate?.percent.gt(0) ? known.rate.percent : null), plan.rates[2] ?? null].flatMap((r, i) => (r === null ? [] : [{ name: SCENARIOS[i]!, percent: new Decimal(r) }]));
+
 export const monthsOf = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
 
 export function retirementView(plan: RetirementPlan, known: Measured, invested: readonly Part[], spending: MonthlySpending | null, on: string): RetirementView {
   const message = retirementProblem(plan);
   if (message !== null) return { status: "problem", message };
   const { birth, stopAge, untilAge } = plan;
-  // Vazio: baixo = só acompanha a inflação; médio = o que o app mediu; alto = não aparece.
-  const rates = [plan.rates[0] ?? "0", plan.rates[1] ?? (known.rate?.percent.gt(0) ? known.rate.percent : null), plan.rates[2] ?? null];
+  const used = usedRates(plan, known);
+  const noMedium = !used.some((r) => r.name === "Médio");
   const monthly = plan.monthly ?? (known.monthly?.amount.gte(0) ? known.monthly.amount : null);
-  const fields = [birth === null && "o nascimento", stopAge === null && "a idade de parar", untilAge === null && "até que idade o dinheiro precisa durar", monthly === null && "a aplicação por mês", rates[1] === null && "o rendimento médio"].filter((f) => f !== false);
-  if (birth === null || stopAge === null || untilAge === null || monthly === null || rates[1] === null) return { status: "missing", fields };
-  const used = rates.flatMap((r, i) => (r === null ? [] : [{ name: SCENARIOS[i]!, percent: new Decimal(r) }]));
+  const fields = [birth === null && "o nascimento", stopAge === null && "a idade de parar", untilAge === null && "até que idade o dinheiro precisa durar", monthly === null && "a aplicação por mês", noMedium && "o rendimento médio"].filter((f) => f !== false);
+  if (birth === null || stopAge === null || untilAge === null || monthly === null || noMedium) return { status: "missing", fields };
   if (used.some((r, i) => i > 0 && r.percent.lte(used[i - 1]!.percent))) return { status: "problem", message: "Ponha os rendimentos do menor para o maior." };
   const age = monthsOf(on) - monthsOf(birth);
   const [stop, until] = [Math.max(0, stopAge * 12 - age), untilAge * 12 - age];

@@ -13,6 +13,7 @@ import { FreedomCard, NetWorthCard, PositionsCard, RatesCard } from "./WealthCar
 // Tela Investimentos: carteira, patrimônio, rentabilidade e aplicações do ano.
 export function Investments({ year, data, onRates, onGo }: { year: number; data: BudgetResponse; onRates: () => void; onGo: Go }) {
   const [classesVersion, setClassesVersion] = useState(0); // a classe muda o prazo padrão da liquidez
+  const [reserveVersion, setReserveVersion] = useState(0); // os objetivos conferem o que já está na reserva
   const summaries = monthSummaries(data);
   // A carteira é uma foto: mostra o último saldo do ano.
   const latest = lastBalanceMonth(summaries, 12);
@@ -36,7 +37,7 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
         </div>
       )}
       <AllocationCard version={data} onSaved={() => setClassesVersion((n) => n + 1)} balances={latest ? parts(data, "investBalance", "name", latest.month) : []} />
-      <LiquidityAndReserve version={data} classesVersion={classesVersion} />
+      <LiquidityAndReserve version={data} classesVersion={classesVersion} onReserve={() => setReserveVersion((n) => n + 1)} />
       {summaries.some((m) => m.balance.amount !== null) ? (
         <Card
           title="Saldo investido"
@@ -72,7 +73,7 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
       )}
       <RatesCard year={year} version={data} onRefresh={onRates} />
       <FreedomCard data={data} />
-      <RetirementCard version={data} />
+      <RetirementCard version={data} reserveVersion={reserveVersion} />
       <PositionsCard version={data} />
       <FiiCard version={data} />
       {contributions.length > 0 && (

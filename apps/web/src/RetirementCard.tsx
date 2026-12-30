@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { formatBRL, type LifeChange, lifeOutlook, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
+import { formatBRL, type LifeChange, lifeOutlook, type Objective, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
@@ -7,36 +7,37 @@ import { brl } from "./figures";
 import type { BudgetResponse } from "./grid";
 import type { AccountReturn, MonthRates } from "./netWorth";
 import { monthlySpending } from "./reserve";
-import { ageText, measured, retirementView, savingsNeeded, SCENARIOS, type Scenario } from "./retirement";
+import { ageText, measured, retirementView, savingsNeeded, SCENARIOS, type Scenario, typedMonth } from "./retirement";
 import { latestInvested } from "./summary";
 import { LifeCycleCard } from "./LifeCycleCard";
+import { ObjectivesCard } from "./ObjectivesCard";
 import { read } from "./WealthCards";
 
 interface Loaded { years: BudgetResponse[]; returns: AccountReturn[]; rates: MonthRates[] }
-interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; spending: string; income: string; pension: string; pensionAge: string; rates: string[]; excluded: string[]; changes: LifeChange[] }
+interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; spending: string; income: string; pension: string; pensionAge: string; rates: string[]; excluded: string[]; changes: LifeChange[]; objectives: Objective[] }
 
 const STATE_LIST = Object.entries(STATES).sort(([, a], [, b]) => a.localeCompare(b, "pt-BR"));
 const years = (v: number) => `${v < -0.05 ? "−" : v > 0.05 ? "+" : ""}${comma(Math.abs(v).toFixed(1))} ano${Math.abs(v) >= 1.95 ? "s" : ""}`;
 const comma = (v: string) => v.replace(".", ",");
 const show = (p: RetirementPlan): Draft => ({
   birth: p.birth === null ? "" : p.birth.split("-").reverse().join("/"), state: p.state, stopAge: String(p.stopAge ?? ""), untilAge: String(p.untilAge ?? ""), pensionAge: String(p.pensionAge ?? ""),
-  monthly: p.monthly === null ? "" : formatBRL(p.monthly), spending: p.spending === null ? "" : formatBRL(p.spending), income: p.income === null ? "" : formatBRL(p.income), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes,
+  monthly: p.monthly === null ? "" : formatBRL(p.monthly), spending: p.spending === null ? "" : formatBRL(p.spending), income: p.income === null ? "" : formatBRL(p.income), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes, objectives: p.objectives,
 });
 // Texto que não dá para ler segue como está: a regra do plano explica o erro.
 const orNull = <T,>(text: string, parse: (t: string) => T): T | null => (text.trim() === "" ? null : parse(text.trim()));
 const amount = (text: string) => orNull(text, (t) => typed(t) ?? (/^0+(,0+)?$/.test(t) ? "0" : t));
 const age = (text: string) => orNull(text, (t) => (/^\d{1,3}$/.test(t) ? Number(t) : 0));
 const planOf = (d: Draft): RetirementPlan => ({
-  birth: orNull(d.birth, (t) => t.replace(/^(\d)\//, "0$1/").split("/").reverse().join("-")), state: d.state, stopAge: age(d.stopAge), untilAge: age(d.untilAge), pensionAge: age(d.pensionAge),
-  monthly: amount(d.monthly), spending: amount(d.spending), income: amount(d.income), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded, changes: d.changes,
+  birth: orNull(d.birth, typedMonth), state: d.state, stopAge: age(d.stopAge), untilAge: age(d.untilAge), pensionAge: age(d.pensionAge),
+  monthly: amount(d.monthly), spending: amount(d.spending), income: amount(d.income), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded, changes: d.changes, objectives: d.objectives,
 });
 
 // Quanto dá para retirar por mês a partir de uma idade, e com que idade dá para viver de renda. É uma conta, não um conselho.
-export function RetirementCard({ version }: { version: unknown }) {
+export function RetirementCard({ version, reserveVersion }: { version: unknown; reserveVersion: number }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
-  const [from, setFrom] = useState<"retirement" | "changes">("retirement"); // o cartão em que se gravou: a resposta aparece nele
+  const [from, setFrom] = useState<"retirement" | "objectives" | "changes">("retirement"); // o cartão em que se gravou: a resposta aparece nele
   const { busy, error, setError, save } = useSave();
   const on = today();
   useEffect(() => {
@@ -63,7 +64,7 @@ export function RetirementCard({ version }: { version: unknown }) {
     setError(null);
     setDraft({ ...draft, ...change });
   };
-  // Os dois cartões gravam o mesmo plano.
+  // Os três cartões gravam o mesmo plano.
   const submit = (card: typeof from) => {
     setFrom(card);
     setSaved(false);
@@ -209,6 +210,10 @@ export function RetirementCard({ version }: { version: unknown }) {
         {saved && from === "retirement" && <p role="status">Retirada gravada.</p>}
       </form>
     </section>
+      <ObjectivesCard
+        plan={plan} known={known} view={view} spending={spending} invested={invested} on={on} version={version} reserveVersion={reserveVersion}
+        busy={busy} saved={saved && from === "objectives"} error={from === "objectives" ? error : null} onEdit={(objectives) => edit({ objectives })} onSave={() => submit("objectives")}
+      />
       <LifeCycleCard plan={plan} view={view} spending={spending} on={on} busy={busy} saved={saved && from === "changes"} error={from === "changes" ? error : null} onEdit={(changes) => edit({ changes })} onSave={() => submit("changes")} />
     </>
   );

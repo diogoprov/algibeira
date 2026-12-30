@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { expect, it } from "vitest";
-import { independence, requiredSavings, type RetirementPlan, retirementProblem, withdrawal } from "../src/retirement.js";
+import { contribution, independence, requiredSavings, type RetirementPlan, retirementProblem, withdrawal } from "../src/retirement.js";
 
 // ⚠️ DADOS FICTÍCIOS, com contas que dá para conferir à mão.
 const D = (v: string | number) => new Decimal(v);
@@ -75,19 +75,28 @@ it("quanto guardar é o inverso da retirada e da idade de viver de renda", () =>
   expect([reach("0.01") <= 200, reach("-1") > 200]).toEqual([true, true]);
 });
 
+it("objetivo: quanto aplicar por mês até a data", () => {
+  const save = (goal: number, balance: number, percent: Decimal, months: number) => contribution({ goal: D(goal), balance: D(balance), percent, months })?.toFixed(2) ?? null;
+  expect(save(12000, 3000, D(0), 18)).toBe("500.00");
+  expect(save(2395.08, 1000, ONE, 12)).toBe("100.00"); // a mesma tabela de juros da retirada
+  expect([save(1000, 1000, D(0), 10), save(1100, 1000, ONE, 12), save(1000, 1000, D(0), 0), save(1001, 1000, D(0), 0)]).toEqual(["0.00", "0.00", "0.00", null]);
+});
+
 it("explica o que não dá para usar no plano; campo por preencher não é erro", () => {
-  const plan: RetirementPlan = { birth: "1986-12", state: null, stopAge: 60, untilAge: 90, monthly: "500.00", spending: null, income: null, pension: "1000", pensionAge: 65, rates: ["0", null, "4.5"], excluded: ["Conta F"], changes: [] };
+  const plan: RetirementPlan = { birth: "1986-12", state: null, stopAge: 60, untilAge: 90, monthly: "500.00", spending: null, income: null, pension: "1000", pensionAge: 65, rates: ["0", null, "4.5"], excluded: ["Conta F"], changes: [], objectives: [] };
   const bad: [Partial<RetirementPlan>, string][] = [
     [{ birth: "1986-13" }, "Nascimento"], [{ birth: "12/1986" }, "Nascimento"], [{ state: "XX" }, "estado da lista"],
     [{ changes: [{ name: " ", from: "2099-01", kind: "once", amount: "1" }] }, "Dê um nome"], [{ changes: [{ name: "A", from: "2099-13", kind: "once", amount: "1" }] }, "A: use mês e ano"],
     [{ changes: [{ name: "A", from: "2099-01", kind: "x" as "once", amount: "1" }] }, "A: escolha o que muda"], [{ changes: [{ name: "A", from: "2099-01", kind: "once", amount: "0.00" }] }, "A: use um valor"],
     [{ changes: [{ name: "A", from: "2099-01", kind: "other", amount: "-1" }] }, "A: use um valor"], [{ state: "toString" }, "estado da lista"], [{ stopAge: 17 }, "18 a 110"], [{ untilAge: 90.5 }, "18 a 110"], [{ untilAge: 60 }, "maior que a de parar"],
     [{ monthly: "-1" }, "1.234,00"], [{ income: "1,5" }, "1.234,00"], [{ pension: "abc" }, "1.234,00"], [{ pension: null }, "os dois vazios"], [{ pensionAge: null }, "os dois vazios"],
+    ...([[{ name: " " }, "Dê um nome"], [{ name: "x".repeat(61) }, "Dê um nome"], [{ reason: "x".repeat(201) }, "A: escreva o motivo"], [{ by: "2099-13" }, "A: use mês e ano"], [{ cost: "0.00" }, "A: use um valor"], [{ cost: "?" }, "A: use um valor"], [{ saved: "-1" }, "A: use um valor"]] as const)
+      .map(([o, message]): [Partial<RetirementPlan>, string] => [{ objectives: [{ name: "A", reason: "", by: "2099-01", cost: "1.00", saved: "0", ...o }] }, message]),
     [{ rates: ["1", "2"] }, "0 a 20"], [{ rates: ["1", "2", "20.01"] }, "0 a 20"], [{ rates: ["-1", null, null] }, "0 a 20"], [{ rates: ["3", null, "3"] }, "do menor para o maior"], [{ rates: ["9", "10", "2"] }, "do menor para o maior"],
     [{ excluded: [""] }, "Confira"], [{ excluded: ["A", "A"] }, "Confira"],
   ];
   for (const [change, message] of bad) expect(retirementProblem({ ...plan, ...change })).toContain(message);
   expect(retirementProblem(plan)).toBeNull();
   expect(retirementProblem({ ...plan, rates: ["9", "10", null] })).toBeNull(); // compara como número, não como texto
-  expect(retirementProblem({ birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [] })).toBeNull();
+  expect(retirementProblem({ birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [], objectives: [] })).toBeNull();
 });
