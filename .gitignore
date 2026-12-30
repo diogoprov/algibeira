@@ -19,3 +19,7 @@ samples/real/
 *.ofx
 *.csv
 !samples/**/*.anon.csv
+
+# Saída do dotnet
+bin/
+obj/

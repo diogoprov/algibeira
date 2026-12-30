@@ -46,14 +46,13 @@ Também faltam:
 
 ### Windows
 
-Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. O Início também abre,
-no Edge, com um banco vazio; as outras telas ainda não foram vistas lá. Falta, em ordem:
+Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. A janela própria também está pronta: numa máquina do
+GitHub, com dados fictícios, ela abriu todas as telas, a impressão e a escolha de arquivo. Falta, em ordem:
 
 | Passo | O que fazer | Tamanho |
 |---|---|---|
-| 1. Janela | Reescrever em C#, com o WebView2, a janela que no Mac é em Swift: ligar e desligar o servidor, imprimir e escolher arquivos | M |
-| 2. Instalador | Juntar Node, servidor e telas em um `.exe`, com ícone e atalho, testado e publicado pelo GitHub a cada versão | M |
-| 3. Teste com uma pessoa | Conferir janela, impressão e importação em um computador com Windows | P |
+| 1. Instalador | Juntar Node, servidor e telas em um `.exe`, com ícone e atalho, testado e publicado pelo GitHub a cada versão | M |
+| 2. Teste com uma pessoa | Conferir janela, impressão e importação em um computador com Windows | P |
 
 Sem assinatura digital paga, o Windows deve mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 
