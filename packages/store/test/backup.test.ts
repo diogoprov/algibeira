@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { cloudBackup, copyBackup, dailyBackup, upgradeBackup } from "../src/backup.js";
 import { addInstitution, listInstitutions } from "../src/index.js";
 import { openStore } from "../src/schema.js";
+import { saveTheme } from "../src/theme.js";
 
 let dir = "";
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), "finapp-backup-"))));
@@ -79,4 +80,29 @@ it("copia o banco antes de mudar o formato, mesmo com a cópia do dia já feita"
   expect(copy.prepare("PRAGMA user_version").get()).toEqual({ user_version: 24 });
   expect(copy.prepare("SELECT name FROM institution").all()).toEqual([{ name: "Banco Fictício" }]);
   copy.close();
+});
+
+// O passo a passo do README: apagar o banco e pôr a cópia no lugar, com o nome dele.
+it("restaura: a cópia no lugar de um banco estragado traz tudo de volta e aceita gravar", () => {
+  const path = join(dir, "x.db");
+  const tables = (db: DatabaseSync) =>
+    (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}"`).all()]);
+  const db = openStore(path);
+  addInstitution(db, "Banco Fictício", "bank");
+  saveTheme(db, "dark");
+  const before = tables(db);
+  const copy = dailyBackup(path, "2099-01-01")!;
+  db.close();
+  writeFileSync(path, "estragado");
+  const broken = new DatabaseSync(path); // não por openStore: o erro deixaria o arquivo em uso, e o Windows não o apagaria
+  expect(() => broken.prepare("SELECT * FROM institution").all()).toThrow("not a database");
+  broken.close();
+  rmSync(path);
+  copyFileSync(copy, path);
+  const restored = openStore(path);
+  expect(restored.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+  expect(tables(restored)).toEqual(before);
+  addInstitution(restored, "Outro Banco Fictício", "bank");
+  expect(listInstitutions(restored).map((i) => i.name)).toContain("Outro Banco Fictício");
+  restored.close();
 });

@@ -189,6 +189,19 @@ git push origin v1.2.3
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.
 - O `.gitignore` bloqueia bancos, planilhas, PDFs, CSVs e OFX. Confira o que vai enviar mesmo assim.
 
+### Voltar a uma cópia de segurança
+
+Se o banco estragar ou você quiser desfazer o que gravou depois de um dia:
+
+1. Feche o FinApp.
+2. Na pasta `FinApp` do seu usuário, mude o nome de `finapp.db` para `finapp-antes.db`. Não apague: é a sua volta.
+3. Abra a pasta `backup` e **copie** (não mova) o arquivo do dia que você quer, como `auto-2026-12-30.db`, para a pasta `FinApp`.
+4. Mude o nome da cópia para `finapp.db`.
+5. Abra o FinApp e confira os últimos lançamentos.
+
+A cópia é a primeira abertura do app naquele dia: o que você gravou depois dela não volta. Num computador novo, instale o FinApp, abra uma vez,
+feche e faça o mesmo com a cópia que está na pasta FinApp do iCloud Drive ou do OneDrive. Um teste automático repete essa troca a cada mudança no app.
+
 ## Recomendações oficiais
 
 Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em dezembro de 2026. O app atende a estas recomendações:
@@ -196,13 +209,13 @@ Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em deze
 | Órgão | O que recomenda | Como o FinApp atende |
 |---|---|---|
 | [Banco Central](https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf) | Orçamento em quatro etapas: planejar, registrar, agrupar e avaliar | Valores esperados, importação de faturas e extratos, categorias e relatório |
-| [ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte) | Tratar só os dados necessários e fazer cópias de segurança regulares | Sem conta nem telemetria; uma cópia por dia |
+| [ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte) | Tratar só os dados necessários e fazer cópias de segurança regulares | Sem conta nem telemetria; uma cópia por dia, com [volta testada](#voltar-a-uma-cópia-de-segurança) |
 | [NIST](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-218.pdf) (EUA) | Configuração segura por padrão, testes, código para conferir cada instalador e controle das bibliotecas usadas | Só aceita conexões do próprio computador; testes em cada mudança; SHA-256 de cada instalador em Releases; alerta automático de biblioteca com falha e, a partir da próxima versão, lista de componentes |
 | [OCDE](https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/02/digital-financial-literacy-core-competency-framework-for-adults-in-asean_cc547db8/be938ace-en.pdf) | Preferir apps de orçamento imparciais e conferir a privacidade antes de usar | Sem anúncios nem venda de produtos; código aberto; o que sai do computador está em [Seus dados](#seus-dados) |
 
 A [CVM](https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf) regula a recomendação individualizada de investimentos, também quando feita por algoritmo. O FinApp faz contas e não recomenda investimentos.
 
-**Ainda falta:** teste de restauração da cópia de segurança e reserva de emergência. Estão no [roadmap](ROADMAP.md#recomendações-oficiais-próximo).
+**Ainda falta:** reserva de emergência. Está no [roadmap](ROADMAP.md#recomendações-oficiais-próximo).
 
 Achou uma falha de segurança? [Avise em particular](SECURITY.md).
 

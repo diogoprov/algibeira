@@ -14,7 +14,7 @@ testes novos; **G** = várias entregas.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
 - Extratos em OFX, de qualquer banco.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
-- Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco.
+- Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco. O README explica como voltar a uma cópia, e um teste repete a troca.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar, com aviso de assinatura que subiu de preço.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
@@ -31,10 +31,8 @@ Itens que saíram da comparação do app com guias de órgãos públicos, em ord
 
 | Item | Por quê | Tamanho |
 |---|---|---|
-| Testar a restauração da cópia de segurança e explicá-la no README | Cópia que nunca foi restaurada não é garantia. Pedido pelo [Governo Digital][sgd] | P |
 | Reserva de emergência: quantos meses de despesa ela cobre, com a meta escolhida por você | O [Banco Central][bcb] recomenda manter uma (p. 42) | M |
 
-[sgd]: https://www.gov.br/governodigital/pt-br/privacidade-e-seguranca/ppsi-2.0/arquivos/guia-sobre-seguranca-da-informacao-desde-a-concepcao-e-por-padrao-v1-0-v281026.pdf
 [bcb]: https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf
 
 ## Para outras pessoas usarem
