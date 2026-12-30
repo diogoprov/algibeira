@@ -130,9 +130,13 @@ export function parseCvmNavs(general: string, complement: string, isins: Readonl
 export function parseFiiPayment(xml: string, id: number, ticker: string): FiiPayment | null {
   if (!xml.includes("<InformeRendimentos>")) throw new Error("aviso de rendimento fora do formato");
   const tag = (text: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(text)?.[1]?.trim();
-  for (const [, block] of xml.matchAll(/<Provento>([\s\S]*?)<\/Provento>/g)) {
-    const income = /<Rendimento>([\s\S]*?)<\/Rendimento>/.exec(block!)?.[1];
-    if (tag(block!, "CodNegociacao") !== ticker || income === undefined) continue;
+  // Da primeira abertura até o fim do texto: uma passada, mesmo num aviso quebrado.
+  const from = (text: string, open: string) => (text.includes(open) ? text.slice(text.indexOf(open) + open.length) : null);
+  for (const part of xml.split("</Provento>").slice(0, -1)) {
+    const block = from(part, "<Provento>");
+    if (block === null) continue;
+    const [income, closed] = from(block, "<Rendimento>")?.split("</Rendimento>", 2) ?? [];
+    if (tag(block, "CodNegociacao") !== ticker || income === undefined || closed === undefined) continue;
     const [date, amount] = [tag(income, "DataBase"), tag(income, "ValorProvento")?.replace(",", ".")];
     if (date === undefined || amount === undefined || !DAY.test(date) || !/^\d+(\.\d+)?$/.test(amount)) throw new Error("aviso de rendimento fora do formato");
     return { id, date, amount };

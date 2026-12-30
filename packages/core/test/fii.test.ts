@@ -74,4 +74,11 @@ describe("arquivos públicos", () => {
     expect(() => parseFiiPayment(xml(item("TEST11", income("abc"))), 7, "TEST11")).toThrow(/fora do formato/);
     expect(() => parseFiiPayment("<html>", 7, "TEST11")).toThrow(/fora do formato/);
   });
+
+  it("aviso quebrado com muitas aberturas sem fechar não trava a leitura", () => {
+    const start = performance.now();
+    expect(parseFiiPayment("<InformeRendimentos>" + "<Provento>".repeat(40_000), 7, "TEST11")).toBeNull();
+    expect(parseFiiPayment(`<InformeRendimentos><Provento>${"<Rendimento>".repeat(40_000)}</Provento>`, 7, "TEST11")).toBeNull();
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
