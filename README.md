@@ -203,7 +203,7 @@ Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em deze
 A [CVM](https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf) regula a recomendação individualizada de investimentos, também quando feita por algoritmo. O FinApp faz contas e não recomenda investimentos.
 
 **Ainda falta:** canal privado para avisar falhas de segurança, alerta automático de bibliotecas com falha, teste de restauração da cópia de
-segurança, reserva de emergência e lista de componentes. Estão no [roadmap](ROADMAP.md#recomendações-oficiais-próximo).
+segurança, reserva de emergência, lista de componentes e prazo de suporte. Estão no [roadmap](ROADMAP.md#recomendações-oficiais-próximo).
 
 Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos avaliou ou aprovou o FinApp.
 
