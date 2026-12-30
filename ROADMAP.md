@@ -45,6 +45,30 @@ Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprim
 
 Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 
+## Aposentadoria
+
+Hoje a Liberdade financeira diz quanto das despesas fixas a renda dos investimentos paga agora, e a projeção vai só até 2028. Faltam duas
+contas de prazo longo. A primeira vem antes porque a segunda usa as mesmas fórmulas.
+
+1. **Quanto dá para retirar por mês a partir de uma idade.** (M)
+   - Você informa a idade de hoje, a idade em que quer parar, quanto vai aplicar por mês até lá e o rendimento acima da inflação, já sem o Imposto de Renda. O saldo investido vem do app.
+   - O app responde de dois jeitos, em dinheiro de hoje: retirada que **mantém o patrimônio** (só o rendimento real) e retirada que **usa o patrimônio** até uma idade que você escolhe.
+   - Faz também a conta ao contrário: com que idade a retirada, somada à aposentadoria que você informar, paga a sua despesa de um mês típico. É a idade em que dá para viver de renda.
+2. **Ciclo financeiro de vida.** (G)
+   - Gráfico por idade com três linhas: renda, consumo e patrimônio. Segue a hipótese do ciclo de vida, de [Franco Modigliani](https://www.nobelprize.org/prizes/economic-sciences/1985/press-release/): a pessoa junta enquanto trabalha e gasta o que juntou depois de parar. O patrimônio sobe até a aposentadoria e desce em seguida.
+   - Compara o seu caminho com a curva da teoria, e mostra a idade em que o dinheiro acaba, se acabar.
+   - Aceita mudanças com data: fim de um financiamento, filhos que saem de casa, aposentadoria do INSS ou do servidor, previdência complementar e venda de um bem.
+   - Para a idade final, sugere como partida a [tábua de mortalidade do IBGE](https://www.ibge.gov.br/estatisticas/sociais/saude/9126-tabuas-de-mortalidade.html), e você pode mudar.
+
+Cuidados nas duas:
+
+- Um rendimento fixo parece mais certo do que é. O resultado sai em três cenários, com o rendimento de cada um à vista e editável.
+- Perder dinheiro logo depois de parar pesa mais do que perder mais tarde, e uma média não mostra isso. A tela precisa dizer.
+- O app não calcula o benefício do INSS nem o do servidor: você informa o valor.
+- É conta, não recomendação de investimento.
+
+As fórmulas nascem com teste, com exemplos conferidos à mão.
+
 ## Cobertura dos testes
 
 Em 30/12/2026, o [Codecov](https://app.codecov.io/gh/diogoprov/algibeira) mostra 83%; eram 52% antes do passo 1. As linhas que algum teste executa:
