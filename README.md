@@ -53,7 +53,7 @@ para o outro, mais larga ela fica.
 |---|---|
 | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
 | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
-| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
+| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, reserva de emergência, rentabilidade, liberdade financeira, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
 | Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |
 | Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço, projeção de dois anos, cenários, à vista ou parcelado |
@@ -209,13 +209,12 @@ Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em deze
 | Órgão | O que recomenda | Como o FinApp atende |
 |---|---|---|
 | [Banco Central](https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf) | Orçamento em quatro etapas: planejar, registrar, agrupar e avaliar | Valores esperados, importação de faturas e extratos, categorias e relatório |
+| Banco Central | Manter uma reserva de emergência | Mostra quantos meses de despesa a sua reserva paga e a distância até a sua meta |
 | [ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte) | Tratar só os dados necessários e fazer cópias de segurança regulares | Sem conta nem telemetria; uma cópia por dia, com [volta testada](#voltar-a-uma-cópia-de-segurança) |
 | [NIST](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-218.pdf) (EUA) | Configuração segura por padrão, testes, código para conferir cada instalador e controle das bibliotecas usadas | Só aceita conexões do próprio computador; testes em cada mudança; SHA-256 de cada instalador em Releases; alerta automático de biblioteca com falha e, a partir da próxima versão, lista de componentes |
 | [OCDE](https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/02/digital-financial-literacy-core-competency-framework-for-adults-in-asean_cc547db8/be938ace-en.pdf) | Preferir apps de orçamento imparciais e conferir a privacidade antes de usar | Sem anúncios nem venda de produtos; código aberto; o que sai do computador está em [Seus dados](#seus-dados) |
 
 A [CVM](https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf) regula a recomendação individualizada de investimentos, também quando feita por algoritmo. O FinApp faz contas e não recomenda investimentos.
-
-**Ainda falta:** reserva de emergência. Está no [roadmap](ROADMAP.md#recomendações-oficiais-próximo).
 
 Achou uma falha de segurança? [Avise em particular](SECURITY.md).
 

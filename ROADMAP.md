@@ -15,7 +15,7 @@ testes novos; **G** = várias entregas.
 - Extratos em OFX, de qualquer banco.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco. O README explica como voltar a uma cópia, e um teste repete a troca.
-- Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
+- Patrimônio, dívidas, rentabilidade, divisão por classe, reserva de emergência e liberdade financeira.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar, com aviso de assinatura que subiu de preço.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
@@ -24,16 +24,6 @@ testes novos; **G** = várias entregas.
 - Canal privado para avisar falhas de segurança e alerta automático de bibliotecas com falha conhecida.
 - Lista de componentes e prazo de suporte em cada versão publicada.
 - Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita. Recarregar mantém a tela, o ano e o mês.
-
-## Recomendações oficiais (próximo)
-
-Itens que saíram da comparação do app com guias de órgãos públicos, em ordem.
-
-| Item | Por quê | Tamanho |
-|---|---|---|
-| Reserva de emergência: quantos meses de despesa ela cobre, com a meta escolhida por você | O [Banco Central][bcb] recomenda manter uma (p. 42) | M |
-
-[bcb]: https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf
 
 ## Para outras pessoas usarem
 
