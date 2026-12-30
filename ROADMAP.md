@@ -27,7 +27,6 @@ testes novos; **G** = várias entregas.
 
 | Item | Por quê | Tamanho |
 |---|---|---|
-| Revisão da categoria "Outros" | Junta compras que não dizem o que são | P |
 | Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
 
 ## 2. Para outras pessoas usarem
