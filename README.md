@@ -34,7 +34,7 @@ As imagens usam **dados fictícios**.
 
 ![Tela Extratos](assets/telas/extratos.png)
 
-**Planilha:** valor de cada categoria, mês a mês.
+**Planilha:** valor de cada categoria, mês a mês; clique num valor para editar.
 
 ![Tela Planilha](assets/telas/planilha.png)
 
@@ -52,7 +52,7 @@ para o outro, mais larga ela fica.
 | Tela | Para quê |
 |---|---|
 | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
-| Planilha | Categoria × mês, com o realizado separado do projetado |
+| Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
 | Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira e aplicações do ano |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
 | Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { BackupNotice } from "./BackupNotice";
 import { Debts } from "./Debts";
 import { addMonths, formatBRL, MONTH_ABBR, projectionYears, today } from "@finapp/core";
 import { Categories } from "./Categories";
+import { CellEditor } from "./CellEditor";
 import { buildGrid } from "./grid";
 import { Empty } from "./Empty";
 import { type Goto, Home } from "./Home";
@@ -40,6 +41,7 @@ export function App() {
   const [picked, setPicked] = useState<number | null>(null); // mês escolhido; null = o padrão do ano
   const [data, setData] = useState<YearData | null>(null);
   const [firstYear, setFirstYear] = useState(THIS_YEAR);
+  const [editing, setEditing] = useState<{ year: number; categoryId: string; month: number } | null>(null); // célula aberta na Planilha
   const [ready, setReady] = useState(false); // as outras telas precisam da lista de categorias
   const [error, setError] = useState<string | null>(null);
 
@@ -90,6 +92,12 @@ export function App() {
   const follow = (to: Goto) => go(to === "revisar" ? "lancamentos" : to === "metas" ? "planejar" : to, to);
   const years = Array.from({ length: LAST_YEAR - firstYear + 1 }, (_, i) => firstYear + i);
   const sections = data ? buildGrid(data.grid) : [];
+  const cellId = (categoryId: string, m: number) => `${categoryId}|${m}`;
+  // Fecha a edição e devolve o foco à célula, para seguir pelo teclado.
+  const closeCell = () => {
+    if (editing) document.getElementById(cellId(editing.categoryId, editing.month))?.focus();
+    setEditing(null);
+  };
 
   return (
     <div className="app">
@@ -169,7 +177,8 @@ export function App() {
                   </th>
                 </tr>
                 {s.rows.map((r) => (
-                  <tr key={r.category.id}>
+                  <Fragment key={r.category.id}>
+                  <tr>
                     <th scope="row">
                       <span className="group">{r.category.group} › </span>
                       {r.category.name}
@@ -186,10 +195,30 @@ export function App() {
                         }
                         title={r.projected[i] ? "Projetado" : undefined}
                       >
-                        {v === null ? "—" : formatBRL(v)}
+                        <button
+                          id={cellId(r.category.id, i + 1)}
+                          aria-label={`${r.category.name}, ${MONTHS[i]}: ${v === null ? "vazio" : formatBRL(v)}. Editar`}
+                          onClick={() => setEditing({ year, categoryId: r.category.id, month: i + 1 })}
+                        >
+                          {v === null ? "—" : formatBRL(v)}
+                        </button>
                       </td>
                     ))}
                   </tr>
+                  {editing?.year === year && editing.categoryId === r.category.id && (
+                    <tr>
+                      <td colSpan={13}>
+                        <CellEditor
+                          key={cellId(editing.categoryId, editing.month)}
+                          category={r.category} year={year} month={editing.month}
+                          cell={data!.grid.cells.find((c) => c.categoryId === editing.categoryId && c.month === editing.month)}
+                          onSaved={() => { closeCell(); refresh(); }}
+                          onClose={closeCell}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
                 <tr className="total">
                   <th scope="row">Total</th>
@@ -206,7 +235,7 @@ export function App() {
       )}
       {view === "planilha" && (
         <footer>
-          — célula vazia (sem dado), diferente de 0,00.{" "}
+          Clique num valor para editar. — célula vazia (sem dado), diferente de 0,00.{" "}
           <span className="projected">Itálico</span> = projetado (plano), ainda
           não realizado. Valores em R$.
         </footer>

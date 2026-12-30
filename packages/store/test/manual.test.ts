@@ -2,7 +2,7 @@ import { findCategory, money } from "@finapp/core";
 import { describe, expect, it } from "vitest";
 import { loadCells } from "../src/budget.js";
 import { addAccount } from "../src/categories.js";
-import { setManualCell } from "../src/manual.js";
+import { clearManualCell, setManualCell } from "../src/manual.js";
 import { openStore } from "../src/schema.js";
 import { loadGrid } from "../src/transactions.js";
 import { putCells } from "./helpers.js";
@@ -50,6 +50,18 @@ describe("setManualCell", () => {
     setManualCell(db, { ...xp, month: "2099-06" }, true, now);
     setManualCell(db, { ...xp, month: "2099-07" }, true, now);
     expect(loadGrid(db, now).map((c) => [c.month, c.status])).toEqual([[6, "realized"], [7, "projected"]]);
+  });
+
+  it("apaga só o valor digitado: a célula fica sem dado, e o importado não sai", () => {
+    const db = openStore(":memory:");
+    const salario = findCategory("income", "Salário").id;
+    setManualCell(db, input, true, now);
+    expect(clearManualCell(db, salario, "2099-04")).toBe(false);
+    expect(clearManualCell(db, salario, "2099-05")).toBe(true);
+    expect(only(db)).toBeUndefined();
+    putCells(db, [{ year: 2099, month: 5, categoryId: salario, amount: money("9", "BRL"), provenance: "import", status: "realized" }]);
+    expect(clearManualCell(db, salario, "2099-05")).toBe(false);
+    expect(only(db)!.amount.amount.toString()).toBe("9");
   });
 
   it("recusa valor ambíguo, categoria ambígua e mês inválido", () => {

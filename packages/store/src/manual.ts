@@ -42,3 +42,10 @@ export function setManualCell(
   }
   return { previous, cell };
 }
+
+// Apaga só o valor digitado: a célula volta a ficar vazia (sem dado), não zero. O importado que ele
+// substituiu não volta sozinho. false se não havia valor digitado.
+export function clearManualCell(db: DatabaseSync, categoryId: string, month: string): boolean {
+  return db.prepare("DELETE FROM budget_cell WHERE category_id = ? AND year = ? AND month = ? AND provenance = 'manual'")
+    .run(categoryId, Number(month.slice(0, 4)), Number(month.slice(5))).changes === 1;
+}

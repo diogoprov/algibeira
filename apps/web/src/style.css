@@ -66,6 +66,10 @@ tr.total th, tr.total td { font-weight: 600; border-bottom: 2px solid var(--line
 footer { margin-top: 12px; font-size: 12px; color: var(--muted); }
 p[role="alert"] { color: var(--alert); }
 .projected { font-style: italic; color: var(--muted); }
+.year-grid td > button { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; margin: -3px -6px; padding: 3px 6px; cursor: pointer; }
+.year-grid td > button:hover { background: var(--accent-soft); color: var(--accent); }
+/* A edição acompanha a tela, e não a largura da tabela, ao rolar os meses. */
+.filters.cell-editor { position: sticky; left: 10px; width: max-content; max-width: min(900px, calc(100vw - 60px)); box-sizing: border-box; margin: 6px 0; white-space: normal; }
 /* Coluna de categoria fixa ao rolar os meses para a direita. */
 thead th:first-child, tbody th[scope="row"] {
   position: sticky; left: 0; background: var(--card); z-index: 1;
