@@ -27,7 +27,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
-      - run: npm test
+      - run: npm test -- --coverage
+      - name: Enviar a cobertura ao Codecov
+        if: matrix.os == 'ubuntu-latest'
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: coverage/lcov.info
+          disable_search: true
+          token: ${{ secrets.CODECOV_TOKEN }}
       - name: Abrir o servidor com um banco novo
         shell: bash
         run: |
