@@ -46,15 +46,12 @@ Também faltam:
 
 ### Windows
 
-Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. A janela própria também está pronta: numa máquina do
-GitHub, com dados fictícios, ela abriu todas as telas, a impressão e a escolha de arquivo. Falta, em ordem:
+O instalador está pronto. Em cada mudança nele, uma máquina do GitHub instala o FinApp, abre a janela, atualiza, desinstala e confere que os
+dados ficaram.
 
-| Passo | O que fazer | Tamanho |
-|---|---|---|
-| 1. Instalador | Juntar Node, servidor e telas em um `.exe`, com ícone e atalho, testado e publicado pelo GitHub a cada versão | M |
-| 2. Teste com uma pessoa | Conferir janela, impressão e importação em um computador com Windows | P |
+Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprimir e atualizar de uma versão para outra. (P)
 
-Sem assinatura digital paga, o Windows deve mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
+Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 
 ## Fora do plano
 

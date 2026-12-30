@@ -11,22 +11,12 @@ node_version=26.13.0
 node_sha256=d38bd5e5a2ddce6bbb5ce45e46e208337da4d51fffe611e567fd32073d6439f6
 macos=14.0
 
-# O tsc não apaga o .js de um .ts que deixou de existir, e a cópia abaixo o levaria para dentro do app.
-stale=$(cd "$root" && find packages/core/dist packages/store/dist apps/server/dist -name '*.js' | while read -r js; do
-  ts="${js%%/dist/*}/src/${js#*/dist/}"
-  [ -f "${ts%.js}.ts" ] || echo "$js"
-done)
-if [ -n "$stale" ]; then
-  printf 'Arquivos compilados sem código-fonte. Rode `npm run app`, que compila do zero:\n%s\n' "$stale" >&2
-  exit 1
-fi
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 app="$tmp/FinApp.app"
 server="$app/Contents/Resources/server"
-mkdir -p "$app/Contents/MacOS" "$server" "$tmp/icon.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/icon.iconset"
 
 # Node, guardado em cache entre montagens e conferido sempre.
 name="node-v$node_version-darwin-arm64"
@@ -42,16 +32,7 @@ tar -xzf "$cache/$name.tar.gz" -C "$tmp" "$name/bin/node" "$name/LICENSE"
 mv "$tmp/$name/bin/node" "$app/Contents/MacOS/node"
 mv "$tmp/$name/LICENSE" "$app/Contents/Resources/node-LICENSE.txt"
 
-# Servidor e telas já compilados, na mesma disposição do repositório, e só as dependências de uso.
-cp "$root/package.json" "$root/package-lock.json" "$root/LICENSE" "$server/"
-for part in packages/core packages/store apps/server apps/web apps/cli; do
-  mkdir -p "$server/$part"
-  cp "$root/$part/package.json" "$server/$part/"
-done
-for part in packages/core packages/store apps/server apps/web; do cp -R "$root/$part/dist" "$server/$part/"; done
-(cd "$server" && npm ci --omit=dev -w @finapp/server --ignore-scripts --no-audit --no-fund --silent)
-rm -rf "$server/apps/cli" # o npm precisa do package.json dele para conferir o lock; o app, não
-find "$server" -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.tsbuildinfo' \) -delete
+sh "$root/apps/server/bundle.sh" "$server"
 
 swiftc -O -target "arm64-apple-macos$macos" "$here/main.swift" -o "$app/Contents/MacOS/FinApp"
 swiftc "$here/icon.swift" -o "$tmp/icon"

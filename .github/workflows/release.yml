@@ -1,18 +1,18 @@
-# Uma tag v1.2.3 testa, monta o FinApp.app e publica o .dmg em Releases.
-# Num PR que mexe na montagem, faz o mesmo sem publicar; o .dmg fica anexado à execução por poucos dias.
-name: Instalador do Mac
+# Uma tag v1.2.3 testa, monta os instaladores do Mac (.dmg) e do Windows (.exe) e publica os dois em Releases.
+# Num PR que mexe na montagem, faz o mesmo sem publicar; eles ficam anexados à execução por poucos dias.
+name: Instaladores
 
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
-    paths: [".github/workflows/release.yml", "apps/mac/**"]
+    paths: [".github/workflows/release.yml", "apps/mac/**", "apps/windows/**", "apps/server/bundle.sh"]
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  mac:
     runs-on: macos-15 # Apple Silicon
     timeout-minutes: 20
     steps:
@@ -52,14 +52,45 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Montar o .exe
+        shell: bash
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          FINAPP_VERSION=$version sh apps/windows/build.sh .
+          ls -l FinApp-*.exe
+      - name: Instalar, abrir, atualizar e desinstalar
+        shell: pwsh
+        run: ./apps/windows/test-installer.ps1 (Get-Item FinApp-*.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exe
+          path: FinApp-*.exe
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
   publish:
     if: github.ref_type == 'tag'
-    needs: build
+    needs: [mac, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
-      actions: read # baixar o .dmg do passo anterior
+      actions: read # baixar os instaladores dos passos anteriores
     steps:
       - name: Publicar em Releases
         env:
@@ -67,12 +98,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh run download "$GITHUB_RUN_ID" --name dmg
+          gh run download "$GITHUB_RUN_ID" --name exe
           cat > notas.md <<'N'
-          Para Mac com Apple Silicon e macOS 14 ou mais novo.
+          **Mac** com Apple Silicon e macOS 14 ou mais novo:
 
           1. Abra o `.dmg` e arraste o FinApp para Aplicativos.
           2. Abra o FinApp. Como ele não tem a assinatura da Apple, o macOS bloqueia a primeira abertura: libere em **Ajustes > Privacidade e Segurança**.
 
-          Seus dados ficam em `~/FinApp`, fora do app. Atualizar não os apaga.
+          **Windows** 10 ou 11, de 64 bits:
+
+          1. Abra o `.exe` e siga o assistente.
+          2. Como ele não tem assinatura digital, o Windows pode mostrar um alerta: clique em **Mais informações** e em **Executar assim mesmo**.
+
+          Seus dados ficam na pasta `FinApp` do seu usuário, fora do app. Atualizar não os apaga.
           N
-          gh release create "$GITHUB_REF_NAME" FinApp-*.dmg --verify-tag --title "FinApp ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes
+          gh release create "$GITHUB_REF_NAME" FinApp-*.dmg FinApp-*.exe --verify-tag --title "FinApp ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes

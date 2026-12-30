@@ -1,5 +1,5 @@
 // Abre o FinApp.exe de verdade e confere a janela. Uso, no Windows: node apps/windows/test.mjs <pasta com FinApp.exe>
-// O teste fala com a janela pela porta 9333, que o windows.yml abre pelo registro.
+// O teste fala com a janela pela porta 9333, que o release.yml abre pelo registro.
 /* global console, fetch, process, setTimeout, WebSocket */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
