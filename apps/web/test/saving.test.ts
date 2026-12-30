@@ -1,0 +1,483 @@
+// @vitest-environment jsdom
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { cleanup, configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { money } from "@finapp/core";
+import { setManualCell } from "@finapp/store";
+import { putTransactions } from "../../../packages/store/test/helpers.js";
+import { card, click, E, I, open, shows, start, stop, WAIT } from "./demo";
+
+// O que grava pela tela: cada teste começa com um banco novo e confere o que ficou nele, e que nada muda antes da confirmação.
+
+configure({ defaultHidden: true }); // também o que está numa parte recolhida da tela
+let db: DatabaseSync;
+let inbox: string;
+beforeEach(async () => void ({ db, inbox } = await start()));
+afterEach(stop);
+
+// Tudo o que há no banco, para provar que nada mudou.
+const everything = () =>
+  JSON.stringify((db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as { name: string }[]).map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}"`).all()]));
+const row = (sql: string, ...args: string[]) => ({ ...db.prepare(sql).get(...args) });
+const rows = (sql: string, ...args: string[]) => db.prepare(sql).all(...args).map((r) => ({ ...r }));
+const cell = (category: string, month: number) => row("SELECT amount, provenance FROM budget_cell WHERE category_id = ? AND year = 2026 AND month = ?", category, String(month));
+const type = (label: string | RegExp, value: string, box: HTMLElement = document.body) => fireEvent.change(within(box).getByLabelText(label), { target: { value } });
+const press = (box: HTMLElement, name: string | RegExp) => fireEvent.click(within(box).getByRole("button", { name }));
+const alerts = (text: string | RegExp) => waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent).join("\n")).toMatch(text), WAIT);
+const until = (check: () => void) => waitFor(check, WAIT);
+
+describe("Planilha", () => {
+  it("mês fechado: pergunta antes, e só grava depois do sim", async () => {
+    await open("#planilha/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Energia, Nov: 200,00. Editar" }, WAIT));
+    const before = everything();
+    type(/^Valor/, "250,00");
+    click("Gravar");
+    await shows("De R$ 200,00 para R$ 250,00. Este mês já fechou.");
+    expect(everything()).toBe(before);
+    click("Voltar");
+    click("Gravar");
+    fireEvent.click(await screen.findByRole("button", { name: "Gravar assim mesmo" }, WAIT));
+    await screen.findByRole("button", { name: "Energia, Nov: 250,00. Editar" }, WAIT);
+    expect(cell(E("Energia"), 11)).toEqual({ amount: "250", provenance: "manual" });
+  });
+
+  it("valor errado: explica e não grava; Esc fecha", async () => {
+    await open("#planilha/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Energia, Dez: 200,00. Editar" }, WAIT));
+    const before = everything();
+    type(/^Valor/, "abc");
+    click("Gravar");
+    await alerts(/./);
+    expect(everything()).toBe(before);
+    fireEvent.keyDown(screen.getByLabelText(/^Valor/), { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Gravar" })).toBeNull();
+  });
+
+  it("apagar o digitado também pede confirmação", async () => {
+    await open("#planilha/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Energia, Nov: 200,00. Editar" }, WAIT));
+    const before = everything();
+    click("Apagar o digitado");
+    await shows("De R$ 200,00 para vazio.");
+    expect(everything()).toBe(before);
+    click("Apagar");
+    await screen.findByRole("button", { name: "Energia, Nov: vazio. Editar" }, WAIT);
+    expect(cell(E("Energia"), 11)).toEqual({});
+  });
+});
+
+describe("Lançamentos", () => {
+  const id = () => row("SELECT id FROM txn WHERE description = 'Mercado Teste' AND cash_date = '2026-12-10'").id as number;
+  const first = async (name: string) => (await screen.findAllByRole("listitem", {}, WAIT)).find((li) => li.textContent!.includes(name))!;
+
+  it("troca a categoria de uma compra, e Desfazer volta ao que era", async () => {
+    await open("#lancamentos/2026");
+    const before = row("SELECT category_id, user_category_id FROM txn WHERE id = ?", String(id()));
+    type("Categoria de Mercado Teste", E("Vestuário"), await first("Mercado Teste"));
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }, WAIT));
+    await until(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
+    expect(row("SELECT category_id, user_category_id FROM txn WHERE id = ?", String(id()))).toEqual(before);
+    type("Categoria de Mercado Teste", E("Vestuário"), await first("Mercado Teste"));
+    await until(() => expect(row("SELECT user_category_id AS c FROM txn WHERE id = ?", String(id()))).toEqual({ c: E("Vestuário") }));
+  });
+
+  it("divide uma compra: o resto fica na categoria, o total não muda, e dá para juntar de novo", async () => {
+    await open("#lancamentos/2026");
+    const before = everything();
+    const item = await first("Mercado Teste");
+    press(item, "Dividir Mercado Teste");
+    type("Categoria da parte 1", E("Vestuário"), item);
+    type("Valor da parte 1", "900,00", item);
+    expect(within(item).getByRole<HTMLButtonElement>("button", { name: "Gravar divisão" }).disabled).toBe(true); // mais que a compra
+    type("Valor da parte 1", "300,00", item);
+    expect(item.textContent).toContain("Ficam R$ 500,00 em Supermercado.");
+    expect(everything()).toBe(before);
+    press(item, "Gravar divisão");
+    await shows("Dividido: Supermercado R$ 500,00 + Vestuário R$ 300,00");
+    await shows("24 lançamentos · R$ 10.800,00");
+    expect(rows("SELECT * FROM txn_part")).toMatchObject([{ txn_id: id(), category_id: E("Vestuário"), amount: "300" }]);
+    press(item, "Dividir Mercado Teste");
+    press(item, "Juntar de novo");
+    await until(() => expect(rows("SELECT * FROM txn_part")).toEqual([]));
+  });
+
+  it("fila de revisão: uma escolha vale para todos os de mesmo nome", async () => {
+    putTransactions(db, ["2026-10-05", "2026-11-05"].map((date) => ({
+      account: "Cartão Exemplo", date, cashDate: "2026-12-10", amount: money("10", "BRL"), description: "Loja Repetida", categoryId: E("Outros"), installment: null,
+    })));
+    await open("#lancamentos/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Para revisar (2)" }, WAIT));
+    const before = everything();
+    type("Categoria para todos: Loja Repetida", E("Cursos"));
+    expect(everything()).toBe(before); // escolher não grava; o botão, sim
+    click("Aplicar aos 2");
+    await shows("Para revisar (0)");
+    expect(rows("SELECT user_category_id AS c FROM txn WHERE description = 'Loja Repetida'")).toEqual([{ c: E("Cursos") }, { c: E("Cursos") }]);
+  });
+});
+
+describe("Extratos", () => {
+  const pix = async () => (await screen.findByText("Pix Desconhecido Teste", {}, WAIT)).closest("tr")!;
+
+  it("Falta lançar soma na categoria do mês; desfazer tira", async () => {
+    await open("#extratos/2026");
+    const before = everything();
+    type("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
+    expect(everything()).toBe(before);
+    press(await pix(), "Falta lançar");
+    await until(async () => expect((await pix()).textContent).toContain("Lançado · Energia"));
+    click("Planilha");
+    await screen.findByRole("button", { name: "Energia, Dez: 250,00. Editar" }, WAIT); // 200 + 50
+    click("Extratos");
+    press(await pix(), "desfazer");
+    await until(async () => expect((await pix()).textContent).toContain("Falta lançar"));
+    expect(everything()).toBe(before);
+  });
+
+  it("corrige uma ligação que o app fez sozinho", async () => {
+    await open("#extratos/2026");
+    const salary = async () => (await screen.findByText("Salário Teste", {}, WAIT)).closest("tr")!;
+    press(await salary(), "corrigir");
+    press(await salary(), "Fora do orçamento");
+    await until(async () => expect((await salary()).textContent).toContain("Fora do orçamento"));
+    expect(rows("SELECT decision FROM statement_line WHERE decision IS NOT NULL")).toEqual([{ decision: "outside" }]);
+  });
+});
+
+describe("Importar", () => {
+  const csv = (name: string, ...lines: string[]) => new File([`Data;Estabelecimento;Portador;Valor;Parcela\n${lines.join("\n")}\n`], name, { lastModified: 1 });
+  const january = () => csv("Fatura2027-01-10.csv", "20/12/2026;LOJA FICTICIA;FULANO;R$ 120,00;-", "21/12/2026;OUTRA FICTICIA;FULANO;R$ 30,00;-");
+  const drop = async (...files: File[]) => {
+    const zone = (await screen.findByText("Solte um ou mais arquivos aqui", {}, WAIT)).parentElement!;
+    fireEvent.dragOver(zone);
+    fireEvent.drop(zone, { dataTransfer: { files } });
+  };
+
+  it("fatura: a prévia não grava, Cancelar desiste, e gravar põe as compras no mês do vencimento", async () => {
+    await open("#importar/2026");
+    const before = everything();
+    await drop(january());
+    await card("Prévia da fatura: nada foi gravado ainda", "Cartão XP, vencimento 10/01/2027 · total R$ 150,00", "0 já no banco, 2 novas", "LOJA FICTICIA");
+    expect(everything()).toBe(before);
+    click("Cancelar");
+    expect(everything()).toBe(before);
+    await drop(january());
+    fireEvent.click(await screen.findByRole("button", { name: "Gravar fatura" }, WAIT));
+    await card("Fatura gravada");
+    expect(rows("SELECT cash_date AS d, amount FROM txn WHERE account = 'Cartão XP' ORDER BY id")).toEqual([{ d: "2027-01-10", amount: "120" }, { d: "2027-01-10", amount: "30" }]);
+    const after = everything();
+    click("Importar outro");
+    await drop(january());
+    await card("Fatura já importada");
+    expect(everything()).toBe(after);
+  });
+
+  it("fatura de mês fechado: só grava depois de marcar que conferiu", async () => {
+    await open("#importar/2026");
+    const before = everything();
+    await drop(csv("Fatura2026-10-10.csv", "20/09/2026;LOJA FICTICIA;FULANO;R$ 50,00;-"));
+    await card(/^Prévia da fatura/, "O mês de outubro de 2026 já está fechado.", "R$ 2.600,00 → R$ 2.650,00");
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Gravar fatura" });
+    expect(button.disabled).toBe(true);
+    expect(everything()).toBe(before);
+    fireEvent.click(screen.getByLabelText("Conferi e quero gravar"));
+    fireEvent.click(button);
+    await card("Fatura gravada");
+  });
+
+  it("vários arquivos: um por vez; o que não dá para ler não trava a fila", async () => {
+    await open("#importar/2026");
+    const before = everything();
+    await drop(new File(["nada"], "estranho.pdf"), january());
+    await alerts(/./);
+    click("Próximo arquivo");
+    await card(/^Prévia da fatura/);
+    await card("Arquivos (2)", "estranho.pdfnão gravado", "Fatura2027-01-10.csvna tela");
+    expect(everything()).toBe(before);
+  });
+
+  it("pasta de entrada: revisa e grava um extrato, sem mudar o arquivo original", async () => {
+    const path = join(inbox, "extrato.ofx");
+    const t = (type: string, day: string, amount: string, memo: string) => `<STMTTRN>\n<TRNTYPE>${type}\n<DTPOSTED>${day}\n<TRNAMT>${amount}\n<FITID>1\n<MEMO>${memo}\n</STMTTRN>\n`;
+    const text = `OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nENCODING:USASCII\nCHARSET:1252\n\n<OFX>\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\n<CURDEF>BRL\n<BANKACCTFROM>\n<BANKID>0341\n<ACCTID>0000\n</BANKACCTFROM>\n<BANKTRANLIST>\n<DTSTART>20261201\n<DTEND>20261214\n${t("DEBIT", "20261202", "-10.00", "TARIFA FICTICIA")}${t("CREDIT", "20261210", "30.00", "PIX FICTICIO")}</BANKTRANLIST>\n<LEDGERBAL>\n<BALAMT>120.00\n<DTASOF>20261214\n</LEDGERBAL>\n</STMTRS></STMTTRNRS></BANKMSGSRSV1>\n</OFX>\n`;
+    writeFileSync(path, text);
+    await open("#importar/2026");
+    await card("Na pasta de entrada (1)", "extrato.ofx");
+    const before = everything();
+    click("Revisar arquivo");
+    await card("Prévia do extrato: nada foi gravado ainda", "Conta Itaú, de 01/12/2026 a 14/12/2026", "2 lançamentos novos, 0 já no app.");
+    expect(everything()).toBe(before);
+    click("Gravar extrato");
+    await card("Extrato gravado");
+    expect(rows("SELECT date, amount FROM statement_line WHERE account = 'Conta Itaú' ORDER BY date")).toEqual([{ date: "2026-12-02", amount: "-10" }, { date: "2026-12-10", amount: "30" }]);
+    await until(() => expect(screen.queryByRole("heading", { name: /^Na pasta de entrada/ })).toBeNull());
+    expect(readFileSync(path, "utf8")).toBe(text);
+  });
+});
+
+describe("Dívidas e bens", () => {
+  it("paga uma parcela com desconto e volta atrás", async () => {
+    await open("#dividas/2026");
+    await shows("Quanto devoR$ 1.800,00");
+    const before = everything();
+    click("Pagar a parcela 7");
+    type("Valor pago (R$)", "abc");
+    click("Gravar pagamento");
+    await alerts("Use um valor como 1.234,00.");
+    expect(everything()).toBe(before);
+    type("Valor pago (R$)", "280,00");
+    click("Gravar pagamento");
+    await shows("Quanto devoR$ 1.500,00");
+    await shows("20,00280,00 em 15/12/2026"); // desconto e valor pago
+    click("Mudar o pagamento da parcela 7");
+    click("Voltar para em aberto");
+    await shows("Quanto devoR$ 1.800,00");
+    expect(everything()).toBe(before);
+  });
+
+  it("anota uma cotação do banco, e o valor para quitar cai", async () => {
+    await open("#dividas/2026");
+    await shows("Quanto devoR$ 1.800,00");
+    type(/^Banco cobra/, "270,00");
+    click("Gravar cotação");
+    await shows("estimado com o desconto de");
+    expect(screen.getByRole("main").textContent).not.toContain("Quanto devoR$ 1.800,00");
+    expect(rows("SELECT * FROM debt").length).toBe(1);
+  });
+
+  it("cria uma dívida, e só apaga depois de confirmar", async () => {
+    await open("#dividas/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Nova dívida" }, WAIT));
+    type("Nome", "Curso Teste");
+    type("Data do contrato", "2026-12-01");
+    type("Vencimento da 1ª parcela", "2027-01-05");
+    type("Número de parcelas", "10");
+    type("Valor de cada parcela (R$)", "50,00");
+    click("Gravar dívida");
+    await shows("Quanto devoR$ 2.300,00"); // 1.800 + 10 × 50
+    const both = everything();
+    const course = await card("Curso Teste", "0 de 10 parcelas pagas");
+    press(course, "Apagar dívida");
+    press(course, "Manter");
+    expect(everything()).toBe(both);
+    press(course, "Apagar dívida");
+    press(course, "Apagar de vez");
+    await shows("Quanto devoR$ 1.800,00");
+    expect(rows("SELECT * FROM debt").length).toBe(1);
+  });
+
+  it("bens: atualiza o valor, recusa nome repetido e só remove depois de confirmar", async () => {
+    await open("#dividas/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Atualizar valor de Carro Teste" }, WAIT));
+    const box = await card("Bens");
+    type("Valor (R$)", "35.000,00", box);
+    press(box, "Gravar valor");
+    await shows("Meus bensR$ 35.000,00");
+    const before = everything();
+    press(box, "Novo bem");
+    type("Nome", "carro teste", box);
+    type("Valor (R$)", "1,00", box);
+    press(box, "Gravar valor");
+    await alerts("já está na lista");
+    press(box, "Cancelar");
+    press(box, "Remover o valor de Carro Teste em 15/12/2026");
+    press(box, "Não");
+    expect(everything()).toBe(before);
+    press(box, "Remover o valor de Carro Teste em 15/12/2026");
+    press(box, "Sim");
+    await shows("Meus bensR$ 40.000,00");
+  });
+});
+
+describe("Planejar", () => {
+  it("metas: valor errado não grava; o certo aparece no Início", async () => {
+    await open("#planejar/2026");
+    const box = await card("Metas de custos fixos");
+    const before = everything();
+    type("Meta: Habitação", "abc", box);
+    press(box, "Gravar metas");
+    await alerts("Habitação: use um valor como 1.234,00");
+    expect(everything()).toBe(before);
+    type("Meta: Habitação", "2.000,00", box);
+    press(box, "Gravar metas");
+    await card("Metas de custos fixos", "Metas gravadas.");
+    click("Início");
+    await card("Metas de custos fixos", "2.500,00 de 2.000,00");
+  });
+
+  it("valores esperados: editar, criar e remover mudam a projeção", async () => {
+    await open("#planejar/2026");
+    await card(/^Sobra acumulada/, "R$ 64.800,00");
+    const box = await card("Renda e gastos esperados", "3 valores");
+    const before = everything();
+    press(box, "Editar Aluguel, Jan/2027");
+    type(/^Valor por mês/, "1.600,00", box);
+    press(box, "Cancelar");
+    expect(everything()).toBe(before);
+    press(box, "Editar Aluguel, Jan/2027");
+    type(/^Valor por mês/, "1.600,00", box);
+    press(box, "Gravar");
+    await card(/^Sobra acumulada/, "R$ 62.400,00"); // 24 × 100 a menos
+    press(box, "Novo gasto");
+    type(/^Gasto/, E("Cursos"), box);
+    type(/^Valor por mês/, "1.000,00", box);
+    type("De", "2027-03", box);
+    type("até", "2027-03", box);
+    press(box, "Gravar");
+    await card(/^Sobra acumulada/, "R$ 61.400,00");
+    press(box, "Editar Cursos, Mar/2027");
+    press(box, "Remover");
+    await card(/^Sobra acumulada/, "R$ 62.400,00");
+  });
+});
+
+describe("Investimentos", () => {
+  it("prazos e reserva de emergência", async () => {
+    await open("#investimentos/2026");
+    const liquidity = await card("Liquidez", "Falta o prazo de 1 investimento.");
+    const before = everything();
+    type("Prazo de Título Teste", "u", liquidity);
+    press(liquidity, "Gravar prazos");
+    await alerts("Título Teste: digite o número de dias");
+    expect(everything()).toBe(before);
+    type("Dias até receber: Título Teste", "1", liquidity);
+    press(liquidity, "Gravar prazos");
+    await card("Liquidez", "Prazos gravados.");
+    const reserve = await card("Reserva de emergência");
+    fireEvent.click(within(reserve).getByLabelText(/^Título Teste/));
+    type("Sua meta, em meses de despesa", "10", reserve);
+    press(reserve, "Gravar reserva");
+    await card("Reserva de emergência", "Reserva gravada.", "Faltam R$ 8.000,00 para 10 meses."); // 10 × 2.600 − 18.000
+  });
+
+  it("divisão por classe", async () => {
+    await open("#investimentos/2026");
+    const box = await card("Divisão por classe", "1 sem classe");
+    const before = everything();
+    type("Classe de Título Teste", "Renda Fixa", box);
+    type("Meta: Renda Fixa", "50", box);
+    type("Meta: Fundos Imobiliários", "50", box);
+    expect(box.textContent).toContain("Mais longe da sua meta: Fundos Imobiliários. R$ 7.000,00 abaixo."); // 11.000 − 4.000
+    expect(everything()).toBe(before);
+    press(box, "Gravar divisão");
+    await card("Divisão por classe", "Divisão gravada.");
+    expect(everything()).not.toBe(before);
+  });
+
+  it("acompanha um fundo imobiliário e deixa de acompanhar", async () => {
+    await open("#investimentos/2026");
+    const box = await card("Fundos imobiliários", "TEST11");
+    const before = everything();
+    type(/^Acompanhar outro fundo/, "errado", box);
+    press(box, "Acompanhar");
+    await alerts("Use o código do fundo, como ABCD11.");
+    expect(everything()).toBe(before);
+    type(/^Acompanhar outro fundo/, "DEMO11", box);
+    press(box, "Acompanhar");
+    await card("Fundos imobiliários", "DEMO11 acompanhando");
+    press(box, "Deixar de acompanhar DEMO11");
+    await until(() => expect(everything()).toBe(before));
+  });
+});
+
+describe("Ajustes, Início e Relatório", () => {
+  it("categoria: renomear vale na Planilha", async () => {
+    await open("#ajustes/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Editar Energia" }, WAIT));
+    type("Nome", "Luz");
+    click("Gravar");
+    await shows("Gravado: Luz.");
+    click("Planilha");
+    await screen.findByRole("button", { name: "Luz, Nov: 200,00. Editar" }, WAIT);
+  });
+
+  it("categoria com nome repetido: explica e não grava", async () => {
+    await open("#ajustes/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Nova categoria" }, WAIT));
+    const before = everything();
+    type("Nome", "Aluguel");
+    type("Grupo", "Habitação");
+    click("Gravar");
+    await alerts("Já existe");
+    expect(everything()).toBe(before);
+  });
+
+  it("saldo de um mês que já tem valor: só troca depois de confirmar", async () => {
+    await open("#ajustes/2026");
+    const box = await card("Contas de investimento");
+    const id = "investBalance/Investimentos/Conta Teste";
+    const before = everything();
+    type("Conta", id, box);
+    type("Saldo (R$)", "23.000,00", box);
+    press(box, "Gravar saldo");
+    await alerts("12/2026 já tem saldo de R$ 22.000,00.");
+    press(box, "Manter");
+    expect(everything()).toBe(before);
+    press(box, "Gravar saldo");
+    fireEvent.click(await within(box).findByRole("button", { name: "Trocar pelo digitado" }, WAIT));
+    await shows("Saldo de 12/2026 gravado.");
+    expect(cell(id, 12)).toEqual({ amount: "23000", provenance: "manual" });
+  });
+
+  it("cria uma conta de investimento", async () => {
+    await open("#ajustes/2026");
+    const box = await card("Contas de investimento");
+    press(box, "Nova conta");
+    type("Nome da conta", "Conta Nova Teste", box);
+    press(box, "Gravar conta");
+    await shows("Conta gravada: Conta Nova Teste.");
+    expect(within(box).getByRole("button", { name: "Editar Conta Nova Teste" })).toBeTruthy();
+  });
+
+  it("Início: dia de um pagamento e saldo de hoje mudam a conta dos vencimentos", async () => {
+    await open("");
+    const box = await card("Próximos vencimentos", "O menor saldo é R$ 5.650,00");
+    const before = everything();
+    press(box, "Editar Energia");
+    press(box, "Cancelar");
+    expect(everything()).toBe(before);
+    press(box, "Editar Energia");
+    type(/^Dia de Energia/, "18", box);
+    press(box, "Gravar");
+    await card("Próximos vencimentos", "O menor saldo é R$ 5.450,00", "18/12Energia− 200,00");
+    press(box, "Atualizar saldo de Conta Exemplo");
+    type(/^Saldo de hoje/, "1.000,00", box);
+    press(box, "Gravar");
+    await card("Próximos vencimentos", "Conta Exemplo: R$ 1.000,00 (digitado, 15/12)", "Falta dinheiro em 20/12: R$ 700,00."); // 1.000 − 200 − 1.500
+    press(box, "Atualizar saldo de Conta Exemplo");
+    press(box, "Usar o do extrato");
+    await card("Próximos vencimentos", "Conta Exemplo: R$ 7.450,00 (extrato, 14/12)");
+  });
+
+  it("Relatório: marca um mês fraco como completo e desfaz", async () => {
+    setManualCell(db, { category: I("Salário"), month: "2026-03", amount: "100.00" }, true);
+    await open("#relatorio/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "está completo: março" }, WAIT));
+    fireEvent.click(await screen.findByRole("button", { name: "desfazer: março" }, WAIT));
+    await screen.findByRole("button", { name: "está completo: março" }, WAIT);
+  });
+
+  it("aparência: grava a escolha e aplica na hora", async () => {
+    await open("");
+    click("Escuro");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    await until(() => expect(row("SELECT value FROM setting WHERE name = 'theme'")).toEqual({ value: "dark" }));
+    click("Claro");
+    await until(() => expect(row("SELECT value FROM setting WHERE name = 'theme'")).toEqual({ value: "light" }));
+  });
+});
+
+it("servidor que cai na hora de gravar: a tela diz que nada foi gravado", async () => {
+  await open("#dividas/2026");
+  fireEvent.click(await screen.findByRole("button", { name: "Pagar a parcela 7" }, WAIT));
+  const before = everything();
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
+  click("Gravar pagamento");
+  await alerts("Nada foi gravado. O servidor local está rodando?");
+  await shows("Quanto devoR$ 1.800,00");
+  expect(everything()).toBe(before);
+  cleanup();
+});
