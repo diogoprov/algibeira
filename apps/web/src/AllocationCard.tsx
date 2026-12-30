@@ -13,7 +13,7 @@ const comma = (v: string) => v.replace(".", ",");
 const day = (d: string) => d.split("-").reverse().join("/");
 
 // Quanto há em cada classe de ativo e a distância até a divisão que o usuário escolheu.
-export function AllocationCard({ version, balances }: { version: unknown; balances: Part[] }) {
+export function AllocationCard({ version, balances, onSaved }: { version: unknown; balances: Part[]; onSaved: () => void }) {
   const [positions, setPositions] = useState<AccountPosition[] | null>(null);
   const [classes, setClasses] = useState<AssetClass[]>([]);
   const [goals, setGoals] = useState<Record<string, string>>({}); // texto digitado, por classe
@@ -77,6 +77,7 @@ export function AllocationCard({ version, balances }: { version: unknown; balanc
     void save(async () => {
       show((await send("/allocation", { classes, goals: filled.map((className) => ({ className, percent: typed(goals[className]!)! })) })) as Allocation);
       setSaved(true);
+      onSaved();
     });
   };
 

@@ -238,7 +238,7 @@ export function openStore(path: string): DatabaseSync {
       percent    TEXT NOT NULL
     ) STRICT;
 
-    -- Escolhas do usuário que não são lançamento, como a aparência e a reserva de emergência.
+    -- Escolhas do usuário que não são lançamento, como a aparência, a liquidez e a reserva de emergência.
     CREATE TABLE IF NOT EXISTS setting (
       name  TEXT PRIMARY KEY,
       value TEXT NOT NULL
