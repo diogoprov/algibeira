@@ -9,19 +9,19 @@ namespace FinApp;
 
 // FinApp.exe: liga o servidor local numa porta livre, mostra as telas numa janela e desliga ao fechar.
 // Imprimir, escolher arquivo, copiar e colar já vêm prontos no WebView2.
-static partial class Program
+static class Program
 {
-    [LibraryImport("user32.dll")]
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool SetForegroundWindow(nint window);
+    private static extern bool SetForegroundWindow(nint window);
 
-    [LibraryImport("user32.dll")]
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool ShowWindow(nint window, int command);
+    private static extern bool ShowWindow(nint window, int command);
 
-    [LibraryImport("user32.dll")]
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool IsIconic(nint window);
+    private static extern bool IsIconic(nint window);
 
     [STAThread]
     static void Main()
