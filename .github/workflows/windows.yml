@@ -1,0 +1,32 @@
+# Num PR que mexe na janela do Windows, compila o FinApp.exe e o abre de verdade.
+name: Janela do Windows
+
+on:
+  pull_request:
+    paths: [".github/workflows/windows.yml", "apps/windows/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.0
+      - run: npm ci
+      - run: npm run build
+      - run: dotnet publish apps/windows -c Release -r win-x64 --self-contained false -o "$RUNNER_TEMP/FinApp"
+      - name: Pôr o Node e o servidor ao lado da janela
+        run: |
+          cp "$(command -v node)" "$RUNNER_TEMP/FinApp/node.exe"
+          cmd //c mklink //J "$(cygpath -w "$RUNNER_TEMP")\\FinApp\\server" "$(cygpath -w "$PWD")"
+      - run: node apps/windows/test.mjs "$RUNNER_TEMP/FinApp"
