@@ -34,6 +34,9 @@ export function baseMismatches(spending: readonly CategorySpending[], month: Pro
     .sort((a, b) => new Decimal(b.mean).minus(b.projected).abs().comparedTo(new Decimal(a.mean).minus(a.projected).abs()));
 }
 
+// Assinaturas ainda ativas que subiram de preço há pouco.
+export const priceRises = (review: SpendingReview) => review.subscriptions.flatMap(({ name, stopped, rise }) => (rise === null || stopped ? [] : [{ name, rise }]));
+
 export function Spending({ review, unusual, repeated, spending, months, rules, base, saved, until, onChange }: {
   review: SpendingReview;
   unusual: UnusualMonth[];
@@ -71,6 +74,7 @@ export function Spending({ review, unusual, repeated, spending, months, rules, b
 
   const invalid = Object.values(cuts).some((t) => cutPercent(t) === null);
   const mismatches = baseMismatches(spending, base);
+  const rises = priceRises(review);
   const active = marked.length > 0 || Object.values(cuts).some((t) => !["0", null].includes(cutPercent(t)));
   return (
     <section className="card">
@@ -81,6 +85,28 @@ export function Spending({ review, unusual, repeated, spending, months, rules, b
       <p aria-live="polite">
         {active ? <>Com o que você marcou, a sobra até {label(until)} aumenta <strong>R$ {formatBRL(saved)}</strong>.</> : "Nada marcado ainda."}
       </p>
+
+      {rises.length > 0 && (
+        <Fold title="Assinaturas que subiram de preço" hint={`${rises.length} nos últimos 60 dias`}>
+          <div className="scroll-x">
+            <table className="mini">
+              <thead><tr><th scope="col">Serviço</th><th scope="col">Desde</th><th scope="col" className="num">Antes</th><th scope="col" className="num">Agora</th><th scope="col" className="num">A mais por ano</th></tr></thead>
+              <tbody>
+                {rises.map(({ name, rise }, i) => (
+                  <tr key={i}>
+                    <th scope="row">{name}</th>
+                    <td>{formatDate(rise.date)}</td>
+                    <td className="num">{formatBRL(rise.before)}</td>
+                    <td className="num">{formatBRL(rise.after)}</td>
+                    <td className="num">{formatBRL(new Decimal(rise.after).minus(rise.before).times(12).toFixed(2))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="card-sub">A cobrança vinha igual e ficou mais cara. Valores sem IOF. O que muda todo mês, como serviço cobrado em dólar, não entra.</p>
+        </Fold>
+      )}
 
       {repeated.length > 0 && (
         <Fold title="Possíveis cobranças em dobro" hint={`${repeated.length} para conferir`}>

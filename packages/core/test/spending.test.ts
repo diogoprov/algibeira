@@ -49,6 +49,34 @@ describe("cobranças mensais", () => {
   });
 });
 
+describe("assinatura que subiu de preço", () => {
+  const months = (amounts: string[], day = "05") => amounts.map((a, i) => t(`2099-0${i + 1}-${day}`, a));
+  it("aumento pequeno: preço de antes, de agora e o dia da primeira cobrança mais cara", () => {
+    expect(subs(months(["10", "10", "10.50", "10.50"]), "2099-04-10")[0]!.rise).toEqual({ before: "10.00", after: "10.50", date: "2099-03-05" });
+  });
+  it("aumento grande continua a mesma assinatura, com o preço novo", () => {
+    expect(subs(months(["10", "10", "10", "15"]))).toMatchObject([{ amount: "15.00", count: 4, since: "2099-01-05", rise: { before: "10.00", after: "15.00", date: "2099-04-05" } }]);
+    expect(subs(months(["10", "10", "10", "15", "15", "15"]), "2099-06-10")).toMatchObject([{ count: 6, amount: "15.00" }]); // uma só, não duas
+  });
+  it("mais que o dobro, ou em outra época do mês, pode ser outra compra", () => {
+    expect(subs(months(["10", "10", "10", "20.01"]))).toMatchObject([{ amount: "10.00", count: 3, rise: null }]);
+    expect(subs([...months(["10", "10", "10"]), t("2099-04-20", "15")])).toMatchObject([{ amount: "10.00", count: 3, rise: null }]);
+  });
+  it("compra mais cara no mesmo lugar não conta se a cobrança normal veio", () => {
+    expect(subs([...months(["10", "10", "10"]), t("2099-04-04", "15"), t("2099-04-05", "10")])).toMatchObject([{ amount: "10.00", count: 4, rise: null }]);
+  });
+  it("sem aviso: preço que varia com o câmbio, queda, preço igual e aumento de mais de 60 dias", () => {
+    for (const list of [["10", "10.10", "10.40"], ["10", "10", "9.50"], ["10", "10", "10"]]) expect(subs(months(list))[0]!.rise).toBeNull();
+    const old = months(["10", "10", "10.50", "10.50"]);
+    expect(subs(old, "2099-05-04")[0]!.rise).not.toBeNull(); // 60 dias
+    expect(subs(old, "2099-05-05")[0]!.rise).toBeNull();
+  });
+  it("o IOF não entra na comparação", () => {
+    const list = [...months(["100", "100", "105"]), t("2099-03-05", "3.68", "SERVIÇO (IOF de compra internacional)")];
+    expect(subs(list, "2099-04-10")[0]).toMatchObject({ amount: "108.68", rise: { before: "100.00", after: "105.00" } });
+  });
+});
+
 describe("parcelas e avulsas", () => {
   const p = (n: number, amount: string, name = "LOJA") => t(`2099-0${n}-05`, amount, name, { installment: { n, of: 4 } });
   it("mostra a última parcela vista e o mês em que acaba; quitada sai", () => {

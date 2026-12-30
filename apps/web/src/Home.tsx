@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { formatBRL, MONTH_NAME, today } from "@finapp/core";
+import { formatBRL, MONTH_NAME, reviewSpending, today } from "@finapp/core";
 import { Empty, Welcome } from "./Empty";
 import { brl, Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
 import { gaugePoint, goalLabel, type GoalStatus, goalStatus, type SpendingGoal } from "./goals";
@@ -10,9 +10,10 @@ import { useInbox } from "./inbox";
 import { ownedAndOwed } from "./netWorth";
 import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
 import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
+import { priceRises } from "./Spending";
 import { treemap } from "./treemap";
 import { UpcomingCard } from "./Upcoming";
-import { reviewReason, type Txn } from "./transactionList";
+import { formatDate, reviewReason, type Txn } from "./transactionList";
 import { read, useNetWorth } from "./WealthCards";
 
 // Tela Início: quanto sobrou no mês, o que está pendente, para onde foi o dinheiro e como estão
@@ -283,6 +284,7 @@ function NetWorthTile({ onOpen, ...props }: { invested: string; year: number; mo
 export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: number; month: number; data: BudgetResponse; firstUse: boolean; onMonth: (month: number) => void; onGo: (to: Goto) => void }) {
   const inboxCount = useInbox(data).inbox?.files.length ?? 0;
   const [pending, setPending] = useState(0);
+  const [rises, setRises] = useState<ReturnType<typeof priceRises>>([]);
   const [plan, setPlan] = useState<ReturnType<typeof baseProjection> | null>(null);
   const [goals, setGoals] = useState<SpendingGoal[] | null>(null);
   const [closing, setClosing] = useState<{ period: string; list: ClosingItem[] } | null>(null);
@@ -303,6 +305,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
     Promise.all([read<Txn[]>("/transactions"), loadPlan(), read<SpendingGoal[]>("/goals")]).then(([txns, loaded, saved]) => {
       if (!active) return;
       setPending(txns.filter((t) => reviewReason(t) !== null).length);
+      setRises(priceRises(reviewSpending(loaded.txns, today())));
       setPlan(loaded.rules.length > 0 ? baseProjection(loaded, today().slice(0, 7)) : null);
       setGoals(saved);
       setError(false);
@@ -358,6 +361,15 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
         </button>
       )}
       <UpcomingCard version={data} />
+      {rises.length > 0 && (
+        <button className="card notice" onClick={() => onGo("planejar")}>
+          <span>
+            <strong>{rises.length === 1 ? "Uma assinatura subiu" : `${rises.length} assinaturas subiram`} de preço.</strong>{" "}
+            {rises.map(({ name, rise }) => `${name}: de ${brl(rise.before)} para ${brl(rise.after)} desde ${formatDate(rise.date)}`).join("; ")}.
+          </span>
+          <span className="go">Ver no Planejar</span>
+        </button>
+      )}
       {overGoal.map(({ month: m, over }) => (
         <button key={m} className="card notice" onClick={() => onGo("metas")}>
           <span>

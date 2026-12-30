@@ -15,6 +15,7 @@ export interface Subscription {
   last: string;
   count: number;
   stopped: boolean; // talvez encerrada
+  rise: { before: string; after: string; date: string } | null; // aumento recente, sem IOF; date = primeira cobrança mais cara
 }
 export interface InstalmentPlan {
   name: string;
@@ -41,6 +42,8 @@ export type ReviewTransaction = Transaction & { readonly bankDescription: string
 const MIN_MONTHS = 3;
 const VARIATION = "0.10"; // entre uma cobrança e a seguinte
 const STOPPED_DAYS = 45;
+const RISE_MAX = 2; // preço novo até o dobro; mais que isso pode ser outra compra no mesmo lugar
+const RISE_DAYS = 60; // por quanto tempo o aumento é novidade
 // IOF de compra internacional: 3,5%. Algumas faturas o trazem numa linha à parte, sem o nome da compra.
 const IOF_RATE = "0.035";
 const IOF_DAYS = 3;
@@ -97,6 +100,22 @@ function toCharges(txns: readonly ReviewTransaction[]): Charge[] {
   return charges;
 }
 
+// Aumento acima da variação comum: a cobrança vinha igual e, um mês depois, no mesmo lugar, veio mais cara.
+const jumped = (s: readonly Charge[], next: Charge) => {
+  const [before, last] = [s.at(-2)!, s.at(-1)!];
+  const gap = days(last.t.date, next.t.date);
+  return last.base.equals(before.base) && next.base.gt(last.base) && next.base.lte(last.base.times(RISE_MAX)) && gap >= 25 && gap <= 36;
+};
+
+// Só depois de dois meses com o mesmo valor: o que é cobrado em moeda estrangeira muda todo mês, com o câmbio.
+function recentRise(s: readonly Charge[], on: string): Subscription["rise"] {
+  const now = s.at(-1)!.base;
+  const i = s.findLastIndex((c) => !c.base.equals(now)) + 1;
+  const [first, before, earlier] = [s[i]!, s[i - 1], s[i - 2]];
+  if (!before || !earlier?.base.equals(before.base) || now.lt(before.base) || days(first.t.date, on) > RISE_DAYS) return null;
+  return { before: before.base.toFixed(2), after: now.toFixed(2), date: first.t.date };
+}
+
 export function reviewSpending(txns: readonly ReviewTransaction[], on: string): SpendingReview {
   const charges = toCharges(txns);
   // Até onde vão os dados de cada conta: fatura ainda não importada não é serviço encerrado.
@@ -112,16 +131,22 @@ export function reviewSpending(txns: readonly ReviewTransaction[], on: string): 
       if (s) s.push(c);
       else series.push([c]);
     }
-    for (const s of series) {
-      // Onde se compra muito, valores parecidos coincidem: exige valor idêntico ou que a série seja o principal.
-      const exact = s.every((c) => c.base.equals(s[0]!.base));
-      if (s.length < MIN_MONTHS || (!exact && s.length * 2 < list.length)) continue;
+    // Onde se compra muito, valores parecidos coincidem: exige valor idêntico ou que a série seja o principal.
+    const monthly = series.filter((s) => s.length >= MIN_MONTHS && (s.every((c) => c.base.equals(s[0]!.base)) || s.length * 2 >= list.length));
+    const joined = new Set<Charge[]>();
+    for (const s of monthly) {
+      if (joined.has(s)) continue;
+      for (let next; (next = series.find((x) => x !== s && !joined.has(x) && jumped(s, x[0]!))); ) {
+        joined.add(next);
+        s.push(...next);
+      }
       for (const c of s) recurring.add(c);
       const last = s.at(-1)!;
       subscriptions.push({
         name: last.name, categoryId: last.t.categoryId, amount: last.total.toFixed(2), yearly: last.total.times(12).toFixed(2),
         since: s[0]!.t.date, last: last.t.date, count: s.length,
         stopped: days(last.t.date, seen.get(last.t.account) ?? on) > STOPPED_DAYS,
+        rise: recentRise(s, on),
       });
     }
   }
