@@ -27,3 +27,4 @@ export * from "./calendar.js";
 export * from "./fii.js";
 export * from "./retirement.js";
 export * from "./lifeExpectancy.js";
+export { STATES } from "./stateRatios.js";

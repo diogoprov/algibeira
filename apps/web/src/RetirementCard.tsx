@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { formatBRL, lifeOutlook, type RetirementPlan, retirementProblem, today } from "@finapp/core";
+import { formatBRL, lifeOutlook, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
 import { brl } from "./figures";
@@ -11,11 +11,13 @@ import { latestInvested } from "./summary";
 import { read } from "./WealthCards";
 
 interface Loaded { years: BudgetResponse[]; returns: AccountReturn[]; rates: MonthRates[] }
-interface Draft { birth: string; stopAge: string; untilAge: string; monthly: string; pension: string; pensionAge: string; rates: string[]; excluded: string[] }
+interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; pension: string; pensionAge: string; rates: string[]; excluded: string[] }
 
+const STATE_LIST = Object.entries(STATES).sort(([, a], [, b]) => a.localeCompare(b, "pt-BR"));
+const years = (v: number) => `${v < -0.05 ? "−" : v > 0.05 ? "+" : ""}${comma(Math.abs(v).toFixed(1))} ano${Math.abs(v) >= 1.95 ? "s" : ""}`;
 const comma = (v: string) => v.replace(".", ",");
 const show = (p: RetirementPlan): Draft => ({
-  birth: p.birth === null ? "" : p.birth.split("-").reverse().join("/"), stopAge: String(p.stopAge ?? ""), untilAge: String(p.untilAge ?? ""), pensionAge: String(p.pensionAge ?? ""),
+  birth: p.birth === null ? "" : p.birth.split("-").reverse().join("/"), state: p.state, stopAge: String(p.stopAge ?? ""), untilAge: String(p.untilAge ?? ""), pensionAge: String(p.pensionAge ?? ""),
   monthly: p.monthly === null ? "" : formatBRL(p.monthly), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded,
 });
 // Texto que não dá para ler segue como está: a regra do plano explica o erro.
@@ -23,7 +25,7 @@ const orNull = <T,>(text: string, parse: (t: string) => T): T | null => (text.tr
 const amount = (text: string) => orNull(text, (t) => typed(t) ?? (/^0+(,0+)?$/.test(t) ? "0" : t));
 const age = (text: string) => orNull(text, (t) => (/^\d{1,3}$/.test(t) ? Number(t) : 0));
 const planOf = (d: Draft): RetirementPlan => ({
-  birth: orNull(d.birth, (t) => t.replace(/^(\d)\//, "0$1/").split("/").reverse().join("-")), stopAge: age(d.stopAge), untilAge: age(d.untilAge), pensionAge: age(d.pensionAge),
+  birth: orNull(d.birth, (t) => t.replace(/^(\d)\//, "0$1/").split("/").reverse().join("-")), state: d.state, stopAge: age(d.stopAge), untilAge: age(d.untilAge), pensionAge: age(d.pensionAge),
   monthly: amount(d.monthly), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded,
 });
 
@@ -71,8 +73,9 @@ export function RetirementCard({ version }: { version: unknown }) {
   // Só o ano do nascimento importa aqui, e ele vale mesmo com o resto por preencher.
   const birthYear = plan.birth !== null && retirementProblem({ ...plan, stopAge: null, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null] }) === null ? Number(plan.birth.slice(0, 4)) : null;
   const lives = birthYear === null ? [] : ([["Mulheres", "women"], ["Homens", "men"]] as const).flatMap(([label, sex]) => {
-    const o = lifeOutlook(sex, birthYear, Number(on.slice(0, 4)));
-    return o ? [{ label, ...o }] : [];
+    const year = Number(on.slice(0, 4));
+    const [o, country] = [lifeOutlook(sex, birthYear, year, plan.state), lifeOutlook(sex, birthYear, year)];
+    return o && country ? [{ label, ...o, difference: o.average - country.average }] : [];
   });
   const main = view.status === "ok" ? view.scenarios.find((s) => s.name === "Médio")! : null;
   const rows: [string, (s: Scenario) => string][] = view.status !== "ok" ? [] : [
@@ -139,15 +142,23 @@ export function RetirementCard({ version }: { version: unknown }) {
         {lives.length > 0 && (
           <details open>
             <summary>Até que idade vive quem nasceu em {birthYear}</summary>
+            <div className="filters wrap">
+              <label>Estado onde você mora{" "}
+                <select value={plan.state ?? ""} onChange={(e) => edit({ state: e.target.value === "" ? null : e.target.value })}>
+                  <option value="">Brasil todo</option>
+                  {STATE_LIST.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="scroll-x">
               <table className="mini">
-                <thead><tr><th scope="col">No Brasil</th><th scope="col" className="num">Em média</th><th scope="col" className="num">1 em cada 4 chega aos</th><th scope="col" className="num">1 em cada 10 chega aos</th></tr></thead>
+                <thead><tr><th scope="col">{plan.state === null ? "Brasil" : STATES[plan.state]}</th><th scope="col" className="num">Em média</th><th scope="col" className="num">1 em cada 4 chega aos</th><th scope="col" className="num">1 em cada 10 chega aos</th></tr></thead>
                 <tbody>{lives.map((l) => <tr key={l.label}><th scope="row">{l.label}</th><td className="num">{Math.round(l.average)}</td><td className="num">{l.quarter}</td><td className="num">{l.tenth}</td></tr>)}</tbody>
               </table>
             </div>
             <p className="card-sub">
-              Para quem está vivo hoje. Usa a chance de morrer prevista para cada ano da vida dessas pessoas, na projeção média da ONU (World Population Prospects 2024). Não leva em conta estado,
-              renda nem saúde. Muita gente passa da média, e para elas o dinheiro precisa durar mais.
+              Para quem está vivo hoje. Usa a chance de morrer prevista para cada ano da vida dessas pessoas, na projeção média da ONU (World Population Prospects 2024). {plan.state !== null && `Ajustada pela mortalidade do estado, nas projeções do IBGE: em relação ao Brasil, a média muda ${lives.map((l) => `${years(l.difference)} para ${l.label.toLowerCase()}`).join(" e ")}. `}
+              Não leva em conta {plan.state === null && "o estado, "}a renda nem a saúde. Muita gente passa da média, e para elas o dinheiro precisa durar mais.
             </p>
           </details>
         )}

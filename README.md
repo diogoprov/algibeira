@@ -337,4 +337,4 @@ documentos oficiais antes de declarar o Imposto de Renda.
 
 [MIT](LICENSE): use, copie, modifique e distribua o código, mantendo o aviso de autoria. Sem garantia.
 
-A tabela de [`packages/core/src/lifeTable.ts`](packages/core/src/lifeTable.ts) vem de United Nations, Department of Economic and Social Affairs, Population Division (2024), [World Population Prospects 2024](https://population.un.org/wpp/), com a licença [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/): só o Brasil, arredondada.
+A tabela de [`packages/core/src/lifeTable.ts`](packages/core/src/lifeTable.ts) vem de United Nations, Department of Economic and Social Affairs, Population Division (2024), [World Population Prospects 2024](https://population.un.org/wpp/), com a licença [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/): só o Brasil, arredondada. O ajuste por estado, em [`stateRatios.ts`](packages/core/src/stateRatios.ts), usa as [Projeções da População do IBGE, Revisão 2024](https://www.ibge.gov.br/en/statistics/social/population/18176-population-projection.html).

@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import { STATES } from "./stateRatios.js";
 
 // Quanto dá para retirar dos investimentos a partir de uma idade. Tudo em dinheiro de hoje: o rendimento é o que passa da inflação,
 // já sem o Imposto de Renda. Aplicações e retiradas caem no fim de cada mês. Os meses são contados a partir de hoje.
@@ -51,6 +52,7 @@ export function independence({ balance, monthly, percent, until, spending, pensi
 // O que o usuário digitou na calculadora de retirada. null = não preenchido: a tela usa o que o app mediu ou avisa que falta. Valores em dinheiro de hoje.
 export interface RetirementPlan {
   birth: string | null; // AAAA-MM: a idade se atualiza sozinha
+  state: string | null; // sigla de onde mora, para a expectativa de vida; null = o Brasil todo
   stopAge: number | null;
   untilAge: number | null;
   monthly: string | null; // aplicação por mês até parar
@@ -60,10 +62,11 @@ export interface RetirementPlan {
   excluded: string[]; // contas de investimento que não entram na soma
 }
 // O que impede usar o plano, em palavras; null = nada. Campo por preencher não é erro.
-export function retirementProblem({ birth, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded }: RetirementPlan): string | null {
+export function retirementProblem({ birth, state, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded }: RetirementPlan): string | null {
   const age = (v: number | null) => v === null || (Number.isInteger(v) && v >= 18 && v <= 110);
   const amount = (v: string | null) => v === null || /^\d{1,12}(\.\d{1,2})?$/.test(v);
   if (!(birth === null || /^(19|20)\d\d-(0[1-9]|1[0-2])$/.test(birth))) return "Nascimento: use mês e ano, como 05/1980.";
+  if (state !== null && !Object.hasOwn(STATES, state)) return "Escolha um estado da lista.";
   if (!([stopAge, untilAge, pensionAge].every(age))) return "Use idades inteiras, de 18 a 110 anos.";
   if (!(stopAge === null || untilAge === null || untilAge > stopAge)) return "O dinheiro precisa durar até uma idade maior que a de parar.";
   if (!(amount(monthly) && amount(pension))) return "Use valores como 1.234,00.";
