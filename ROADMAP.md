@@ -27,7 +27,6 @@ testes novos; **G** = várias entregas.
 
 | Item | Por quê | Tamanho |
 |---|---|---|
-| Editar um valor direto na Planilha | Hoje só pela linha de comando | M |
 | Revisão da categoria "Outros" | Junta compras que não dizem o que são | P |
 | Vencimentos no calendário do celular | Exportar um arquivo `.ics` com os próximos vencimentos dá lembretes sem precisar de um app de celular | P |
 | Aviso de assinatura que subiu de preço | O app já reconhece a cobrança mensal, mas não avisa quando o valor aumenta | P |
