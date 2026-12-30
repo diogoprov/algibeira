@@ -2,7 +2,7 @@ import { request } from "node:http";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { findCategory, money } from "@finapp/core";
 import { openStore } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
@@ -483,5 +483,81 @@ describe("serviços com a mesma função", () => {
     const r = await post();
     expect(r.status).toBe(502);
     expect(await r.text()).not.toMatch(/Alfa|987/);
+  });
+});
+
+describe("pedidos que dão errado", () => {
+  // ⚠️ DADOS FICTÍCIOS.
+  const post = (path: string, body: unknown) => call("127.0.0.1", "POST", path, body, APP);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("pedido incompleto ou que não é JSON é recusado com explicação", async () => {
+    for (const [path, body, message] of [
+      ["/institutions", { name: "X" }, /name e kind/], ["/categories", { name: "X" }, /nome e grupo/], ["/investments", {}, /nome é obrigatório/],
+      ["/transactions/category", { ids: [] }, /ids e categoryId/], ["/transactions/category", { ids: [999_999], categoryId: "nada" }, /./],
+      ["/allocation", {}, /Faltaram/], ["/institutions", Buffer.from("{"), /^requisição inválida$/],
+    ] as const) expect(await post(path, body)).toMatchObject({ status: 400, json: { error: expect.stringMatching(message) } });
+  });
+
+  it("arquivo ilegível: diz que não reconheceu, sem gravar", async () => {
+    const pdf = Buffer.from("%PDF-1.7 quebrado");
+    expect(await post("/import/statement?confirmar=1", pdf)).toMatchObject({ status: 400, json: { error: expect.stringMatching(/^arquivo não reconhecido/) } });
+    expect(await post("/import/invoice?nome=x.pdf&confirmar=1", pdf)).toMatchObject({ status: 400, json: { error: expect.stringMatching(/^fatura não reconhecida/) } });
+  });
+
+  it("arquivo acima de 25 MB é recusado com explicação", async () => {
+    const huge = Buffer.alloc(25 * 1024 * 1024 + 1);
+    for (const path of ["/import/statement", "/import/invoice?nome=x.csv"]) expect(await post(path, huge)).toMatchObject({ status: 413, json: { error: expect.stringMatching(/25 MB/) } });
+  });
+
+  it("a mesma fatura duas vezes é avisada como repetida", async () => {
+    const csv = Buffer.from("Data;Estabelecimento;Portador;Valor;Parcela\n05/01/2095;LOJA;FULANO;R$ 1,00;-\n");
+    const path = "/import/invoice?nome=Fatura2095-01-10.csv&confirmar=1";
+    expect((await post(path, csv)).json).toMatchObject({ status: "imported" });
+    expect((await post(path, csv)).json).toMatchObject({ status: "duplicate" });
+  });
+
+  it("Banco Central, B3 e CVM fora do ar: avisa e mantém o que já estava gravado", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("sem rede")));
+    await post("/fiis", { ticker: "TEST11", follow: true });
+    const before = [(await call("127.0.0.1", "GET", "/rates")).json, (await call("127.0.0.1", "GET", "/fiis")).json];
+    expect(await post("/rates/refresh", undefined)).toMatchObject({ status: 502, json: { error: expect.stringMatching(/Banco Central/) } });
+    expect(await post("/fiis/refresh", undefined)).toMatchObject({ status: 502, json: { error: expect.stringMatching(/B3 e da CVM/) } });
+    expect([(await call("127.0.0.1", "GET", "/rates")).json, (await call("127.0.0.1", "GET", "/fiis")).json]).toEqual(before);
+    await post("/fiis", { ticker: "TEST11", follow: false });
+  });
+
+  it("sem fundo na lista, atualizar não busca nada na internet", async () => {
+    const fetched = vi.fn();
+    vi.stubGlobal("fetch", fetched);
+    expect(await post("/fiis/refresh", undefined)).toEqual({ status: 200, json: { rows: [], missing: [] } });
+    expect(fetched).not.toHaveBeenCalled();
+  });
+
+  it("Banco Central respondendo: devolve as taxas gravadas", async () => {
+    vi.stubGlobal("fetch", async (url: string) => new Response(JSON.stringify(url.includes("Expectativas") ? { value: [{ Data: "2020-01-03", DataReferencia: "2020", Mediana: 3.5 }] } : url.includes("sgs.4391/") ? [{ data: "01/01/2020", valor: "1.16" }] : [])));
+    expect(await post("/rates/refresh", undefined)).toMatchObject({ status: 200, json: [{ month: "2020-01", cdi: "1.16" }] });
+  });
+
+  it("erro inesperado no banco vira mensagem genérica, sem detalhe", async () => {
+    const broken = openStore(":memory:");
+    const app = createApp(broken);
+    const own = await listen(app, 0);
+    broken.close();
+    const rule = { categoryId: findCategory("expense", "Energia").id, from: "2099-01", to: "2099-12", amount: "10.00", variable: false, adjusts: false };
+    try {
+      for (const [path, body] of [
+        ["/categories", { kind: "expense", group: "Casa", name: "Segredo", fixed: false, cuttable: true, tax: null }], ["/investments", { name: "Segredo", locked: false, goals: {} }],
+        ["/transactions/category", { ids: [1], categoryId: rule.categoryId }], ["/transactions/parts", { id: 1, parts: [] }], ["/rules", { id: null, ...rule }],
+        ["/upcoming/day", { categoryId: rule.categoryId, day: 10, account: null }], ["/goals", { goals: [{ target: "", amount: "500.00" }] }],
+        ["/liquidity", { terms: [{ account: "Segredo", asset: "Fundo X", term: "31c" }] }], ["/reserve", { months: 6, sources: [] }], ["/allocation", { classes: [], goals: [] }],
+        ["/fiis", { ticker: "TEST11", follow: true }], ["/debts", { name: "Segredo", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 }],
+      ] as const) {
+        const r = await fetch(`http://127.0.0.1:${own}${path}`, { method: "POST", headers: APP, body: JSON.stringify(body) });
+        expect([path, r.status, await r.json()]).toEqual([path, 400, { error: "requisição inválida" }]);
+      }
+    } finally {
+      app.close();
+    }
   });
 });
