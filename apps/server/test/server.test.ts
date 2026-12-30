@@ -246,6 +246,41 @@ describe("lançamentos", () => {
   });
 });
 
+describe("editar uma célula da Planilha", () => {
+  // ⚠️ DADOS FICTÍCIOS (anos 2096 e 2020).
+  const outros = findCategory("expense", "Outros").id;
+  const energia = findCategory("expense", "Energia").id;
+  const post = (body: object, headers: Record<string, string> = APP) => call("127.0.0.1", "POST", "/budget/cell", { categoryId: energia, month: "2096-01", amount: "300,00", ...body }, headers);
+  const cell = async (year: number, categoryId: string) =>
+    ((await call("127.0.0.1", "GET", `/budget/${year}`)).json as { cells: { categoryId: string }[] }).cells.find((c) => c.categoryId === categoryId);
+
+  it("mês aberto grava direto e soma com a fatura, sem mudá-la; apagar pede confirmação", async () => {
+    const csv = Buffer.from("Data;Estabelecimento;Portador;Valor;Parcela\n05/01/2096;LOJA;FULANO;R$ 12,30;-\n");
+    await call("127.0.0.1", "POST", "/import/invoice?nome=Fatura2096-01-10.csv&confirmar=1", csv, APP);
+    expect(await cell(2096, outros)).toMatchObject({ amount: "12.3", own: null });
+    expect((await post({ categoryId: outros })).json).toEqual({ saved: true });
+    expect(await cell(2096, outros)).toMatchObject({ amount: "312.3", own: "300", provenance: "manual" });
+    expect((await post({ categoryId: outros, amount: null })).json).toEqual({ saved: false, closed: false, replaces: false, before: "300" });
+    expect((await post({ categoryId: outros, amount: null, confirmed: true })).json).toEqual({ saved: true });
+    expect(await cell(2096, outros)).toMatchObject({ amount: "12.3", own: null });
+    expect((await post({ categoryId: outros, amount: null, confirmed: true })).status).toBe(400); // nada digitado
+  });
+
+  it("mês fechado só grava com confirmação", async () => {
+    const past = { month: "2020-03" };
+    expect((await post(past)).json).toEqual({ saved: false, closed: true, replaces: false, before: null });
+    expect(await cell(2020, energia)).toBeUndefined();
+    expect((await post({ ...past, confirmed: true })).json).toEqual({ saved: true });
+    expect(await cell(2020, energia)).toMatchObject({ amount: "300", status: "realized" });
+    expect((await post({ ...past, amount: "5" })).json).toMatchObject({ saved: false, before: "300" });
+  });
+
+  it("só pelo app; recusa valor ambíguo, categoria e mês inválidos", async () => {
+    expect((await post({}, {})).status).toBe(403);
+    for (const bad of [{ amount: "1.234" }, { amount: undefined }, { month: "2096-13" }, { categoryId: "expense/x" }]) expect((await post(bad)).status).toBe(400);
+  });
+});
+
 describe("extratos", () => {
   // ⚠️ DADOS FICTÍCIOS (ano 2099).
   const csv = Buffer.from(

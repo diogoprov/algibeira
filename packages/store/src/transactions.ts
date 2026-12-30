@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   addTransactions,
   type BudgetCell,
+  cellKey,
   type Currency,
   kindOf,
   money,
@@ -75,6 +76,10 @@ export function loadGrid(db: DatabaseSync, now = new Date()): BudgetCell[] {
   });
   return addTransactions(withPositions(db, cells), [...loadEntries(db), ...statementEntries(loadStatementLines(db))], closed);
 }
+
+// A parte de cada célula que o usuário pode editar: a grade antes de somar faturas e extratos.
+export const loadOwnCells = (db: DatabaseSync): Map<string, BudgetCell> =>
+  new Map(withPositions(db, [...loadCells(db).values()]).map((c) => [cellKey(c), c]));
 
 // Primeiro ano com renda ou gasto; sem nenhum, o ano corrente. Só saldo de investimento não conta: a tela do ano ficaria quase vazia.
 export function firstYear(db: DatabaseSync, now = new Date()): number {

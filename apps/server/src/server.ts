@@ -7,6 +7,7 @@ import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, type 
 import {
   accountBalances,
   checkedMonths,
+  clearManualCell,
   closingList,
   addAccount,
   addCategory,
@@ -23,6 +24,7 @@ import {
   listInstitutions,
   loadCategories,
   loadGrid,
+  loadOwnCells,
   loadHappened,
   loadPlan,
   loadAssetValues,
@@ -230,6 +232,25 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         setManualCell(db, { category: id, month, amount }, true);
         return send(res, 200, { saved: true, current });
       }
+      // Valor digitado numa célula da Planilha: só a parte da conta; faturas e extratos continuam somando.
+      // null apaga o digitado. Mês fechado, troca de valor importado e apagar só gravam com confirmed.
+      if (req.method === "POST" && req.url === "/budget/cell") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        const [category, month, amount] = [String(b.categoryId), String(b.month), b.amount === null ? null : String(b.amount).trim()];
+        if (!loadCategories(db).some((c) => c.id === category)) return send(res, 400, { error: "Escolha a categoria." });
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return send(res, 400, { error: "Escolha o mês." });
+        if (amount !== null && !isTypedAmount(amount)) return send(res, 400, { error: "Use um valor como 1.234,00." });
+        const own = loadOwnCells(db).get(cellKey({ year: Number(month.slice(0, 4)), month: Number(month.slice(5)), categoryId: category }));
+        if (amount === null && own?.provenance !== "manual") return send(res, 400, { error: "Só dá para apagar um valor digitado." });
+        const closed = month < today().slice(0, 7);
+        const replaces = own !== undefined && own.provenance !== "manual";
+        if (b.confirmed !== true && (amount === null || closed || replaces)) {
+          return send(res, 200, { saved: false, closed, replaces, before: own?.amount.amount.toString() ?? null });
+        }
+        if (amount === null) clearManualCell(db, category, month);
+        else setManualCell(db, { category, month, amount }, true);
+        return send(res, 200, { saved: true });
+      }
       // Categoria de um ou mais lançamentos; null desfaz a escolha.
       if (req.method === "POST" && req.url === "/transactions/category") {
         const { ids, categoryId } = (await readJson(req)) as { ids?: unknown; categoryId?: unknown };
@@ -385,6 +406,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         // Grade de um ano. Valores vão como texto decimal exato; quem exibe arredonda.
         const year = Number(budget[1]);
         const done = loadHappened(db);
+        const own = loadOwnCells(db);
         const cells = loadGrid(db)
           .filter((c) => c.year === year)
           .map((c) => ({
@@ -394,6 +416,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
             currency: c.amount.currency,
             provenance: c.provenance,
             status: c.status,
+            own: own.get(cellKey(c))?.amount.amount.toString() ?? null, // a parte editável; o resto vem de faturas e extratos
             // Mês aberto: quanto do valor já aconteceu; o resto é previsão.
             ...(c.status === "projected" && done.has(cellKey(c)) ? { done: done.get(cellKey(c))!.toString() } : {}),
           }));
