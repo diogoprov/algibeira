@@ -25,3 +25,5 @@ export * from "./uncertainty.js";
 export * from "./upcoming.js";
 export * from "./calendar.js";
 export * from "./fii.js";
+export * from "./retirement.js";
+export * from "./lifeExpectancy.js";

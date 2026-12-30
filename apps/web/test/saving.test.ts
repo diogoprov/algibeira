@@ -353,6 +353,43 @@ describe("Investimentos", () => {
     await card("Reserva de emergência", "Reserva gravada.", "Faltam R$ 8.000,00 para 10 meses."); // 10 × 2.600 − 18.000
   });
 
+  it("retirada: usa o que o app mediu, faz a conta na hora e só grava no botão", async () => {
+    await open("#investimentos/2026");
+    const box = await card("Quanto dá para retirar", "Para calcular, preencha o nascimento, a idade de parar, até que idade o dinheiro precisa durar, o rendimento médio.", "em média R$ 900,00 por mês");
+    const before = everything();
+    type("Nascimento (mês/ano)", "12/1986", box); // 40 anos
+    expect(box.textContent).toContain("Até que idade vive quem nasceu em 1986");
+    type("Parar com que idade", "41", box);
+    type("O dinheiro dura até que idade", "40", box);
+    expect(box.textContent).toContain("maior que a de parar");
+    type("O dinheiro dura até que idade", "43", box);
+    type("Médio", "3,5", box);
+    // Sem rendimento: 22.000 + 12 × 900 = 32.800, em 24 meses.
+    expect(within(box).getByRole("row", { name: /^Patrimônio aos 41 anos/ }).textContent).toContain("32.800,00");
+    expect(within(box).getByRole("row", { name: /^Retirada por mês até os 43/ }).textContent).toContain("1.366,67");
+    expect(everything()).toBe(before);
+    press(box, "Gravar retirada");
+    await card("Quanto dá para retirar", "Retirada gravada.");
+    cleanup();
+    await open("#investimentos/2026");
+    const again = await card("Quanto dá para retirar", "Parando aos 41 anos");
+    expect(within(again).getByLabelText<HTMLInputElement>("Nascimento (mês/ano)").value).toBe("12/1986");
+    fireEvent.click(within(again).getByLabelText(/^Conta Teste/)); // fora da soma
+    expect(again.textContent).toContain("Parte de R$ 0,00");
+    const saved = everything();
+    type("Aposentadoria por mês (R$)", "abc", again);
+    press(again, "Gravar retirada");
+    await alerts("Use valores como 1.234,00.");
+    expect(everything()).toBe(saved);
+  });
+
+  it("retirada: quem resgatou mais do que aplicou precisa digitar a aplicação", async () => {
+    setManualCell(db, { category: "investContribution/Investimentos/Conta Teste", month: "2026-11", amount: "-21000.00" }, true);
+    await open("#investimentos/2026");
+    const box = await card("Quanto dá para retirar", "a aplicação por mês", "em 11 meses fechados, você resgatou mais do que aplicou, R$ 1.090,91 por mês"); // (10 × 900 − 21.000) ÷ 11
+    expect(within(box).getByLabelText<HTMLInputElement>("Aplicação por mês até parar (R$)").placeholder).toBe("");
+  });
+
   it("divisão por classe", async () => {
     await open("#investimentos/2026");
     const box = await card("Divisão por classe", "1 sem classe");

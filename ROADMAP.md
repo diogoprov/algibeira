@@ -16,6 +16,7 @@ testes novos; **G** = várias entregas.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco. O README explica como voltar a uma cópia, e um teste repete a troca.
 - Patrimônio, dívidas, rentabilidade, divisão por classe, liquidez, reserva de emergência e liberdade financeira.
+- Calculadora de retirada: quanto os investimentos pagam por mês a partir de uma idade e quando dá para viver de renda, com a expectativa de vida pelo ano de nascimento.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar, com aviso de assinatura que subiu de preço.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
@@ -47,22 +48,22 @@ Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertu
 
 ## Aposentadoria
 
-Hoje a Liberdade financeira diz quanto das despesas fixas a renda dos investimentos paga agora, e a projeção vai só até 2028. Faltam duas
-contas de prazo longo. A primeira vem antes porque a segunda usa as mesmas fórmulas.
+A calculadora de retirada, em Investimentos, diz quanto dá para tirar por mês a partir de uma idade e com que idade dá para viver de renda.
+Faltam duas coisas:
 
-1. **Quanto dá para retirar por mês a partir de uma idade.** (M)
-   - Você informa a idade de hoje, a idade em que quer parar, quanto vai aplicar por mês até lá e o rendimento acima da inflação, já sem o Imposto de Renda. O saldo investido vem do app.
-   - O app responde de dois jeitos, em dinheiro de hoje: retirada que **mantém o patrimônio** (só o rendimento real) e retirada que **usa o patrimônio** até uma idade que você escolhe.
-   - Faz também a conta ao contrário: com que idade a retirada, somada à aposentadoria que você informar, paga a sua despesa de um mês típico. É a idade em que dá para viver de renda.
-2. **Ciclo financeiro de vida.** (G)
-   - Gráfico por idade com três linhas: renda, consumo e patrimônio. Segue a hipótese do ciclo de vida, de [Franco Modigliani](https://www.nobelprize.org/prizes/economic-sciences/1985/press-release/): a pessoa junta enquanto trabalha e gasta o que juntou depois de parar. O patrimônio sobe até a aposentadoria e desce em seguida.
-   - Compara o seu caminho com a curva da teoria, e mostra a idade em que o dinheiro acaba, se acabar.
-   - Aceita mudanças com data: fim de um financiamento, filhos que saem de casa, aposentadoria do INSS ou do servidor, previdência complementar e venda de um bem.
-   - Para a idade final, sugere como partida a [tábua de mortalidade do IBGE](https://www.ibge.gov.br/estatisticas/sociais/saude/9126-tabuas-de-mortalidade.html), e você pode mudar.
+**Expectativa de vida pelo estado.** (P) Hoje ela usa o ano de nascimento e o Brasil todo. O IBGE publica [tábuas por estado](https://www.ibge.gov.br/en/statistics/social/population/18176-population-projection.html) até 2070,
+o que permite ajustar ao lugar onde a pessoa mora. Não achamos tábua por CEP.
 
-Cuidados nas duas:
+**Ciclo financeiro de vida.** (G)
 
-- Um rendimento fixo parece mais certo do que é. O resultado sai em três cenários, com o rendimento de cada um à vista e editável.
+- Gráfico por idade com três linhas: renda, consumo e patrimônio. Segue a hipótese do ciclo de vida, de [Franco Modigliani](https://www.nobelprize.org/prizes/economic-sciences/1985/press-release/): a pessoa junta enquanto trabalha e gasta o que juntou depois de parar. O patrimônio sobe até a aposentadoria e desce em seguida.
+- Compara o seu caminho com a curva da teoria, e mostra a idade em que o dinheiro acaba, se acabar.
+- Aceita mudanças com data: fim de um financiamento, filhos que saem de casa, aposentadoria do INSS ou do servidor, previdência complementar e venda de um bem.
+- Usa os dados da calculadora de retirada e a mesma expectativa de vida, pelo ano de nascimento.
+
+Cuidados:
+
+- Um rendimento fixo parece mais certo do que é. O resultado sai em cenários, com o rendimento de cada um à vista e editável.
 - Perder dinheiro logo depois de parar pesa mais do que perder mais tarde, e uma média não mostra isso. A tela precisa dizer.
 - O app não calcula o benefício do INSS nem o do servidor: você informa o valor.
 - É conta, não recomendação de investimento.

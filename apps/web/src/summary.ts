@@ -151,6 +151,15 @@ export function lastBalanceMonth(summaries: MonthSummary[], month: number): Mont
   return summaries.filter((s) => s.month <= month && s.balance.amount !== null).at(-1) ?? null;
 }
 
+// Saldo de cada conta no último mês completo dos anos dados. Em janeiro, ainda é o do ano anterior.
+export function latestInvested(years: readonly BudgetResponse[]): Part[] {
+  for (const data of [...years].sort((a, b) => b.year - a.year)) {
+    const latest = lastBalanceMonth(monthSummaries(data), 12);
+    if (latest) return parts(data, "investBalance", "name", latest.month);
+  }
+  return [];
+}
+
 // ── Resumo do ano ───────────────────────────────────────────────────────
 // Só valores realizados, e só meses com receita E despesa realizadas: um mês com só um dos
 // lados (ex.: despesa sem receita lançada) distorceria a taxa de poupança. Pelo mesmo motivo, mês

@@ -19,6 +19,7 @@ export * from "./goals.js";
 export * from "./allocation.js";
 export * from "./liquidity.js";
 export * from "./reserve.js";
+export * from "./retirement.js";
 export * from "./theme.js";
 export * from "./backup.js";
 export * from "./inbox.js";
