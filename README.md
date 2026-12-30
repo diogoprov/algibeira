@@ -232,7 +232,7 @@ com esses arquivos e com o `esperado.json`, que diz o que cada um deve dar.
 
 ## Para outras pessoas usarem
 
-O que falta está no [roadmap](ROADMAP.md#2-para-outras-pessoas-usarem), junto com os próximos passos do app.
+O que falta está no [roadmap](ROADMAP.md#para-outras-pessoas-usarem), junto com os próximos passos do app.
 
 ## Apoiar o projeto
 
