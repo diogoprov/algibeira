@@ -47,21 +47,21 @@ Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertu
 
 ## Cobertura dos testes
 
-Em 30/12/2026, o [Codecov](https://app.codecov.io/gh/diogoprov/algibeira) mostra 52%. As linhas que algum teste executa:
+Em 30/12/2026, o [Codecov](https://app.codecov.io/gh/diogoprov/algibeira) mostra 54%; eram 52% antes do passo 1. As linhas que algum teste executa:
 
 | Parte | Linhas cobertas | Peso no total |
 |---|---|---|
 | Regras, cálculos e leitores de arquivo | 99% | 23% |
 | Banco de dados | 93% | 19% |
-| Servidor | 82% | 8% |
-| Linha de comando | 70% | 3% |
+| Servidor | 98% | 8% |
+| Linha de comando | 99% | 3% |
 | Telas | 24% | 48% |
 
 O Codecov dá menos que isso porque não conta a linha testada só em parte. Quase tudo o que falta está nas telas.
 
 Em ordem, com a cobertura esperada depois de cada passo (estimativa, a conferir):
 
-1. **Servidor e linha de comando:** pedidos inválidos, arquivos recusados e comandos sem teste. Não precisa de ferramenta nova. (P, 55%)
+1. **Servidor e linha de comando:** pronto. Pedidos inválidos, arquivos recusados, falta de rede e todos os comandos têm teste.
 2. **Abrir cada tela com dados fictícios** e conferir os valores principais: primeiro Início, Lançamentos, Planejar e Relatório, depois as outras. Precisa de um navegador simulado nos testes. (M, 70%)
 3. **O que grava pela tela:** importar um arquivo, editar um valor na planilha, dividir uma compra, mudar metas e dívidas. Confere também que nada é gravado antes da confirmação. (M, 80%)
 4. **Ajustar o aviso do Codecov nos PRs:** hoje ele reprova até a troca de um texto numa tela sem teste. Deve acusar só o PR que baixar a
