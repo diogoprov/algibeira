@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-// FinApp.app: liga o servidor local numa porta livre, mostra as telas numa janela e desliga ao fechar.
+// No Fim das Contas.app: liga o servidor local numa porta livre, mostra as telas numa janela e desliga ao fechar.
 final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   private let server = Process()
   private let keepAlive = Pipe() // fecha junto com o app; o servidor percebe e sai
@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1200, height: 860),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.title = "FinApp"
+    window.title = "No Fim das Contas"
     window.contentView = web
     window.minSize = NSSize(width: 400, height: 500)
     window.center()
@@ -56,8 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
   private func fail() {
     let alert = NSAlert()
-    alert.messageText = "O FinApp não conseguiu abrir"
-    alert.informativeText = "O servidor local parou. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o FinApp."
+    alert.messageText = "O app não conseguiu abrir"
+    alert.informativeText = "O servidor local parou. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o app."
     alert.runModal()
     NSApp.terminate(nil)
   }
@@ -122,9 +122,9 @@ app.delegate = delegate
 app.setActivationPolicy(.regular)
 app.mainMenu = NSMenu()
 app.mainMenu!.items = [
-  menu("FinApp", [
-    ("Ocultar FinApp", #selector(NSApplication.hide(_:)), "h"),
-    ("Encerrar FinApp", #selector(NSApplication.terminate(_:)), "q"),
+  menu("No Fim das Contas", [
+    ("Ocultar No Fim das Contas", #selector(NSApplication.hide(_:)), "h"),
+    ("Encerrar No Fim das Contas", #selector(NSApplication.terminate(_:)), "q"),
   ]),
   menu("Editar", [
     ("Desfazer", Selector(("undo:")), "z"), ("Recortar", #selector(NSText.cut(_:)), "x"), ("Copiar", #selector(NSText.copy(_:)), "c"),

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Monta o FinApp.app em /Applications (ou na pasta dada), com o servidor, as telas e o Node dentro dele.
+# Monta o No Fim das Contas.app em /Applications (ou na pasta dada), com o servidor, as telas e o Node dentro dele.
 # Depois de pronto, o app não usa este repositório nem o Node instalado. Só Apple Silicon. Rode com `npm run app`.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,7 +14,7 @@ macos=14.0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-app="$tmp/FinApp.app"
+app="$tmp/No Fim das Contas.app"
 server="$app/Contents/Resources/server"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$tmp/icon.iconset"
 
@@ -45,7 +45,7 @@ cat > "$plist" <<'P'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>local.finapp</string>
-  <key>CFBundleName</key><string>FinApp</string>
+  <key>CFBundleName</key><string>No Fim das Contas</string>
   <key>CFBundleExecutable</key><string>FinApp</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -60,8 +60,8 @@ plutil -insert LSMinimumSystemVersion -string "$macos" "$plist"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 
-# Só troca o app instalado depois que o novo está completo.
-rm -rf "$dest/FinApp.app"
-mv "$app" "$dest/FinApp.app"
-touch "$dest/FinApp.app" # o Finder relê o ícone
-echo "Pronto: $dest/FinApp.app"
+# Só troca o app instalado depois que o novo está completo. Até a 0.8.1 ele se chamava FinApp.app.
+rm -rf "$dest/No Fim das Contas.app" "$dest/FinApp.app"
+mv "$app" "$dest/No Fim das Contas.app"
+touch "$dest/No Fim das Contas.app" # o Finder relê o ícone
+echo "Pronto: $dest/No Fim das Contas.app"

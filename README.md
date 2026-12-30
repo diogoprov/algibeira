@@ -1,4 +1,4 @@
-# FinApp
+# No Fim das Contas
 
 [![Estado do projeto: ativo](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 [![Testes](https://github.com/diogoprov/algibeira/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/diogoprov/algibeira/actions/workflows/test.yml)
@@ -15,6 +15,9 @@ investimentos e dívidas em um só lugar, no seu computador.
 - **Sem senha de banco:** os dados entram pelos arquivos que você baixa do banco.
 - **Só acompanha:** não paga, não transfere e não investe.
 
+> **Nome:** até a versão 0.8.1, o app se chamava FinApp. A pasta dos dados continua `FinApp`, para nada se perder ao atualizar.
+> No Mac, depois de instalar a versão nova, apague o `FinApp.app` antigo de Aplicativos.
+>
 > **Estado:** em uso por uma pessoa. Categorias, contas de investimento, renda e gastos esperados, dívidas e bens já são editáveis na tela.
 > Veja [Para outras pessoas usarem](#para-outras-pessoas-usarem).
 
@@ -83,7 +86,7 @@ Lemos as páginas oficiais em 29/12/2026, sem testar os apps. Preços e funçõe
 
 | App | Preço | Onde ficam os dados | Como os dados entram | Previsão | Investimentos e Imposto de Renda (IR) |
 |---|---|---|---|---|---|
-| **FinApp** | Grátis, código aberto | No seu computador, sem conta | Arquivos do banco: PDF, CSV, XLSX e OFX | Saldo dia a dia por 30 dias; projeção de dois anos com faixa provável e cenários | Rentabilidade, divisão por classe, FUNPRESP e apoio ao IR |
+| **No Fim das Contas** | Grátis, código aberto | No seu computador, sem conta | Arquivos do banco: PDF, CSV, XLSX e OFX | Saldo dia a dia por 30 dias; projeção de dois anos com faixa provável e cenários | Rentabilidade, divisão por classe, FUNPRESP e apoio ao IR |
 | [Jabuti](https://github.com/lgili/jabuti) | Grátis, código aberto | No seu computador, sem conta | OFX, CSV, arquivos da B3, notas de corretagem e Open Finance opcional | Calendário de contas de 30 dias | Rentabilidade ao lado do CDI e do Ibovespa, e IR |
 | [Lume](https://uselume.app.br/) | Grátis, código aberto | No seu computador, sem cadastro online | Digitação; OFX e CSV estão planejados | Saldo previsto com os lançamentos futuros | Carteira pelo custo e planilha de IR para o contador |
 | [Actual Budget](https://actualbudget.org/) | Grátis, código aberto | No seu computador ou em um servidor seu | OFX, CSV e outros; [bancos brasileiros pela Pluggy](https://actualbudget.org/docs/advanced/bank-sync), com servidor e credencial sua | Contas e receitas agendadas | Não achamos |
@@ -92,7 +95,7 @@ Lemos as páginas oficiais em 29/12/2026, sem testar os apps. Preços e funçõe
 | [Meu Dinheiro](https://www.meudinheiroweb.com.br/pessoal/planos/) | Não achamos o valor; plano básico grátis por 12 meses | Não achamos | Open Finance, OFX, XLS e PDF, conforme o plano | Saldo projetado | Módulo de investimentos pago à parte; Carnê-Leão nos planos maiores |
 | [Pierre](https://pierre.com/) | Grátis com 1 banco; planos de R$ 39 e R$ 59 por mês | Não achamos | Open Finance | Não achamos; tem lembretes de pagamento | Visão consolidada; IR, não achamos |
 
-### Onde o FinApp se destaca
+### Onde o app se destaca
 
 - **Privacidade:** sem conta, sem senha de banco, sem intermediário e sem telemetria. Seus dados ficam em um arquivo seu. Jabuti, Lume e
   Actual Budget também guardam os dados com você.
@@ -105,10 +108,10 @@ Lemos as páginas oficiais em 29/12/2026, sem testar os apps. Preços e funçõe
 
 ### Quando outro app serve melhor
 
-- **Você quer atualização automática pelo banco:** no FinApp, você baixa os arquivos. Pierre, Organizze, Meu Dinheiro e Jabuti usam Open Finance.
-- **Você quer usar no celular:** o FinApp não tem app de celular. Mobills, Organizze, Meu Dinheiro, Pierre e Jabuti têm.
-- **Você divide as contas com alguém:** o FinApp é para uma pessoa. O Meu Dinheiro tem planos com mais usuários.
-- **Seu cartão não é XP, Itaú nem Inter:** o FinApp ainda não lê a fatura de outros bancos, só o extrato da conta em OFX.
+- **Você quer atualização automática pelo banco:** no app, você baixa os arquivos. Pierre, Organizze, Meu Dinheiro e Jabuti usam Open Finance.
+- **Você quer usar no celular:** não há versão para celular. Mobills, Organizze, Meu Dinheiro, Pierre e Jabuti têm.
+- **Você divide as contas com alguém:** o app é para uma pessoa. O Meu Dinheiro tem planos com mais usuários.
+- **Seu cartão não é XP, Itaú nem Inter:** o app ainda não lê a fatura de outros bancos, só o extrato da conta em OFX.
 
 ## Arquivos aceitos
 
@@ -133,22 +136,22 @@ Mantenha o nome original dos arquivos da XP e do Itaú: a data sai dele.
 Para Mac com Apple Silicon (M1 ou mais novo) e macOS 14 ou mais novo. Não precisa de Node.
 
 1. Baixe o `.dmg` da [versão mais recente](https://github.com/diogoprov/algibeira/releases/latest).
-2. Abra o arquivo e arraste o FinApp para **Aplicativos**.
-3. Abra o FinApp. O macOS bloqueia a primeira abertura, porque o app não tem a assinatura da Apple.
-4. Em **Ajustes do Sistema > Privacidade e Segurança**, role até o aviso sobre o FinApp e clique em **Abrir Mesmo Assim**.
+2. Abra o arquivo e arraste o **No Fim das Contas** para **Aplicativos**.
+3. Abra o app. O macOS bloqueia a primeira abertura, porque o app não tem a assinatura da Apple.
+4. Em **Ajustes do Sistema > Privacidade e Segurança**, role até o aviso sobre o No Fim das Contas e clique em **Abrir Mesmo Assim**.
 
 O banco é criado vazio em `~/FinApp/finapp.db`; comece pela tela **Importar**. Para atualizar, feche o app e repita os passos com a versão
 nova: seus dados ficam fora do app e continuam lá.
 
 ### No Windows, pelo arquivo pronto
 
-A partir da versão 0.5.0, para Windows 10 ou 11 de 64 bits. Não precisa de Node nem de senha de administrador. Ninguém usou o FinApp no dia
+A partir da versão 0.5.0, para Windows 10 ou 11 de 64 bits. Não precisa de Node nem de senha de administrador. Ninguém usou o app no dia
 a dia no Windows ainda: se algo falhar, [abra uma issue](https://github.com/diogoprov/algibeira/issues), sem dados reais.
 
 1. Baixe o `.exe` da [versão mais recente](https://github.com/diogoprov/algibeira/releases/latest).
 2. Abra o arquivo. O app não tem assinatura digital, e o Windows pode mostrar um alerta: clique em **Mais informações** e em
    **Executar assim mesmo**.
-3. Siga o assistente e abra o FinApp pelo menu Iniciar.
+3. Siga o assistente e abra o **No Fim das Contas** pelo menu Iniciar.
 
 O banco fica em `C:\Users\<seu nome>\FinApp\finapp.db`. Para atualizar, feche o app e abra o instalador da versão nova. Atualizar ou
 desinstalar não apaga seus dados.
@@ -168,9 +171,9 @@ Abra <http://127.0.0.1:4317>. O banco é criado vazio em `~/FinApp/finapp.db`, o
 No Windows, os mesmos comandos servem, e o `~` é a pasta do seu usuário. Para montar o instalador, com o SDK do .NET 10 e o Inno Setup 6,
 rode no Git Bash `sh apps/windows/build.sh .`.
 
-No Mac com Apple Silicon e macOS 14 ou mais novo, `npm run app` monta o `FinApp.app` em `/Applications`. O app pronto leva tudo dentro dele
+No Mac com Apple Silicon e macOS 14 ou mais novo, `npm run app` monta o `No Fim das Contas.app` em `/Applications`. O app pronto leva tudo dentro dele
 (cerca de 190 MB) e não depende desta pasta nem do Node instalado. A montagem precisa das ferramentas de linha de comando do Xcode e, na
-primeira vez, baixa o Node oficial. Feche o FinApp antes de montar de novo; ele só muda quando você roda `npm run app`.
+primeira vez, baixa o Node oficial. Feche o app antes de montar de novo; ele só muda quando você roda `npm run app`.
 
 | Variável | Padrão | Uso |
 |---|---|---|
@@ -202,20 +205,20 @@ git push origin v1.2.3
 
 Se o banco estragar ou você quiser desfazer o que gravou depois de um dia:
 
-1. Feche o FinApp.
+1. Feche o app.
 2. Na pasta `FinApp` do seu usuário, mude o nome de `finapp.db` para `finapp-antes.db`. Não apague: é a sua volta.
 3. Abra a pasta `backup` e **copie** (não mova) o arquivo do dia que você quer, como `auto-2026-12-30.db`, para a pasta `FinApp`.
 4. Mude o nome da cópia para `finapp.db`.
-5. Abra o FinApp e confira os últimos lançamentos.
+5. Abra o app e confira os últimos lançamentos.
 
-A cópia é a primeira abertura do app naquele dia: o que você gravou depois dela não volta. Num computador novo, instale o FinApp, abra uma vez,
+A cópia é a primeira abertura do app naquele dia: o que você gravou depois dela não volta. Num computador novo, instale o app, abra uma vez,
 feche e faça o mesmo com a cópia que está na pasta FinApp do iCloud Drive ou do OneDrive. Um teste automático repete essa troca a cada mudança no app.
 
 ## Recomendações oficiais
 
-Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em dezembro de 2026. O app atende a estas recomendações:
+Comparamos o app com guias de órgãos públicos do Brasil e de fora, em dezembro de 2026. O app atende a estas recomendações:
 
-| Órgão | O que recomenda | Como o FinApp atende |
+| Órgão | O que recomenda | Como o app atende |
 |---|---|---|
 | [Banco Central](https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf) | Orçamento em quatro etapas: planejar, registrar, agrupar e avaliar | Valores esperados, importação de faturas e extratos, categorias e relatório |
 | Banco Central | Manter uma reserva de emergência | Mostra quantos meses de despesa a sua reserva paga e a distância até a sua meta |
@@ -226,7 +229,7 @@ Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em deze
 | [CISA](https://www.cisa.gov/resources-tools/resources/product-security-bad-practices) (EUA) | Dizer como avisar falhas e até quando cada versão tem suporte | [Política de segurança](SECURITY.md): cada versão recebe correções até sair a próxima |
 | [OCDE](https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/02/digital-financial-literacy-core-competency-framework-for-adults-in-asean_cc547db8/be938ace-en.pdf) | Preferir apps de orçamento imparciais e conferir a privacidade antes de usar | Sem anúncios nem venda de produtos; código aberto; o que sai do computador está em [Seus dados](#seus-dados) |
 
-A [CVM](https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf) regula a recomendação individualizada de investimentos, também quando feita por algoritmo. O FinApp faz contas e não recomenda investimentos.
+A [CVM](https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf) regula a recomendação individualizada de investimentos, também quando feita por algoritmo. O app faz contas e não recomenda investimentos.
 
 **O que ainda não atende:** o banco e as cópias não são criptografados pelo app, como o Governo Digital recomenda para as cópias, e os
 instaladores não têm assinatura digital paga, que o NIST cita como exemplo. Para o primeiro, ligue a criptografia do disco: FileVault no Mac ou BitLocker no Windows.
@@ -234,7 +237,7 @@ Ela não protege a cópia que vai para a nuvem.
 
 Achou uma falha de segurança? [Avise em particular](SECURITY.md).
 
-Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos avaliou ou aprovou o FinApp.
+Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos avaliou ou aprovou o app.
 
 ## Regras dos valores
 
@@ -285,7 +288,7 @@ O que falta está no [roadmap](ROADMAP.md#para-outras-pessoas-usarem), junto com
 
 ## Apoiar o projeto
 
-O FinApp é gratuito. Se ele ajuda você, pode doar por Pix ou, de fora do Brasil, pelo
+O app é gratuito. Se ele ajuda você, pode doar por Pix ou, de fora do Brasil, pelo
 [GitHub Sponsors](https://github.com/sponsors/diogoprov). A doação é opcional e não libera nenhuma função.
 
 | R$ 10 | R$ 25 | R$ 50 | Outro valor |
@@ -327,7 +330,7 @@ Ou use a chave Pix aleatória:
 
 ## Aviso
 
-O FinApp organiza informações e faz contas. Não é recomendação de investimento nem substitui contador. Confira os valores com os
+O app organiza informações e faz contas. Não é recomendação de investimento nem substitui contador. Confira os valores com os
 documentos oficiais antes de declarar o Imposto de Renda.
 
 ## Licença

@@ -50,5 +50,5 @@ export function calendarEvents(items: readonly UpcomingItem[], on: string, nameO
 export function importReminder(on: string): CalendarEvent {
   const day = new Date(on);
   day.setUTCDate(day.getUTCDate() + ((8 - day.getUTCDay()) % 7 || 7));
-  return { uid: "importar-toda-semana", date: day.toISOString().slice(0, 10), title: "FinApp: baixar e importar as faturas e os extratos", weekly: true };
+  return { uid: "importar-toda-semana", date: day.toISOString().slice(0, 10), title: "No Fim das Contas: baixar e importar as faturas e os extratos", weekly: true };
 }

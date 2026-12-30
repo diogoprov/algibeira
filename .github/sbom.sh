@@ -5,5 +5,5 @@ set -eu
 cd "$(dirname "$0")/.."
 node_version=$(sed -n 's/^node_version=//p' apps/mac/build.sh)
 npm sbom --sbom-format cyclonedx --omit dev --package-lock-only | jq --arg v "$1" --arg node "$node_version" '
-  .metadata.component |= (.name = "FinApp" | .version = $v)
+  .metadata.component |= (.name = "No Fim das Contas" | .version = $v)
   | .components += [{"bom-ref": "node@\($node)", type: "platform", name: "node", version: $node, purl: "pkg:generic/node@\($node)"}]'

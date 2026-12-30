@@ -17,9 +17,9 @@ try {
 }
 const server = createApp(openStore(dbPath), fileURLToPath(new URL("../../web/dist", import.meta.url)), undefined, inboxDir(dbPath), failedBackups);
 const actual = await listen(server, port);
-// Aberto pelo FinApp.app: quando ele fecha (ou cai), a entrada padrão termina e o servidor sai junto.
+// Aberto pelo app do Mac: quando ele fecha (ou cai), a entrada padrão termina e o servidor sai junto.
 if (process.env.FINAPP_EXIT_WITH_PARENT) process.stdin.on("end", () => process.exit(0)).resume();
-console.log(`FinApp em http://${HOST}:${actual}`);
+console.log(`No Fim das Contas em http://${HOST}:${actual}`);
 // Só o banco padrão vai para a nuvem; um banco de teste (FINAPP_DB) nunca.
 const cloud = cloudBackup();
 if (copy && cloud && !process.env.FINAPP_DB) {

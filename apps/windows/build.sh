@@ -1,5 +1,5 @@
 #!/bin/sh
-# Monta FinApp-<versão>-windows-x64.exe na pasta dada, com a janela, o servidor, as telas, o Node e o .NET dentro dele.
+# Monta No-Fim-das-Contas-<versão>-windows-x64.exe na pasta dada, com a janela, o servidor, as telas, o Node e o .NET dentro dele.
 # Roda no Windows, pelo Git Bash, depois de `npm run build`. Precisa do SDK do .NET 10 e do Inno Setup 6.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -34,4 +34,4 @@ sh "$root/apps/server/bundle.sh" "$app/server"
 
 # Sem a troca de /D por um caminho, que o Git Bash faria.
 MSYS_NO_PATHCONV=1 "$(cygpath 'C:\Program Files (x86)\Inno Setup 6')/ISCC.exe" /Q "/DVersion=$version" "/DSource=$(cygpath -w "$app")" "/O$(cygpath -w "$dest")" "$(cygpath -w "$here/installer.iss")"
-echo "Pronto: $dest/FinApp-$version-windows-x64.exe"
+echo "Pronto: $dest/No-Fim-das-Contas-$version-windows-x64.exe"

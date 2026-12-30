@@ -15,7 +15,7 @@ const day = (iso: string) => iso.split("-").reverse().join("/");
 const brl = (v: string) => `R$ ${formatBRL(v)}`;
 const names = (months: number[]) => months.map((m) => MONTH_NAME[m - 1]).join(", ");
 
-// No FinApp.app quem imprime é a janela nativa; no navegador, a página.
+// No app do Mac quem imprime é a janela nativa; no navegador, a página.
 function print() {
   const app = (window as { webkit?: { messageHandlers?: { print?: { postMessage(v: null): void } } } }).webkit?.messageHandlers?.print;
   if (app) app.postMessage(null);

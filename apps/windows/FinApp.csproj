@@ -11,6 +11,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- O pacote do WebView2 traz também a versão para WPF, que não usamos e pede outra WindowsBase. -->
     <MSBuildWarningsAsMessages>MSB3277</MSBuildWarningsAsMessages>
+    <!-- Nome que o Gerenciador de Tarefas mostra. -->
+    <AssemblyTitle>No Fim das Contas</AssemblyTitle>
+    <Product>No Fim das Contas</Product>
     <Version>0.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
