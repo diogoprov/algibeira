@@ -16,7 +16,7 @@ testes novos; **G** = várias entregas.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco.
 - Patrimônio, dívidas, rentabilidade, divisão por classe e liberdade financeira.
-- Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar.
+- Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar, com aviso de assinatura que subiu de preço.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
 - Testes automáticos no GitHub em cada PR, no Linux e no Windows.
@@ -28,7 +28,6 @@ testes novos; **G** = várias entregas.
 | Item | Por quê | Tamanho |
 |---|---|---|
 | Revisão da categoria "Outros" | Junta compras que não dizem o que são | P |
-| Aviso de assinatura que subiu de preço | O app já reconhece a cobrança mensal, mas não avisa quando o valor aumenta | P |
 | Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
 
 ## 2. Para outras pessoas usarem

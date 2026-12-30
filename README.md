@@ -56,7 +56,7 @@ para o outro, mais larga ela fica.
 | Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
 | Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |
-| Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal e de cobrança em dobro, projeção de dois anos, cenários, à vista ou parcelado |
+| Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço, projeção de dois anos, cenários, à vista ou parcelado |
 | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
 | Extratos | Liga cada lançamento da conta ao valor que já está no orçamento |
 | Ajustes | Criar, renomear e esconder categorias e contas de investimento; dizer o que é custo fixo, o que aceita corte e o que entra no IR; dar uma meta de rentabilidade a cada conta; digitar o saldo do mês de uma conta |
