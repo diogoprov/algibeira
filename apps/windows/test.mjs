@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 const exe = join(process.argv[2], "FinApp.exe");
@@ -51,6 +51,10 @@ await new Promise((r) => setTimeout(r, 2000));
 const pages = (await (await fetch("http://127.0.0.1:9333/json")).json()).filter((p) => p.type === "page");
 assert.deepEqual(pages.map((p) => p.url), [target.url]);
 console.log("ok: a janela não sai do app");
+
+await evaluate(target, "Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(['ok'])), download: 'finapp-teste.ics' }).click()");
+await until("o arquivo gerado pela tela ser salvo", async () => existsSync(join(homedir(), "Downloads", "finapp-teste.ics")));
+console.log("ok: a janela salva o arquivo do calendário");
 
 execFileSync("taskkill", ["/PID", String(app.pid)]); // pede para fechar, como o X da janela
 assert.equal(await app.exited, 0);

@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 // FinApp.app: liga o servidor local numa porta livre, mostra as telas numa janela e desliga ao fechar.
-final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   private let server = Process()
   private let keepAlive = Pipe() // fecha junto com o app; o servidor percebe e sai
   private let output = Pipe()
@@ -86,10 +86,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
   }
 
+  // Arquivo que a própria tela gera, como o do calendário: pergunta onde salvar.
+  func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+  func download(
+    _ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void
+  ) {
+    let panel = NSSavePanel()
+    panel.nameFieldStringValue = suggestedFilename
+    panel.beginSheetModal(for: window) {
+      guard $0 == .OK, let url = panel.url else { return completionHandler(nil) }
+      try? FileManager.default.removeItem(at: url) // o painel já perguntou se substitui; o WebKit não grava por cima
+      completionHandler(url)
+    }
+  }
+
   // A janela só mostra o próprio app.
   func webView(
     _ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
+    if action.shouldPerformDownload && action.request.url?.scheme == "blob" { return decisionHandler(.download) }
     decisionHandler(action.request.url?.host == "127.0.0.1" ? .allow : .cancel)
   }
 }
