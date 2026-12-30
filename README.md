@@ -6,6 +6,7 @@
 [![Cobertura dos testes](https://codecov.io/gh/diogoprov/algibeira/graph/badge.svg?branch=main)](https://app.codecov.io/gh/diogoprov/algibeira)
 [![Versão](https://img.shields.io/github/v/release/diogoprov/algibeira?label=vers%C3%A3o)](https://github.com/diogoprov/algibeira/releases/latest)
 [![Licença: MIT](https://img.shields.io/github/license/diogoprov/algibeira?label=licen%C3%A7a)](LICENSE)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19090/badge)](https://www.bestpractices.dev/projects/19090)
 
 Aplicativo de finanças pessoais para quem tem conta no Brasil. Junta faturas de cartão, extratos, orçamento anual,
 investimentos e dívidas em um só lugar, no seu computador.
