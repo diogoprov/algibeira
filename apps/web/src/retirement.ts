@@ -1,4 +1,4 @@
-import { addMonths, independence, money, type RetirementPlan, retirementProblem, sum, withdrawal } from "@finapp/core";
+import { addMonths, independence, money, requiredSavings, type RetirementPlan, retirementProblem, sum, withdrawal } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { yearlyPortfolios } from "./Debts";
 import type { BudgetResponse } from "./grid";
@@ -84,6 +84,17 @@ export function retirementView(plan: RetirementPlan, known: Measured, invested: 
     return { name, percent, ...withdrawal({ ...input, stop }), ageKeep: at(free.keep), ageSpend: at(free.spend) };
   });
   return { status: "ok", balance, age, start: age + stop, monthly: new Decimal(monthly), scenarios };
+}
+
+export interface SavingsNeeded { name: Scenario["name"]; until: Decimal | null; forever: Decimal | null }
+// Quanto aplicar por mês para a renda que se quer ao parar. Não depende da aplicação de hoje. null = falta algum campo.
+export function savingsNeeded(plan: RetirementPlan, known: Measured, invested: readonly Part[], spending: MonthlySpending | null, on: string): { income: Decimal; start: number; scenarios: SavingsNeeded[] } | null {
+  const view = retirementView({ ...plan, monthly: "0" }, known, invested, spending, on);
+  const income = plan.income ?? spending?.total;
+  if (view.status !== "ok" || income === undefined || retirementProblem(plan) !== null) return null;
+  const { age, start, balance } = view;
+  const input = { balance, stop: start - age, until: plan.untilAge! * 12 - age, income: new Decimal(income), pension: new Decimal(plan.pension ?? 0), pensionFrom: (plan.pensionAge ?? 0) * 12 - age };
+  return { income: input.income, start, scenarios: view.scenarios.map(({ name, percent }) => ({ name, ...requiredSavings({ ...input, percent }) })) };
 }
 
 export const ageText = (months: number) => {

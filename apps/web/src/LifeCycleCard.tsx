@@ -14,7 +14,7 @@ const WHAT: readonly (readonly [string, LifeChange["kind"], "" | "-"])[] = [
 ];
 const whatOf = (c: LifeChange) => WHAT.find(([, kind, sign]) => kind === c.kind && (sign === "-") === c.amount.startsWith("-"))![0];
 const EMPTY = { name: "", from: "", what: 0, amount: "" };
-const NO_PLAN: RetirementPlan = { birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [] };
+const NO_PLAN: RetirementPlan = { birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [] };
 const point = (v: Decimal) => v.toFixed(2);
 const compact = (v: string) => compactBRL(v).replace(/,00?$/, "").replace(/,0 /, " ");
 

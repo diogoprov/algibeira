@@ -367,6 +367,12 @@ describe("Investimentos", () => {
     // Sem rendimento: 22.000 + 12 × 900 = 32.800, em 24 meses.
     expect(within(box).getByRole("row", { name: /^Patrimônio aos 41 anos/ }).textContent).toContain("32.800,00");
     expect(within(box).getByRole("row", { name: /^Retirada por mês até os 43/ }).textContent).toContain("1.366,67");
+    // Vazia, a renda é a despesa: (24 × 2.600 − 22.000) ÷ 12 = 3.366,67 sem rendimento; e nunca acabar não dá.
+    expect(within(box).getByRole("row", { name: /^Para durar até os 43 anos/ }).textContent).toContain("3.366,67");
+    expect(within(box).getByRole("row", { name: /^Para nunca acabar/ }).textContent).toContain("não há valor que baste");
+    expect(box.textContent).toContain("Com a aplicação de R$ 900,00 por mês, faltam");
+    type("Renda por mês que você quer ao parar (R$)", "1.200,00", box); // (28.800 − 22.000) ÷ 12 = 566,67
+    expect(box.textContent).toContain("A aplicação de R$ 900,00 por mês já cobre isso.");
     expect(everything()).toBe(before);
     press(box, "Gravar retirada");
     await card("Quanto dá para retirar", "Retirada gravada.");
@@ -374,6 +380,7 @@ describe("Investimentos", () => {
     await open("#investimentos/2026");
     const again = await card("Quanto dá para retirar", "Parando aos 41 anos");
     expect(within(again).getByLabelText<HTMLInputElement>("Nascimento (mês/ano)").value).toBe("12/1986");
+    expect(within(again).getByLabelText<HTMLInputElement>("Renda por mês que você quer ao parar (R$)").value).toBe("1.200,00");
     fireEvent.click(within(again).getByLabelText(/^Conta Teste/)); // fora da soma
     expect(again.textContent).toContain("Parte de R$ 0,00");
     const saved = everything();
@@ -388,6 +395,12 @@ describe("Investimentos", () => {
     await open("#investimentos/2026");
     const box = await card("Quanto dá para retirar", "a aplicação por mês", "em 11 meses fechados, você resgatou mais do que aplicou, R$ 1.090,91 por mês"); // (10 × 900 − 21.000) ÷ 11
     expect(within(box).getByLabelText<HTMLInputElement>("Aplicação por mês até parar (R$)").placeholder).toBe("");
+    // Quanto guardar não depende da aplicação de hoje. Baixo: (24 × 1.000 − 22.000) ÷ 12 = 166,67, com o centavo para cima.
+    for (const [label, value] of [["Nascimento (mês/ano)", "12/1986"], ["Parar com que idade", "41"], ["O dinheiro dura até que idade", "43"], ["Médio", "0,01"], ["Renda por mês que você quer ao parar (R$)", "1.000,00"]] as const) type(label, value, box);
+    expect(within(box).getByRole("row", { name: /^Para durar até os 43 anos/ }).textContent).toMatch(/^Para durar até os 43 anos166,67/);
+    expect(box.textContent).not.toContain("Com a aplicação de");
+    type("Renda por mês que você quer ao parar (R$)", "900,00", box); // 24 × 900 < 22.000
+    expect(box.textContent).toContain("o que você já tem basta.");
   });
 
   it("retirada: a aposentadoria antecipa a idade de viver de renda, e tudo volta como foi digitado", async () => {
@@ -396,6 +409,7 @@ describe("Investimentos", () => {
     for (const [label, value] of [["Nascimento (mês/ano)", "12/1986"], ["Parar com que idade", "30"], ["O dinheiro dura até que idade", "43"], ["Aplicação por mês até parar (R$)", "900"], ["Médio", "3"], ["Alto", "5,5"]] as const) type(label, value, box);
     const ages = () => within(box).getByRole("row", { name: /^Idade para viver de renda gastando/ }).textContent;
     expect(box.textContent).toContain("Parando hoje"); // já passou dos 30
+    expect(box.textContent).toContain("parando hoje, não há mais tempo para guardar");
     expect(ages()).toContain("41 anos e 9 meses"); // 22.000 + 900t ≥ 2.600 × (36 − t) → t = 20,5, sem aposentadoria e sem rendimento
     type("Aposentadoria por mês (R$)", "2.600,00", box);
     type("A partir de que idade", "41", box);

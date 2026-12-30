@@ -50,6 +50,33 @@ export function independence({ balance, monthly, percent, until, spending, pensi
   return { keep, spend };
 }
 
+export interface SavingsInput extends Omit<WithdrawalInput, "monthly"> {
+  income: Decimal; // renda por mês que se quer ao parar, já com a aposentadoria
+  pension: Decimal;
+  pensionFrom: number;
+}
+// O inverso de withdrawal: quanto aplicar por mês até parar para ter `income`. until = o dinheiro dura até lá; forever = nunca acaba.
+// Zero = o que há já basta. null = não há aplicação que resolva: já parou, ou sem rendimento o dinheiro sempre acaba.
+export function requiredSavings({ balance, percent, stop, until, income, pension, pensionFrom }: SavingsInput): { until: Decimal | null; forever: Decimal | null } {
+  const i = monthRate(percent);
+  const growth = i.plus(1);
+  const later = Decimal.max(0, income.minus(pension)); // o que a aposentadoria não paga
+  // Valor, ao parar, de 1 real por mês durante n meses.
+  const annuity = (n: number) => (i.isZero() ? new Decimal(n) : new Decimal(1).minus(growth.pow(-n)).div(i));
+  const before = (end: number) => Math.max(0, Math.min(end, pensionFrom) - stop); // meses sem a aposentadoria
+  const alone = before(until);
+  const needed = income.times(annuity(alone)).plus(later.times(annuity(until - stop - alone)).times(growth.pow(-alone)));
+  const wait = before(Infinity);
+  const lasting = later.isZero() ? income.times(annuity(wait)) : i.isZero() ? null : income.times(annuity(wait)).plus(later.div(i).times(growth.pow(-wait)));
+  const save = (goal: Decimal | null) => {
+    if (goal === null) return null;
+    const missing = goal.minus(balance.times(growth.pow(stop)));
+    if (missing.lte(0)) return new Decimal(0);
+    return stop === 0 ? null : missing.div(annuity(stop).times(growth.pow(stop)));
+  };
+  return { until: save(needed), forever: save(lasting) };
+}
+
 // O que o usuário digitou na calculadora de retirada. null = não preenchido: a tela usa o que o app mediu ou avisa que falta. Valores em dinheiro de hoje.
 export interface RetirementPlan {
   birth: string | null; // AAAA-MM: a idade se atualiza sozinha
@@ -58,6 +85,7 @@ export interface RetirementPlan {
   untilAge: number | null;
   monthly: string | null; // aplicação por mês até parar
   spending: string | null; // despesa por mês; null = a de um mês típico, medida pelo app
+  income: string | null; // renda por mês que quer ao parar; null = a despesa por mês
   pension: string | null; // aposentadoria por mês
   pensionAge: number | null;
   rates: (string | null)[]; // rendimento acima da inflação, % ao ano: baixo, médio e alto
@@ -65,7 +93,7 @@ export interface RetirementPlan {
   changes: LifeChange[]; // só para o ciclo financeiro de vida
 }
 // O que impede usar o plano, em palavras; null = nada. Campo por preencher não é erro.
-export function retirementProblem({ birth, state, stopAge, untilAge, monthly, spending, pension, pensionAge, rates, excluded, changes }: RetirementPlan): string | null {
+export function retirementProblem({ birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes }: RetirementPlan): string | null {
   const age = (v: number | null) => v === null || (Number.isInteger(v) && v >= 18 && v <= 110);
   const month = (v: string) => /^(19|20|21)\d\d-(0[1-9]|1[0-2])$/.test(v);
   const amount = (v: string | null) => v === null || /^\d{1,12}(\.\d{1,2})?$/.test(v);
@@ -73,7 +101,7 @@ export function retirementProblem({ birth, state, stopAge, untilAge, monthly, sp
   if (state !== null && !Object.hasOwn(STATES, state)) return "Escolha um estado da lista.";
   if (!([stopAge, untilAge, pensionAge].every(age))) return "Use idades inteiras, de 18 a 110 anos.";
   if (!(stopAge === null || untilAge === null || untilAge > stopAge)) return "O dinheiro precisa durar até uma idade maior que a de parar.";
-  if (!([monthly, spending, pension].every(amount))) return "Use valores como 1.234,00.";
+  if (!([monthly, spending, income, pension].every(amount))) return "Use valores como 1.234,00.";
   if (!((pension === null) === (pensionAge === null))) return "Preencha o valor da aposentadoria e a idade em que ela começa, ou deixe os dois vazios.";
   if (!(rates.length === 3 && rates.every((r) => r === null || (/^\d{1,2}(\.\d{1,2})?$/.test(r) && Number(r) <= 20)))) return "Rendimento: use um número de 0 a 20, como 3,5.";
   const filled = rates.filter((r) => r !== null).map(Number); // só para comparar
