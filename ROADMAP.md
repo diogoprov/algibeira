@@ -47,6 +47,20 @@ Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprim
 
 Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 
+## Planejamento de vida
+
+O app já mostra quanto dá para retirar e o ciclo financeiro de vida. Falta ligar isso ao que você quer fazer e ao que pode dar errado. Em ordem:
+
+1. **Objetivos com valor e prazo.** Viagem, reforma, faculdade: o motivo, o custo, o que já está separado e a data. O app diz quanto falta, quanto guardar por mês e o efeito no ciclo financeiro de vida. O mesmo dinheiro não conta para dois objetivos nem para a reserva de emergência. (M)
+2. **Quanto guardar por mês.** O inverso da calculadora de retirada: você diz a renda que quer e a idade de parar, e ela diz a aplicação necessária em cada cenário de rendimento. (P)
+3. **Riscos e proteção.** E se a renda parar? Três casos separados: perda da renda, invalidez e morte. Você diz de quanto a família precisa por mês e por quantos anos; o app diz quanto dinheiro isso exige e quanto falta, descontados o patrimônio, o INSS e o seguro que você informar. O app não diz qual seguro contratar. (M)
+4. **Imposto com PGBL.** Compara a declaração simplificada com a completa, mostra quanto do limite de dedução ainda cabe no ano e quanto uma aplicação reduziria do imposto. Antes de começar, conferir as regras do ano na Receita Federal; a tela mostra o ano da regra e lembra que o imposto é cobrado no resgate. (M)
+5. **Divisão da renda.** Quanto da renda vai para gastos fixos, gastos ajustáveis e futuro, ao lado dos percentuais que você escolher. (P)
+6. **Valor da hora de trabalho.** Quantas horas de trabalho por mês pagam o custo de vida e quantas vão para o futuro. (P)
+7. **Rendimento real de um imóvel.** Quanto ele valorizou depois da inflação, do imposto e da comissão, somados os aluguéis. (M)
+
+É conta, não recomendação. As fórmulas nascem com teste, com exemplos conferidos à mão.
+
 ## Cobertura dos testes
 
 Em 30/12/2026, o [Codecov](https://app.codecov.io/gh/diogoprov/algibeira) mostra 83%; eram 52% antes do passo 1. As linhas que algum teste executa:
