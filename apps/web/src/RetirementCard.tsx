@@ -7,20 +7,20 @@ import { brl } from "./figures";
 import type { BudgetResponse } from "./grid";
 import type { AccountReturn, MonthRates } from "./netWorth";
 import { monthlySpending } from "./reserve";
-import { ageText, measured, retirementView, SCENARIOS, type Scenario } from "./retirement";
+import { ageText, measured, retirementView, savingsNeeded, SCENARIOS, type Scenario } from "./retirement";
 import { latestInvested } from "./summary";
 import { LifeCycleCard } from "./LifeCycleCard";
 import { read } from "./WealthCards";
 
 interface Loaded { years: BudgetResponse[]; returns: AccountReturn[]; rates: MonthRates[] }
-interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; spending: string; pension: string; pensionAge: string; rates: string[]; excluded: string[]; changes: LifeChange[] }
+interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; spending: string; income: string; pension: string; pensionAge: string; rates: string[]; excluded: string[]; changes: LifeChange[] }
 
 const STATE_LIST = Object.entries(STATES).sort(([, a], [, b]) => a.localeCompare(b, "pt-BR"));
 const years = (v: number) => `${v < -0.05 ? "−" : v > 0.05 ? "+" : ""}${comma(Math.abs(v).toFixed(1))} ano${Math.abs(v) >= 1.95 ? "s" : ""}`;
 const comma = (v: string) => v.replace(".", ",");
 const show = (p: RetirementPlan): Draft => ({
   birth: p.birth === null ? "" : p.birth.split("-").reverse().join("/"), state: p.state, stopAge: String(p.stopAge ?? ""), untilAge: String(p.untilAge ?? ""), pensionAge: String(p.pensionAge ?? ""),
-  monthly: p.monthly === null ? "" : formatBRL(p.monthly), spending: p.spending === null ? "" : formatBRL(p.spending), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes,
+  monthly: p.monthly === null ? "" : formatBRL(p.monthly), spending: p.spending === null ? "" : formatBRL(p.spending), income: p.income === null ? "" : formatBRL(p.income), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes,
 });
 // Texto que não dá para ler segue como está: a regra do plano explica o erro.
 const orNull = <T,>(text: string, parse: (t: string) => T): T | null => (text.trim() === "" ? null : parse(text.trim()));
@@ -28,7 +28,7 @@ const amount = (text: string) => orNull(text, (t) => typed(t) ?? (/^0+(,0+)?$/.t
 const age = (text: string) => orNull(text, (t) => (/^\d{1,3}$/.test(t) ? Number(t) : 0));
 const planOf = (d: Draft): RetirementPlan => ({
   birth: orNull(d.birth, (t) => t.replace(/^(\d)\//, "0$1/").split("/").reverse().join("-")), state: d.state, stopAge: age(d.stopAge), untilAge: age(d.untilAge), pensionAge: age(d.pensionAge),
-  monthly: amount(d.monthly), spending: amount(d.spending), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded, changes: d.changes,
+  monthly: amount(d.monthly), spending: amount(d.spending), income: amount(d.income), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded, changes: d.changes,
 });
 
 // Quanto dá para retirar por mês a partir de uma idade, e com que idade dá para viver de renda. É uma conta, não um conselho.
@@ -72,17 +72,23 @@ export function RetirementCard({ version }: { version: unknown }) {
       setSaved(true);
     });
   };
-  const field = (key: "birth" | "stopAge" | "untilAge" | "monthly" | "spending" | "pension" | "pensionAge", label: string, size: number, placeholder = "") => (
+  const field = (key: "birth" | "stopAge" | "untilAge" | "monthly" | "spending" | "income" | "pension" | "pensionAge", label: string, size: number, placeholder = "") => (
     <label>{label} <input inputMode={key === "birth" ? "text" : "decimal"} size={size} value={draft[key]} placeholder={placeholder} onChange={(e) => edit({ [key]: e.target.value })} /></label>
   );
   // Só o ano do nascimento importa aqui, e ele vale mesmo com o resto por preencher.
-  const birthYear = plan.birth !== null && retirementProblem({ ...plan, stopAge: null, untilAge: null, monthly: null, spending: null, pension: null, pensionAge: null, rates: [null, null, null] }) === null ? Number(plan.birth.slice(0, 4)) : null;
+  const birthYear = plan.birth !== null && retirementProblem({ ...plan, stopAge: null, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null] }) === null ? Number(plan.birth.slice(0, 4)) : null;
   const lives = birthYear === null ? [] : ([["Mulheres", "women"], ["Homens", "men"]] as const).flatMap(([label, sex]) => {
     const year = Number(on.slice(0, 4));
     const [o, country] = [lifeOutlook(sex, birthYear, year, plan.state), lifeOutlook(sex, birthYear, year)];
     return o && country ? [{ label, ...o, difference: o.average - country.average }] : [];
   });
   const main = view.status === "ok" ? view.scenarios.find((s) => s.name === "Médio")! : null;
+  const needed = savingsNeeded(plan, known, invested, spending, on);
+  const medium = needed?.scenarios.find((s) => s.name === "Médio");
+  const target = medium?.until;
+  // O centavo vai para cima: com o valor mostrado, o dinheiro dá.
+  const up = (v: Decimal) => v.toFixed(2, Decimal.ROUND_UP);
+  const now = view.status === "ok" ? view.monthly : null;
   const rows: [string, (s: Scenario) => string][] = view.status !== "ok" ? [] : [
     ["Rendimento acima da inflação, ao ano", (s) => `${comma(s.percent.toString())}%`],
     [`Patrimônio aos ${ageText(view.start)} (R$)`, (s) => formatBRL(s.wealth.toFixed(2))],
@@ -120,6 +126,27 @@ export function RetirementCard({ version }: { version: unknown }) {
           <p className="card-sub">A conta supõe o mesmo rendimento todo mês, e isso não acontece. Perder dinheiro logo depois de parar pesa mais do que perder mais tarde: olhe também o cenário baixo.</p>
         </>
       )}
+      {needed && medium && (
+        <>
+          <h3>Quanto guardar por mês</h3>
+          <p>
+            <strong>
+              Para ter {brl(needed.income.toFixed(2))} por mês {plan.pension !== null && "com a aposentadoria, "}dos {ageText(needed.start)} aos {plan.untilAge} anos, no rendimento médio,{" "}
+              {target == null ? "falta dinheiro: parando hoje, não há mais tempo para guardar." : target.isZero() ? "o que você já tem basta." : `é preciso aplicar ${brl(up(target))} por mês até parar.`}
+            </strong>
+            {target != null && !target.isZero() && now && (now.gte(up(target)) ? ` A aplicação de ${brl(now.toFixed(2))} por mês já cobre isso.` : ` Com a aplicação de ${brl(now.toFixed(2))} por mês, faltam ${brl(new Decimal(up(target)).minus(now).toFixed(2))}.`)}
+          </p>
+          <div className="scroll-x">
+            <table className="mini">
+              <thead><tr><th scope="col">Aplicação por mês (R$)</th>{needed.scenarios.map((s) => <th key={s.name} scope="col" className="num">{s.name}</th>)}</tr></thead>
+              <tbody>{([[`Para durar até os ${plan.untilAge} anos`, "until"], ["Para nunca acabar", "forever"]] as const).map(([label, key]) => (
+                <tr key={key}><th scope="row">{label}</th>{needed.scenarios.map((s) => <td key={s.name} className="num wrap">{s[key] === null ? "não há valor que baste" : formatBRL(up(s[key]))}</td>)}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="card-sub">Em dinheiro de hoje: a aplicação precisa subir com a inflação. {plan.pension !== null && "Os investimentos pagam só o que a aposentadoria não cobre. "}Sem rendimento acima da inflação, o dinheiro sempre acaba um dia.</p>
+        </>
+      )}
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); submit("retirement"); }}>
         <div className="filters wrap">
           {field("birth", "Nascimento (mês/ano)", 8, "05/1980")}
@@ -127,6 +154,7 @@ export function RetirementCard({ version }: { version: unknown }) {
           {field("untilAge", "O dinheiro dura até que idade", 3)}
           {field("monthly", "Aplicação por mês até parar (R$)", 10, known.monthly?.amount.gte(0) ? formatBRL(known.monthly.amount.toFixed(2)) : "")}
           {field("spending", "Despesa por mês (R$)", 10, typical ? formatBRL(typical.total.toFixed(2)) : "")}
+          {field("income", "Renda por mês que você quer ao parar (R$)", 10, spending ? formatBRL(spending.total.toFixed(2)) : "")}
           {field("pension", "Aposentadoria por mês (R$)", 10)}
           {field("pensionAge", "A partir de que idade", 3)}
         </div>
@@ -141,7 +169,7 @@ export function RetirementCard({ version }: { version: unknown }) {
           {known.monthly && (known.monthly.amount.gte(0)
             ? `Aplicação: em média ${brl(known.monthly.amount.toFixed(2))} por mês, já descontados os resgates, em ${closed}. `
             : `Aplicação: em ${closed}, você resgatou mais do que aplicou, ${brl(known.monthly.amount.abs().toFixed(2))} por mês em média; digite quanto pretende aplicar. `)}
-          {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. `}
+          {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. A renda ao parar, vazia, é igual à despesa. `}
           {known.rate
             ? `Rendimento médio: ${comma(known.rate.percent.toString())}% ao ano em ${new Intl.ListFormat("pt-BR").format(known.rate.accounts)}, já sem a inflação e com 15% de Imposto de Renda sobre o ganho, medido em ${known.rate.months === 1 ? "um mês" : `${known.rate.months} meses`}. ${known.rate.percent.gt(0) ? "É pouco tempo para prever décadas: troque se achar alto ou baixo demais." : "Como não passou da inflação, digite um valor."}`
             : "Rendimento médio: falta a rentabilidade de alguma conta ou o IPCA dos mesmos meses; digite um valor."}
