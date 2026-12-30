@@ -1,18 +1,21 @@
 import { type Category, type CategoryKind, KIND_LABEL, KINDS, money, sum } from "@finapp/core";
 
+export interface GridCell {
+  month: number;
+  categoryId: string;
+  amount: string;
+  currency: "BRL" | "USD";
+  provenance: string;
+  status: "projected" | "realized";
+  own?: string | null; // a parte da conta, que dá para editar na Planilha; null = tudo veio de faturas e extratos
+  done?: string; // célula projetada: quanto já aconteceu (cartão já comprado, extrato); sem ele, nada
+}
+
 // Formato da resposta de GET /budget/:ano.
 export interface BudgetResponse {
   year: number;
   categories: Category[];
-  cells: {
-    month: number;
-    categoryId: string;
-    amount: string;
-    currency: "BRL" | "USD";
-    provenance: string;
-    status: "projected" | "realized";
-    done?: string; // célula projetada: quanto já aconteceu (cartão já comprado, extrato); sem ele, nada
-  }[];
+  cells: GridCell[];
   // Orçado congelado do ano (fin congelar-orcado); vazio se o ano não foi congelado.
   plan: { month: number; categoryId: string; amount: string; currency: "BRL" | "USD" }[];
 }
