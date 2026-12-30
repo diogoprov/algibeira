@@ -6,8 +6,8 @@ export class RetirementError extends Error {}
 
 export function loadRetirement(db: DatabaseSync): RetirementPlan {
   const row = db.prepare("SELECT value FROM setting WHERE name = 'retirement'").get() as { value: string } | undefined;
-  const empty: RetirementPlan = { birth: null, state: null, stopAge: null, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [] };
-  return row ? { ...empty, ...(JSON.parse(row.value) as Partial<RetirementPlan>) } : empty; // o que foi gravado antes de existir o estado não o traz
+  const empty: RetirementPlan = { birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [] };
+  return row ? { ...empty, ...(JSON.parse(row.value) as Partial<RetirementPlan>) } : empty; // o que foi gravado antes de um campo existir não o traz
 }
 
 // A tela manda tudo. O que não dá para usar é recusado; o que falta preencher, não.

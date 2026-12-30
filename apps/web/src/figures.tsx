@@ -15,7 +15,7 @@ const MONTHS_LONG = MONTH_NAME;
 export const px = (v: string) => Number(v);
 const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
 // Rótulo curto de valor ("312,5 mil") calculado em Decimal: valor exibido nunca passa por float.
-function compactBRL(v: string): string {
+export function compactBRL(v: string): string {
   const d = new Decimal(v);
   if (d.abs().lt(1000)) return formatBRL(d);
   const [div, unit] = d.abs().gte(1_000_000) ? [1_000_000, "mi"] : [1000, "mil"];

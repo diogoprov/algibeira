@@ -59,7 +59,7 @@ export const PAD = { top: 12, right: 12, bottom: 26, left: 52 };
 export const HEIGHT = 220;
 
 // Cor de cada série (paleta validada). As de nome fixo têm a sua; as contas, em ordem alfabética, usam as outras.
-const COLOR: Record<string, string> = { "No ano": "1", "No mês": "2", Base: "1", Cenário: "2", CDI: "1", IPCA: "2", Dólar: "1" };
+const COLOR: Record<string, string> = { "No ano": "1", "No mês": "2", Base: "1", Cenário: "2", CDI: "1", IPCA: "2", Dólar: "1", Patrimônio: "1", Renda: "3", Despesa: "2" };
 const ACCOUNT_COLORS = ["3", "7", "4", "5", "6", "8"];
 export function seriesColor(series: readonly Series[], shown: string): string {
   const name = series.find((s) => s.name === shown)?.goalOf ?? shown;
@@ -69,9 +69,9 @@ export function seriesColor(series: readonly Series[], shown: string): string {
 const LABEL_GAP = 15;
 
 // Linhas mês a mês, com o nome e o último valor na ponta. Mês sem dado quebra a linha.
-// `band`: faixa em volta da série de mesmo nome.
-export function LineChart({ series, year, label, format, band: range }: {
-  series: Series[]; year: number; label: string; format: (v: string) => string; band?: { name: string; low: string[]; high: string[] } | null;
+// `band`: faixa em volta da série de mesmo nome. `axis`: um ponto por posição, com os nomes dados aqui, em vez de meses.
+export function LineChart({ series, year, label, format, band: range, axis }: {
+  series: Series[]; year: number; label: string; format: (v: string) => string; band?: { name: string; low: string[]; high: string[] } | null; axis?: { tick: (i: number, room: number) => string; title: (i: number) => string };
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -80,7 +80,7 @@ export function LineChart({ series, year, label, format, band: range }: {
   const [lo, hi] = [ticks[0]!, ticks.at(-1)!];
   const plotW = width - PAD.left - 140; // espaço dos nomes à direita
   const plotH = HEIGHT - PAD.top - PAD.bottom;
-  const n = Math.max(12, ...series.map((s) => s.points.length)); // 12 meses por ano, a partir de janeiro de `year`
+  const n = Math.max(axis ? 1 : 12, ...series.map((s) => s.points.length)); // 12 meses por ano, a partir de janeiro de `year`
   const band = plotW / n;
   const x = (i: number) => PAD.left + i * band + band / 2;
   const y = (v: number | string) => PAD.top + plotH - ((Number(v) - lo) / (hi - lo)) * plotH;
@@ -98,7 +98,7 @@ export function LineChart({ series, year, label, format, band: range }: {
     setTip({
       x: x(i),
       y: PAD.top,
-      title: `fim de ${MONTH_NAME[i % 12]} de ${year + Math.floor(i / 12)}`,
+      title: axis ? axis.title(i) : `fim de ${MONTH_NAME[i % 12]} de ${year + Math.floor(i / 12)}`,
       rows: series
         .filter((s) => s.points[i] !== null)
         .sort((a, b) => Number(b.points[i]) - Number(a.points[i]))
@@ -119,7 +119,7 @@ export function LineChart({ series, year, label, format, band: range }: {
         ))}
         {Array.from({ length: n }, (_, i) => MONTH_ABBR[i % 12]!).map((m, i) => (
           <text key={i} x={x(i)} y={HEIGHT - 8} className="tick" textAnchor="middle">
-            {n > 12 ? (i % 12 === 0 ? year + i / 12 : i % 6 === 0 && band > 12 ? m : "") : band < 26 ? m[0] : m}
+            {axis ? axis.tick(i, band) : n > 12 ? (i % 12 === 0 ? year + i / 12 : i % 6 === 0 && band > 12 ? m : "") : band < 26 ? m[0] : m}
           </text>
         ))}
         {range && (
@@ -132,12 +132,10 @@ export function LineChart({ series, year, label, format, band: range }: {
         {tip && <line x1={tip.x} x2={tip.x} y1={PAD.top} y2={PAD.top + plotH} className="crosshair" />}
         {series.map((s) => (
           <g key={s.name} style={{ color: `var(--series-${seriesColor(series, s.name)})` }}>
-            {s.points.slice(1).map((p, i) => {
-              const prev = s.points[i];
-              return p === null || prev === null ? null : (
-                <line key={i} x1={x(i)} y1={y(prev!)} x2={x(i + 1)} y2={y(p)} className={`line-series${s.goalOf ? " is-goal" : ""}`} />
-              );
-            })}
+            <path
+              d={s.points.map((p, i) => (p === null ? "" : `${(s.points[i - 1] ?? null) === null ? "M" : "L"}${x(i)},${y(p)}`)).join("")}
+              className={`line-series${s.goalOf ? " is-goal" : ""}`}
+            />
           </g>
         ))}
         {ends.map((e) => (
@@ -149,7 +147,7 @@ export function LineChart({ series, year, label, format, band: range }: {
             </text>
           </g>
         ))}
-        {Array.from({ length: n }, (_, i) => `${MONTH_NAME[i % 12]} de ${year + Math.floor(i / 12)}`).map((m, i) => {
+        {Array.from({ length: n }, (_, i) => axis ? axis.title(i) : `${MONTH_NAME[i % 12]} de ${year + Math.floor(i / 12)}`).map((m, i) => {
           const has = series.some((s) => (s.points[i] ?? null) !== null);
           return (
             <rect

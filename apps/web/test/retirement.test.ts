@@ -1,7 +1,8 @@
 import { ACCOUNT_CATEGORIES, CATEGORIES, type RetirementPlan } from "@finapp/core";
 import { Decimal } from "decimal.js";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { BudgetResponse } from "../src/grid";
+import { lifeView } from "../src/lifeCycle";
 import type { AccountReturn, MonthRates } from "../src/netWorth";
 import { ageText, type Measured, measured, retirementView } from "../src/retirement";
 
@@ -39,7 +40,7 @@ it("rendimento medido: sem inflação, sem imposto, pesado pelo saldo", () => {
   expect(measured([], [ret("A", 1, twelve("-10.00"))], ipca("0.00"), invested, [], "2100-01-10").rate!.percent.toString()).toBe("-10");
 });
 
-const plan: RetirementPlan = { birth: "2059-01", state: null, stopAge: 41, untilAge: 42, monthly: "100", pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"] };
+const plan: RetirementPlan = { birth: "2059-01", state: null, stopAge: 41, untilAge: 42, monthly: "100", spending: null, pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"], changes: [] };
 const none: Measured = { monthly: null, rate: null };
 const invested = [{ name: "A", amount: "1000" }, { name: "Fora", amount: "5000" }];
 const spending = { total: new Decimal(100), fixed: new Decimal(1), months: ["2098-12"] };
@@ -79,3 +80,36 @@ it("explica o que impede a conta", () => {
 });
 
 it("idade por extenso", () => expect([600, 601, 611].map(ageText)).toEqual(["50 anos", "50 anos e 1 mês", "50 anos e 11 meses"]));
+
+describe("ciclo financeiro de vida", () => {
+  const life = (p: Partial<RetirementPlan>) => lifeView({ ...plan, ...p }, ok(p), spending, "2099-01-10");
+  const good = (p: Partial<RetirementPlan>) => {
+    const v = life(p);
+    if (v.status !== "ok") throw new Error(v.message);
+    return v;
+  };
+  it("sem mudança, chega ao parar com o patrimônio da calculadora de retirada", () => {
+    const v = good({ rates: ["0", "3", null] });
+    expect(v.work.toString()).toBe("200"); // despesa 100 + aplicação 100
+    for (const [i, s] of v.scenarios.entries()) expect(s.points.find((p) => p.months === 492)!.wealth.toFixed(6)).toBe(ok({}).scenarios[i]!.wealth.toFixed(6));
+    // Rendimento 0: 1.000, 2.200 ao parar e 2.200 − 1.200 = 1.000 no fim. Teoria: (1.000 + 2.400) ÷ 24.
+    const low = v.scenarios[0]!;
+    expect(low.points.map((p) => [p.months, String(p.income), String(p.expense), String(p.wealth)])).toEqual([[480, "200", "100", "1000"], [492, "0", "100", "2200"], [504, "0", "100", "1000"]]);
+    expect([low.out, low.left.toString(), low.expense.toFixed(4), low.debt]).toEqual([null, "1000", "141.6667", false]);
+  });
+  it("as mudanças contam a partir do seu mês, e a que já passou não conta", () => {
+    const changes = [
+      { name: "Antiga", from: "2098-12", kind: "expense" as const, amount: "-50.00" }, { name: "Filho", from: "2100-01", kind: "expense" as const, amount: "150.00" },
+      { name: "Obra", from: "2099-01", kind: "once" as const, amount: "-900.00" },
+    ];
+    const low = good({ changes }).scenarios[0]!; // 1.000 − 900 + 12 × 100 = 1.300; 250 por mês: paga 5 meses
+    expect([low.out, low.left.toString(), low.points[1]!.wealth.toString()]).toEqual([492 + 5, "0", "1300"]);
+  });
+  it("começa hoje e segue pelos aniversários", () => {
+    expect(lifeView(plan, ok({}, none, "2099-07-10"), spending, "2099-07-10")).toMatchObject({ scenarios: [{ points: [{ months: 486 }, { months: 492 }, { months: 504 }] }, {}] });
+  });
+  it("explica a despesa ou a renda abaixo de zero", () => {
+    expect(life({ changes: [{ name: "A", from: "2099-05", kind: "expense", amount: "-101" }] })).toMatchObject({ message: expect.stringContaining("despesa abaixo de zero") });
+    expect(life({ changes: [{ name: "A", from: "2099-05", kind: "work", amount: "-201" }] })).toMatchObject({ message: expect.stringContaining("renda abaixo de zero") });
+  });
+});

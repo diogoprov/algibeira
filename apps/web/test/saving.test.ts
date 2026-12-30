@@ -414,6 +414,51 @@ describe("Investimentos", () => {
     for (const [label, value] of [["Aplicação por mês até parar (R$)", "900,00"], ["A partir de que idade", "41"], ["Alto", "5,5"], ["Estado onde você mora", "DF"]] as const) expect(within(again).getByLabelText<HTMLInputElement>(label).value).toBe(value);
   });
 
+  it("ciclo financeiro de vida: mudanças mudam o gráfico na hora e só gravam no botão", async () => {
+    await open("#investimentos/2026");
+    await card("Ciclo financeiro de vida", "complete os campos de Quanto dá para retirar");
+    const calc = await card("Quanto dá para retirar", "Para calcular");
+    // 22.000 + 12 × 900 = 32.800 aos 41; 2.600 por mês: paga 12 meses e acaba no 13º, sem rendimento.
+    for (const [label, value] of [["Nascimento (mês/ano)", "12/1986"], ["Parar com que idade", "41"], ["O dinheiro dura até que idade", "43"], ["Médio", "0,01"]] as const) type(label, value, calc);
+    const box = await card("Ciclo financeiro de vida", "o dinheiro acaba aos 42 anos.");
+    type("Cenário do gráfico", "Baixo", box);
+    expect(box.textContent).toContain("No rendimento baixo, o dinheiro acaba aos 42 anos.");
+    expect(within(box).getByRole("img", { name: "Patrimônio por idade, até os 43 anos" })).toBeTruthy();
+    const before = everything();
+    const change = (name: string, what: string, amount: string, from: string) => {
+      for (const [label, value] of [["Nome", name], ["O que muda", what], ["Valor (R$)", amount], ["A partir de (mês/ano)", from]] as const) type(label, value, box);
+      press(box, "Acrescentar");
+    };
+    change("Carro", "0", "abc", "12/2027");
+    expect(box.textContent).toContain("Carro: use um valor como 1.234,00.");
+    change("Carro", "0", "600,00", "11/2026");
+    expect(box.textContent).toContain("Carro: use um mês a partir de agora");
+    change("Carro", "0", "1.600,00", "12/2027"); // 32.800 − 24 × 1.000 = 8.800
+    expect(box.textContent).toContain("o dinheiro dura até os 43 anos e sobram R$ 8.800,00.");
+    expect(box.textContent).toContain("12/2027 (41 anos): Carro. Despesa por mês diminui: R$ 1.600,00.");
+    // A despesa digitada vale mais que a medida, nos dois cartões: 32.800 − 24 × (2.900 − 1.600) = 1.600.
+    type("Despesa por mês (R$)", "2.900,00", calc);
+    expect(box.textContent).toContain("sobram R$ 1.600,00.");
+    expect(calc.textContent).toContain("Viver de renda é pagar a despesa por mês, de R$ 2.900,00");
+    type("Despesa por mês (R$)", "", calc);
+    change("Obra", "6", "800,00", "1/2027");
+    expect(box.textContent).toContain("sobram R$ 8.000,00.");
+    expect(everything()).toBe(before);
+    press(box, "Gravar mudanças");
+    await card("Ciclo financeiro de vida", "Mudanças gravadas.");
+    expect(calc.textContent).not.toContain("Retirada gravada.");
+    cleanup();
+    await open("#investimentos/2026");
+    const again = await card("Ciclo financeiro de vida", "Obra. Dinheiro sai uma vez: R$ 800,00.");
+    press(again, "Remover Obra");
+    press(again, "Remover Carro");
+    await card("Ciclo financeiro de vida", "o dinheiro acaba aos 42 anos.");
+    // Campo errado no outro cartão: a explicação aparece onde se clicou.
+    type("Aposentadoria por mês (R$)", "abc", await card("Quanto dá para retirar"));
+    press(again, "Gravar mudanças");
+    await until(() => expect(within(again).getByRole("alert").textContent).toContain("Use valores como 1.234,00."));
+  });
+
   it("divisão por classe", async () => {
     await open("#investimentos/2026");
     const box = await card("Divisão por classe", "1 sem classe");

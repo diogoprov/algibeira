@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { formatBRL, lifeOutlook, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
+import { formatBRL, type LifeChange, lifeOutlook, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
+import { Decimal } from "decimal.js";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
 import { brl } from "./figures";
@@ -8,17 +9,18 @@ import type { AccountReturn, MonthRates } from "./netWorth";
 import { monthlySpending } from "./reserve";
 import { ageText, measured, retirementView, SCENARIOS, type Scenario } from "./retirement";
 import { latestInvested } from "./summary";
+import { LifeCycleCard } from "./LifeCycleCard";
 import { read } from "./WealthCards";
 
 interface Loaded { years: BudgetResponse[]; returns: AccountReturn[]; rates: MonthRates[] }
-interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; pension: string; pensionAge: string; rates: string[]; excluded: string[] }
+interface Draft { birth: string; state: string | null; stopAge: string; untilAge: string; monthly: string; spending: string; pension: string; pensionAge: string; rates: string[]; excluded: string[]; changes: LifeChange[] }
 
 const STATE_LIST = Object.entries(STATES).sort(([, a], [, b]) => a.localeCompare(b, "pt-BR"));
 const years = (v: number) => `${v < -0.05 ? "−" : v > 0.05 ? "+" : ""}${comma(Math.abs(v).toFixed(1))} ano${Math.abs(v) >= 1.95 ? "s" : ""}`;
 const comma = (v: string) => v.replace(".", ",");
 const show = (p: RetirementPlan): Draft => ({
   birth: p.birth === null ? "" : p.birth.split("-").reverse().join("/"), state: p.state, stopAge: String(p.stopAge ?? ""), untilAge: String(p.untilAge ?? ""), pensionAge: String(p.pensionAge ?? ""),
-  monthly: p.monthly === null ? "" : formatBRL(p.monthly), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded,
+  monthly: p.monthly === null ? "" : formatBRL(p.monthly), spending: p.spending === null ? "" : formatBRL(p.spending), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes,
 });
 // Texto que não dá para ler segue como está: a regra do plano explica o erro.
 const orNull = <T,>(text: string, parse: (t: string) => T): T | null => (text.trim() === "" ? null : parse(text.trim()));
@@ -26,7 +28,7 @@ const amount = (text: string) => orNull(text, (t) => typed(t) ?? (/^0+(,0+)?$/.t
 const age = (text: string) => orNull(text, (t) => (/^\d{1,3}$/.test(t) ? Number(t) : 0));
 const planOf = (d: Draft): RetirementPlan => ({
   birth: orNull(d.birth, (t) => t.replace(/^(\d)\//, "0$1/").split("/").reverse().join("-")), state: d.state, stopAge: age(d.stopAge), untilAge: age(d.untilAge), pensionAge: age(d.pensionAge),
-  monthly: amount(d.monthly), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded,
+  monthly: amount(d.monthly), spending: amount(d.spending), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded, changes: d.changes,
 });
 
 // Quanto dá para retirar por mês a partir de uma idade, e com que idade dá para viver de renda. É uma conta, não um conselho.
@@ -34,6 +36,7 @@ export function RetirementCard({ version }: { version: unknown }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
+  const [from, setFrom] = useState<"retirement" | "changes">("retirement"); // o cartão em que se gravou: a resposta aparece nele
   const { busy, error, setError, save } = useSave();
   const on = today();
   useEffect(() => {
@@ -50,7 +53,8 @@ export function RetirementCard({ version }: { version: unknown }) {
   if (invested.length === 0) return null;
 
   const plan = planOf(draft);
-  const spending = monthlySpending(loaded.years, on.slice(0, 7));
+  const typical = monthlySpending(loaded.years, on.slice(0, 7));
+  const spending = plan.spending !== null && retirementProblem(plan) === null ? { total: new Decimal(plan.spending), fixed: new Decimal(0), months: [] } : typical;
   const known = measured(loaded.years, loaded.returns, loaded.rates, invested, plan.excluded, on);
   const view = retirementView(plan, known, invested, spending, on);
   const closed = known.monthly?.months === 1 ? "um mês fechado" : `${known.monthly?.months} meses fechados`;
@@ -59,19 +63,20 @@ export function RetirementCard({ version }: { version: unknown }) {
     setError(null);
     setDraft({ ...draft, ...change });
   };
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  // Os dois cartões gravam o mesmo plano.
+  const submit = (card: typeof from) => {
+    setFrom(card);
     setSaved(false);
     void save(async () => {
       setDraft(show((await send("/retirement", plan)) as RetirementPlan));
       setSaved(true);
     });
   };
-  const field = (key: "birth" | "stopAge" | "untilAge" | "monthly" | "pension" | "pensionAge", label: string, size: number, placeholder = "") => (
+  const field = (key: "birth" | "stopAge" | "untilAge" | "monthly" | "spending" | "pension" | "pensionAge", label: string, size: number, placeholder = "") => (
     <label>{label} <input inputMode={key === "birth" ? "text" : "decimal"} size={size} value={draft[key]} placeholder={placeholder} onChange={(e) => edit({ [key]: e.target.value })} /></label>
   );
   // Só o ano do nascimento importa aqui, e ele vale mesmo com o resto por preencher.
-  const birthYear = plan.birth !== null && retirementProblem({ ...plan, stopAge: null, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null] }) === null ? Number(plan.birth.slice(0, 4)) : null;
+  const birthYear = plan.birth !== null && retirementProblem({ ...plan, stopAge: null, untilAge: null, monthly: null, spending: null, pension: null, pensionAge: null, rates: [null, null, null] }) === null ? Number(plan.birth.slice(0, 4)) : null;
   const lives = birthYear === null ? [] : ([["Mulheres", "women"], ["Homens", "men"]] as const).flatMap(([label, sex]) => {
     const year = Number(on.slice(0, 4));
     const [o, country] = [lifeOutlook(sex, birthYear, year, plan.state), lifeOutlook(sex, birthYear, year)];
@@ -90,6 +95,7 @@ export function RetirementCard({ version }: { version: unknown }) {
   ];
 
   return (
+    <>
     <section className="card">
       <h2>Quanto dá para retirar</h2>
       <p className="card-sub">Quanto os investimentos pagam por mês a partir de uma idade, em dinheiro de hoje. É uma conta, não uma recomendação.</p>
@@ -108,18 +114,19 @@ export function RetirementCard({ version }: { version: unknown }) {
           </div>
           <p className="card-sub">
             Parte de {brl(view.balance.toFixed(2))} investidos, com {brl(view.monthly.toFixed(2))} aplicados por mês até parar.
-            {spending && ` Viver de renda é pagar a despesa de um mês típico, de ${brl(spending.total.toFixed(2))}${plan.pension !== null ? `, junto com a aposentadoria de ${brl(plan.pension)} a partir dos ${plan.pensionAge}` : ""}, sem trabalhar mais.`}
+            {spending && ` Viver de renda é pagar ${plan.spending === null ? "a despesa de um mês típico" : "a despesa por mês"}, de ${brl(spending.total.toFixed(2))}${plan.pension !== null ? `, junto com a aposentadoria de ${brl(plan.pension)} a partir dos ${plan.pensionAge}` : ""}, sem trabalhar mais.`}
             {plan.pension !== null && " A aposentadoria não está somada às retiradas."}
           </p>
           <p className="card-sub">A conta supõe o mesmo rendimento todo mês, e isso não acontece. Perder dinheiro logo depois de parar pesa mais do que perder mais tarde: olhe também o cenário baixo.</p>
         </>
       )}
-      <form onSubmit={submit}>
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); submit("retirement"); }}>
         <div className="filters wrap">
           {field("birth", "Nascimento (mês/ano)", 8, "05/1980")}
           {field("stopAge", "Parar com que idade", 3)}
           {field("untilAge", "O dinheiro dura até que idade", 3)}
           {field("monthly", "Aplicação por mês até parar (R$)", 10, known.monthly?.amount.gte(0) ? formatBRL(known.monthly.amount.toFixed(2)) : "")}
+          {field("spending", "Despesa por mês (R$)", 10, typical ? formatBRL(typical.total.toFixed(2)) : "")}
           {field("pension", "Aposentadoria por mês (R$)", 10)}
           {field("pensionAge", "A partir de que idade", 3)}
         </div>
@@ -134,6 +141,7 @@ export function RetirementCard({ version }: { version: unknown }) {
           {known.monthly && (known.monthly.amount.gte(0)
             ? `Aplicação: em média ${brl(known.monthly.amount.toFixed(2))} por mês, já descontados os resgates, em ${closed}. `
             : `Aplicação: em ${closed}, você resgatou mais do que aplicou, ${brl(known.monthly.amount.abs().toFixed(2))} por mês em média; digite quanto pretende aplicar. `)}
+          {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. `}
           {known.rate
             ? `Rendimento médio: ${comma(known.rate.percent.toString())}% ao ano em ${new Intl.ListFormat("pt-BR").format(known.rate.accounts)}, já sem a inflação e com 15% de Imposto de Renda sobre o ganho, medido em ${known.rate.months === 1 ? "um mês" : `${known.rate.months} meses`}. ${known.rate.percent.gt(0) ? "É pouco tempo para prever décadas: troque se achar alto ou baixo demais." : "Como não passou da inflação, digite um valor."}`
             : "Rendimento médio: falta a rentabilidade de alguma conta ou o IPCA dos mesmos meses; digite um valor."}
@@ -169,9 +177,11 @@ export function RetirementCard({ version }: { version: unknown }) {
           ))}
         </details>
         <div className="actions"><button className="primary" disabled={busy}>Gravar retirada</button></div>
-        {error && <p role="alert">{error}</p>}
-        {saved && <p role="status">Retirada gravada.</p>}
+        {error && from === "retirement" && <p role="alert">{error}</p>}
+        {saved && from === "retirement" && <p role="status">Retirada gravada.</p>}
       </form>
     </section>
+      <LifeCycleCard plan={plan} view={view} spending={spending} on={on} busy={busy} saved={saved && from === "changes"} error={from === "changes" ? error : null} onEdit={(changes) => edit({ changes })} onSave={() => submit("changes")} />
+    </>
   );
 }

@@ -108,6 +108,8 @@ header { flex-wrap: wrap; }
 .stat-sub { font-size: 12px; color: var(--muted); }
 .card { padding: 14px 16px; margin-bottom: 16px; min-width: 0; }
 .card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card > h3 { font-size: 14px; margin: 16px 0 4px; }
+.changes { font-size: 14px; padding-left: 20px; }
 .card-sub { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
 .cards-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
 .cards-2 .card { margin-bottom: 0; }
@@ -129,7 +131,7 @@ header { flex-wrap: wrap; }
 .dot-balance { fill: var(--income); stroke: var(--card); stroke-width: 2; }
 .freedom { height: 12px; background: var(--grid); border-radius: 6px; overflow: hidden; margin: 6px 0; print-color-adjust: exact; }
 .freedom span { display: block; height: 100%; background: var(--income); }
-.line-series { stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.line-series { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .line-series.is-goal { stroke-dasharray: 5 5; }
 .dot-series { fill: currentColor; stroke: var(--card); stroke-width: 2; }
 .key-s1 { background: var(--series-1); }
