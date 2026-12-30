@@ -391,7 +391,7 @@ table.wraps th, table.wraps td:not(.num) { white-space: normal; }
   .card { padding: 14px 12px; }
   .cards-2 { grid-template-columns: minmax(0, 1fr); }
   table.mini th, table.mini td { padding: 5px 6px; }
-  table.mini th, table.mini td:not(.num) { white-space: normal; }
+  table.mini th, table.mini td:not(.num), table.mini td.wrap { white-space: normal; }
   table.mini tbody th[scope="row"] { min-width: 90px; }
   table.mini .roomy { min-width: 230px; }
   .filters { flex-wrap: wrap; gap: 8px 14px; }

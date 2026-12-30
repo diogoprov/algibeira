@@ -1,0 +1,76 @@
+import { Decimal } from "decimal.js";
+
+// Quanto dá para retirar dos investimentos a partir de uma idade. Tudo em dinheiro de hoje: o rendimento é o que passa da inflação,
+// já sem o Imposto de Renda. Aplicações e retiradas caem no fim de cada mês. Os meses são contados a partir de hoje.
+
+export interface WithdrawalInput {
+  balance: Decimal; // investido hoje
+  monthly: Decimal; // aplicação por mês até parar
+  percent: Decimal; // rendimento real ao ano
+  stop: number; // meses até parar
+  until: number; // meses até a idade em que o dinheiro pode acabar
+}
+const monthRate = (percent: Decimal) => percent.div(100).plus(1).pow(new Decimal(1).div(12)).minus(1);
+
+export interface Withdrawal {
+  wealth: Decimal; // ao parar
+  keep: Decimal; // por mês, só o rendimento: o patrimônio não encolhe
+  spend: Decimal; // por mês, até o dinheiro acabar em `until`
+}
+export function withdrawal({ balance, monthly, percent, stop, until }: WithdrawalInput): Withdrawal {
+  const i = monthRate(percent);
+  let wealth = balance;
+  for (let t = 0; t < stop; t++) wealth = wealth.times(i.plus(1)).plus(monthly);
+  const months = until - stop;
+  const spend = i.isZero() ? wealth.div(months) : wealth.times(i).div(new Decimal(1).minus(i.plus(1).pow(-months)));
+  return { wealth, keep: wealth.times(i), spend };
+}
+
+export interface IndependenceInput extends Omit<WithdrawalInput, "stop"> {
+  spending: Decimal; // despesa por mês
+  pension: Decimal; // aposentadoria por mês
+  pensionFrom: number; // meses até ela começar
+}
+// Em quantos meses dá para parar e viver de renda: o primeiro mês em que o dinheiro cobre o que a aposentadoria não paga. null = não até `until`.
+export function independence({ balance, monthly, percent, until, spending, pension, pensionFrom }: IndependenceInput): { keep: number | null; spend: number | null } {
+  const i = monthRate(percent);
+  const gap = (t: number) => (t >= pensionFrom ? Decimal.max(0, spending.minus(pension)) : spending);
+  // De trás para a frente: o que é preciso ter em cada mês para pagar tudo o que falta até `until`.
+  const need: Decimal[] = [];
+  let ahead = new Decimal(0);
+  for (let t = until - 1; t >= 0; t--) need[t] = ahead = ahead.plus(gap(t)).div(i.plus(1));
+  let [wealth, keep, spend]: [Decimal, number | null, number | null] = [balance, null, null];
+  for (let t = 0; t < until; t++) {
+    if (keep === null && wealth.times(i).gte(gap(t))) keep = t;
+    if (spend === null && wealth.gte(need[t]!)) spend = t;
+    wealth = wealth.times(i.plus(1)).plus(monthly);
+  }
+  return { keep, spend };
+}
+
+// O que o usuário digitou na calculadora de retirada. null = não preenchido: a tela usa o que o app mediu ou avisa que falta. Valores em dinheiro de hoje.
+export interface RetirementPlan {
+  birth: string | null; // AAAA-MM: a idade se atualiza sozinha
+  stopAge: number | null;
+  untilAge: number | null;
+  monthly: string | null; // aplicação por mês até parar
+  pension: string | null; // aposentadoria por mês
+  pensionAge: number | null;
+  rates: (string | null)[]; // rendimento acima da inflação, % ao ano: baixo, médio e alto
+  excluded: string[]; // contas de investimento que não entram na soma
+}
+// O que impede usar o plano, em palavras; null = nada. Campo por preencher não é erro.
+export function retirementProblem({ birth, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded }: RetirementPlan): string | null {
+  const age = (v: number | null) => v === null || (Number.isInteger(v) && v >= 18 && v <= 110);
+  const amount = (v: string | null) => v === null || /^\d{1,12}(\.\d{1,2})?$/.test(v);
+  if (!(birth === null || /^(19|20)\d\d-(0[1-9]|1[0-2])$/.test(birth))) return "Nascimento: use mês e ano, como 05/1980.";
+  if (!([stopAge, untilAge, pensionAge].every(age))) return "Use idades inteiras, de 18 a 110 anos.";
+  if (!(stopAge === null || untilAge === null || untilAge > stopAge)) return "O dinheiro precisa durar até uma idade maior que a de parar.";
+  if (!(amount(monthly) && amount(pension))) return "Use valores como 1.234,00.";
+  if (!((pension === null) === (pensionAge === null))) return "Preencha o valor da aposentadoria e a idade em que ela começa, ou deixe os dois vazios.";
+  if (!(rates.length === 3 && rates.every((r) => r === null || (/^\d{1,2}(\.\d{1,2})?$/.test(r) && Number(r) <= 20)))) return "Rendimento: use um número de 0 a 20, como 3,5.";
+  const filled = rates.filter((r) => r !== null).map(Number); // só para comparar
+  if (!(filled.every((r, i) => i === 0 || r > filled[i - 1]!))) return "Ponha os rendimentos do menor para o maior.";
+  if (!(excluded.every((a) => a !== "") && new Set(excluded).size === excluded.length)) return "Confira as contas que entram na soma.";
+  return null;
+}

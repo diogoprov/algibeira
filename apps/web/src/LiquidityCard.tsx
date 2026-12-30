@@ -8,7 +8,7 @@ import { bandRows, byLiquidity, liquidityRows, type LiquidityRow, type Liquidity
 import type { AccountBalance, AccountPosition } from "./netWorth";
 import { type ReserveOption, reserveOptions } from "./reserve";
 import { ReserveCard } from "./ReserveCard";
-import { lastBalanceMonth, monthSummaries, parts } from "./summary";
+import { latestInvested } from "./summary";
 import { read } from "./WealthCards";
 
 interface Loaded { options: ReserveOption[]; classes: AssetClass[]; locked: string[]; years: BudgetResponse[] }
@@ -24,11 +24,7 @@ export function LiquidityAndReserve({ version, classesVersion }: { version: unkn
       read<AccountBalance[]>("/accounts"), read<AccountPosition[]>("/positions"), read<BudgetResponse>(`/budget/${year - 1}`), read<BudgetResponse>(`/budget/${year}`),
       read<Allocation>("/allocation"), read<LiquidityTerm[]>("/liquidity"),
     ]).then(([accounts, positions, before, current, allocation, saved]) => {
-      // Em janeiro, o último saldo investido ainda é o do ano anterior.
-      const invested = [current, before].flatMap((data) => {
-        const latest = lastBalanceMonth(monthSummaries(data), 12);
-        return latest ? [parts(data, "investBalance", "name", latest.month)] : [];
-      })[0] ?? [];
+      const invested = latestInvested([before, current]);
       const locked = current.categories.filter((c) => c.kind === "investBalance" && c.locked).map((c) => c.name);
       setLoaded({ options: reserveOptions(accounts, positions, invested), classes: allocation.classes, locked, years: [before, current] });
       setTerms(saved);

@@ -65,7 +65,7 @@ para o outro, mais larga ela fica.
 |---|---|
 | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
 | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
-| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, liquidez (em quanto tempo cada investimento vira dinheiro), reserva de emergência, rentabilidade, liberdade financeira, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
+| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, liquidez (em quanto tempo cada investimento vira dinheiro), reserva de emergência, rentabilidade, liberdade financeira, quanto dá para retirar por mês a partir de uma idade e quando dá para viver de renda, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
 | Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |
 | Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço, projeção de dois anos, cenários, à vista ou parcelado |
@@ -336,3 +336,5 @@ documentos oficiais antes de declarar o Imposto de Renda.
 ## Licença
 
 [MIT](LICENSE): use, copie, modifique e distribua o código, mantendo o aviso de autoria. Sem garantia.
+
+A tabela de [`packages/core/src/lifeTable.ts`](packages/core/src/lifeTable.ts) vem de United Nations, Department of Economic and Social Affairs, Population Division (2024), [World Population Prospects 2024](https://population.un.org/wpp/), com a licença [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/): só o Brasil, arredondada.

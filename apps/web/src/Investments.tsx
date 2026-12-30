@@ -7,6 +7,7 @@ import { BalanceChart, brl, Card, ColumnChart, Donut, partsTotal, projNote, Rank
 import type { BudgetResponse } from "./grid";
 import { LiquidityAndReserve } from "./LiquidityCard";
 import { lastBalanceMonth, monthSummaries, parts } from "./summary";
+import { RetirementCard } from "./RetirementCard";
 import { FreedomCard, NetWorthCard, PositionsCard, RatesCard } from "./WealthCards";
 
 // Tela Investimentos: carteira, patrimônio, rentabilidade e aplicações do ano.
@@ -71,6 +72,7 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
       )}
       <RatesCard year={year} version={data} onRefresh={onRates} />
       <FreedomCard data={data} />
+      <RetirementCard version={data} />
       <PositionsCard version={data} />
       <FiiCard version={data} />
       {contributions.length > 0 && (

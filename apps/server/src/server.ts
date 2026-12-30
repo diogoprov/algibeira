@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
+import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type RetirementPlan, reviewSpending, similarServices, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -30,7 +30,7 @@ import {
   loadDebts,
   loadPositions,
   firstYear,
-  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadGoals, loadInflation, saveGoals, type SpendingGoal,
+  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadRetirement, RetirementError, saveRetirement, loadGoals, loadInflation, saveGoals, type SpendingGoal,
   loadRules,
   loadUpcoming,
   openInvoices,
@@ -393,6 +393,24 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           throw e;
         }
         return send(res, 200, loadReserve(db));
+      }
+      if (req.method === "GET" && req.url === "/retirement") return send(res, 200, loadRetirement(db));
+      // Calculadora de retirada: troca tudo o que foi digitado e devolve o que ficou.
+      if (req.method === "POST" && req.url === "/retirement") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        const text = (v: unknown) => v === null || typeof v === "string";
+        const number = (v: unknown) => v === null || typeof v === "number";
+        const { birth, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded } = b;
+        if (![birth, monthly, pension].every(text) || ![stopAge, untilAge, pensionAge].every(number) || !Array.isArray(rates) || !rates.every(text) || !Array.isArray(excluded) || !excluded.every((a) => typeof a === "string")) {
+          return send(res, 400, { error: "Faltou parte dos dados da retirada." });
+        }
+        try {
+          saveRetirement(db, { birth, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded } as RetirementPlan);
+        } catch (e) {
+          if (e instanceof RetirementError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadRetirement(db));
       }
       if (req.method === "GET" && req.url === "/allocation") return send(res, 200, loadAllocation(db));
       // Classes dos ativos e metas por classe: troca tudo e devolve o que ficou.

@@ -77,6 +77,7 @@ describe("cada tela abre com os valores certos", () => {
     await card("Reserva de emergência", "Despesa de um mês típico: R$ 2.600,00.");
     await card(/^Rentabilidade/, "11,57%"); // 1,01 elevado a 11
     await card("Liberdade financeira", "Fev110,002.600,004,2%"); // 11.000 × 1% ÷ 2.600
+    await card("Quanto dá para retirar", "Contas que entram na soma (1 de 1)");
     await card("Fundos imobiliários", "TEST11 na carteira100,000,0%12,00%0,80Renda + desconto"); // 12 × 1,00 ÷ 100 e 100 ÷ 125
   });
 

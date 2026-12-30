@@ -1,0 +1,81 @@
+import { ACCOUNT_CATEGORIES, CATEGORIES, type RetirementPlan } from "@finapp/core";
+import { Decimal } from "decimal.js";
+import { expect, it } from "vitest";
+import type { BudgetResponse } from "../src/grid";
+import type { AccountReturn, MonthRates } from "../src/netWorth";
+import { ageText, type Measured, measured, retirementView } from "../src/retirement";
+
+// ⚠️ DADOS FICTÍCIOS (anos 2098 e 2099), com contas que dá para conferir à mão.
+const account = (kind: string, name: string) => ({ ...ACCOUNT_CATEGORIES[0]!, id: `${kind}/${name}`, kind: kind as "investContribution", name });
+const cell = (month: number, categoryId: string, amount: string, status: "projected" | "realized" = "realized") => ({ month, categoryId, amount, currency: "BRL" as const, provenance: "import", status });
+const energia = CATEGORIES.find((c) => c.name === "Energia")!.id;
+const year = (y: number, cells: BudgetResponse["cells"]): BudgetResponse => ({ year: y, categories: [...CATEGORIES, account("investContribution", "A"), account("investContribution", "B")], plan: [], cells });
+const ret = (name: string, from: number, percents: string[], locked = false): AccountReturn => ({
+  account: name, from: "", to: "", percent: "", cdi: null, ofCdi: null, goal: null, locked, byShare: false,
+  months: percents.map((percent, i) => ({ month: `2099-${String(from + i).padStart(2, "0")}`, percent })),
+});
+const ipca = (percent: string): MonthRates[] => Array.from({ length: 12 }, (_, i) => ({ month: `2099-${String(i + 1).padStart(2, "0")}`, cdi: null, ipca: percent, usd: null }));
+
+it("aplicação medida: o que entrou menos o que saiu, pelos meses fechados do último ano", () => {
+  const before = year(2098, [cell(1, "investContribution/A", "9999"), cell(5, energia, "1"), cell(5, "investContribution/A", "600")]);
+  const now = year(2099, [cell(1, "investContribution/A", "1000"), cell(2, "investContribution/A", "-300"), cell(2, "investContribution/B", "500"), cell(3, energia, "10"), cell(4, "investContribution/A", "777", "projected"), cell(5, "investContribution/A", "9999")]);
+  // 600 (mai/98) + 1.000 + (−300 + 500) + 0 em quatro meses; maio/2099 está aberto, abril só tem previsão e jan/98 ficou fora dos 12 meses.
+  expect(measured([before, now], [], [], [], [], "2099-05-10").monthly).toEqual({ amount: new Decimal(450), months: 4 });
+  expect(measured([before, now], [], [], [], ["B"], "2099-05-10").monthly!.amount.toString()).toBe("325");
+  expect(measured([year(2099, [])], [], [], [], [], "2099-05-10")).toEqual({ monthly: null, rate: null });
+});
+
+it("rendimento medido: sem inflação, sem imposto, pesado pelo saldo", () => {
+  const invested = [{ name: "A", amount: "300" }, { name: "B", amount: "100" }, { name: "Sem taxa", amount: "900" }];
+  const twelve = (total: string) => [...Array.from({ length: 11 }, () => "0.00"), total]; // acumulado no ano
+  const returns = [ret("A", 1, twelve("20.00")), ret("B", 1, twelve("0.00"), true)];
+  // A: 20% − 15% de imposto = 17%; B: 0%, mesmo sem resgate agora. Sem inflação: (300 × 17 + 100 × 0) ÷ 400 = 12,75.
+  const r = measured([], returns, ipca("0.00"), invested, [], "2100-01-10").rate!;
+  expect([r.percent.toString(), r.months, r.accounts]).toEqual(["12.75", 12, ["A", "B"]]);
+  // Inflação de 1% ao mês = 12,68% no ano: 1,17 ÷ 1,126825 = 1,0383.
+  expect(measured([], returns, ipca("1.00"), invested, ["B"], "2100-01-10").rate!.percent.toFixed(2)).toBe("3.83");
+  expect(measured([], returns, [], invested, [], "2100-01-10").rate).toBeNull(); // falta o IPCA
+  // Perda não ganha desconto de imposto.
+  expect(measured([], [ret("A", 1, twelve("-10.00"))], ipca("0.00"), invested, [], "2100-01-10").rate!.percent.toString()).toBe("-10");
+});
+
+const plan: RetirementPlan = { birth: "2059-01", stopAge: 41, untilAge: 42, monthly: "100", pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"] };
+const none: Measured = { monthly: null, rate: null };
+const invested = [{ name: "A", amount: "1000" }, { name: "Fora", amount: "5000" }];
+const spending = { total: new Decimal(100), fixed: new Decimal(1), months: ["2098-12"] };
+const ok = (p: Partial<RetirementPlan>, known = none, on = "2099-01-10") => {
+  const v = retirementView({ ...plan, ...p }, known, invested, spending, on);
+  if (v.status !== "ok") throw new Error(JSON.stringify(v));
+  return v;
+};
+
+it("faz a conta com as idades e só com as contas marcadas", () => {
+  const v = ok({});
+  expect([v.balance.toString(), v.age, v.start, v.scenarios.map((s) => s.name)]).toEqual(["1000", 480, 492, ["Baixo", "Médio"]]);
+  // Rendimento 0: 1.000 + 12 × 100 = 2.200, em 12 meses. No mês t faltam 100 × (24 − t), e há 1.000 + 100t: t = 7.
+  expect([v.scenarios[0]!.wealth.toString(), v.scenarios[0]!.spend.toFixed(2), v.scenarios[0]!.ageSpend, v.scenarios[0]!.ageKeep]).toEqual(["2200", "183.33", 487, null]);
+  expect(ok({ stopAge: 30 }).start).toBe(480); // já passou da idade de parar: conta a partir de hoje
+  expect(ok({ pension: "100", pensionAge: 41 }).scenarios[0]).toMatchObject({ ageSpend: 481, ageKeep: 492 }); // faltam 100 × (12 − t)
+});
+
+it("campo vazio usa o medido; o digitado vale mais", () => {
+  const known: Measured = { monthly: { amount: new Decimal(50), months: 3 }, rate: { percent: new Decimal("4.5"), months: 6, accounts: ["A"] } };
+  const v = ok({ monthly: null, rates: [null, null, "6"] }, known);
+  expect([v.monthly.toString(), v.scenarios.map((s) => s.percent.toString())]).toEqual(["50", ["0", "4.5", "6"]]);
+  expect(ok({ monthly: "0", rates: [null, "2", null] }, known)).toMatchObject({ scenarios: [{ name: "Baixo" }, { name: "Médio", percent: new Decimal(2) }] });
+  expect(retirementView({ ...plan, monthly: null, rates: [null, null, null], birth: null }, none, invested, spending, "2099-01-10")).toEqual({ status: "missing", fields: ["o nascimento", "a aplicação por mês", "o rendimento médio"] });
+  // Resgatou mais do que aplicou ou perdeu da inflação: não vira aplicação nem rendimento negativo.
+  const loss: Measured = { monthly: { amount: new Decimal(-5), months: 3 }, rate: { percent: new Decimal(-1), months: 6, accounts: ["A"] } };
+  expect(retirementView({ ...plan, monthly: null, rates: [null, null, null] }, loss, invested, spending, "2099-01-10")).toMatchObject({ fields: ["a aplicação por mês", "o rendimento médio"] });
+  expect(retirementView({ ...plan, rates: ["5", null, null] }, known, invested, spending, "2099-01-10")).toMatchObject({ message: "Ponha os rendimentos do menor para o maior." });
+});
+
+it("explica o que impede a conta", () => {
+  const problem = (p: Partial<RetirementPlan>, on = "2099-01-10") => retirementView({ ...plan, ...p }, none, invested, spending, on);
+  expect(problem({ untilAge: 41 })).toMatchObject({ status: "problem", message: expect.stringContaining("maior que a de parar") });
+  expect(problem({}, "2101-01-10")).toMatchObject({ message: expect.stringContaining("maior que a de hoje") });
+  expect(problem({ birth: "2099-02" })).toMatchObject({ status: "problem" });
+  expect(retirementView(plan, none, invested, null, "2099-01-10")).toMatchObject({ scenarios: [{ ageSpend: null }, {}] }); // sem despesa para comparar
+});
+
+it("idade por extenso", () => expect([600, 601, 611].map(ageText)).toEqual(["50 anos", "50 anos e 1 mês", "50 anos e 11 meses"]));
