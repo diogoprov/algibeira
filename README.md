@@ -1,5 +1,11 @@
 # FinApp
 
+[![Estado do projeto: ativo](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
+[![Testes](https://github.com/diogoprov/algibeira/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/diogoprov/algibeira/actions/workflows/test.yml)
+[![CodeQL](https://github.com/diogoprov/algibeira/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/diogoprov/algibeira/actions/workflows/github-code-scanning/codeql)
+[![Versão](https://img.shields.io/github/v/release/diogoprov/algibeira?label=vers%C3%A3o)](https://github.com/diogoprov/algibeira/releases/latest)
+[![Licença: MIT](https://img.shields.io/github/license/diogoprov/algibeira?label=licen%C3%A7a)](LICENSE)
+
 Aplicativo de finanças pessoais para quem tem conta no Brasil. Junta faturas de cartão, extratos, orçamento anual,
 investimentos e dívidas em um só lugar, no seu computador.
 

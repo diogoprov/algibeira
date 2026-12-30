@@ -1,8 +1,10 @@
-# Compila, confere o estilo e testa cada PR, no Linux e no Windows. Os testes que leem arquivos reais são pulados aqui.
+# Compila, confere o estilo e testa cada PR e a main, no Linux e no Windows. Os testes que leem arquivos reais são pulados aqui.
 name: Testes
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
