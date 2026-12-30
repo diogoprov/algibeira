@@ -1,6 +1,6 @@
-import { CATEGORIES, findCategory } from "@finapp/core";
+import { CATEGORIES, findCategory, type UpcomingItem } from "@finapp/core";
 import { expect, it } from "vitest";
-import { expectedOf, typedBalance, upcomingYears } from "../src/upcomingData";
+import { calendarEvents, expectedOf, importReminder, typedBalance, upcomingYears } from "../src/upcomingData";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099).
 it("o que falta de cada valor: tira o que já aconteceu; mês fechado não deve nada", () => {
@@ -15,4 +15,17 @@ it("anos da lista: vira o ano em dezembro e em janeiro", () => {
 });
 it("saldo digitado: aceita zero e negativo", () => {
   expect(["1.234,56", "0", "-20,5", "− 3", "1234.5", "1.234", "", "abc", "1,234"].map(typedBalance)).toEqual(["1234.56", "0", "-20.5", "-3", "1234.5", "1234", null, null, null]);
+});
+it("calendário: só o que há para pagar de hoje em diante; mudar o dia não muda a identidade", () => {
+  const item = (over: Partial<UpcomingItem>): UpcomingItem => ({ kind: "expected", date: "2099-01-10", month: "2099-01", name: null, categoryId: "aluguel", account: null, amount: "-1234.5", balance: null, ...over });
+  const events = calendarEvents([item({}), item({ date: "2099-01-12" }), item({ amount: "50" }), item({ date: "2099-01-04" }), item({ date: null }), item({ kind: "invoice", name: "Fatura", categoryId: null })], "2099-01-05", (i) => i.name ?? "Aluguel");
+  expect(events).toEqual([
+    { uid: "expected-2099-01-aluguel", date: "2099-01-10", title: "Pagar Aluguel: R$ 1.234,50" },
+    { uid: "expected-2099-01-aluguel", date: "2099-01-12", title: "Pagar Aluguel: R$ 1.234,50" },
+    { uid: "invoice-2099-01-Fatura", date: "2099-01-10", title: "Pagar Fatura: R$ 1.234,50" },
+  ]);
+});
+it("lembrete de importar: a próxima segunda, nunca hoje", () => {
+  // 05/01/2099 é uma segunda-feira.
+  expect(["2099-01-04", "2099-01-05", "2099-01-06", "2099-01-11"].map((d) => importReminder(d).date)).toEqual(["2099-01-05", "2099-01-12", "2099-01-12", "2099-01-12"]);
 });

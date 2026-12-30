@@ -23,4 +23,5 @@ export * from "./spending.js";
 export * from "./services.js";
 export * from "./uncertainty.js";
 export * from "./upcoming.js";
+export * from "./calendar.js";
 export * from "./fii.js";

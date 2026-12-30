@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import { type AccountStart, addMonths, type DueDay, type Expected, type UpcomingInput } from "@finapp/core";
+import { type AccountStart, addMonths, type CalendarEvent, type DueDay, type Expected, formatBRL, type UpcomingInput, type UpcomingItem } from "@finapp/core";
 import type { BudgetResponse } from "./grid";
 
 // Resposta de GET /upcoming.
@@ -35,3 +35,20 @@ export function typedBalance(text: string): string | null {
   return /^-?\d+(\.\d{1,2})?$/.test(v) ? v : null;
 }
 
+
+// O que há para pagar de hoje em diante, para o calendário. Entradas ficam de fora: não pedem nenhuma ação.
+export function calendarEvents(items: readonly UpcomingItem[], on: string, nameOf: (i: UpcomingItem) => string): CalendarEvent[] {
+  return items.filter((i) => i.date !== null && i.date >= on && i.amount.startsWith("-")).map((i) => ({
+    // Pelo mês, e não pelo dia: quem muda o dia no app e exporta de novo move o evento.
+    uid: `${i.kind}-${i.month}-${i.kind === "expected" ? i.categoryId : i.name}`,
+    date: i.date!,
+    title: `Pagar ${nameOf(i)}: R$ ${formatBRL(i.amount.slice(1))}`,
+  }));
+}
+
+// Lembrete de baixar faturas e extratos: toda segunda, a partir da próxima.
+export function importReminder(on: string): CalendarEvent {
+  const day = new Date(on);
+  day.setUTCDate(day.getUTCDate() + ((8 - day.getUTCDay()) % 7 || 7));
+  return { uid: "importar-toda-semana", date: day.toISOString().slice(0, 10), title: "FinApp: baixar e importar as faturas e os extratos", weekly: true };
+}

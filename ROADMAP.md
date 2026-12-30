@@ -1,6 +1,6 @@
 # Roadmap
 
-O que vem a seguir no FinApp, em ordem. Atualizado em 29/12/2026.
+O que vem a seguir no FinApp, em ordem. Atualizado em 30/12/2026.
 
 Tamanho: **P** = um ou dois arquivos; **M** = vários arquivos e
 testes novos; **G** = várias entregas.
@@ -10,7 +10,7 @@ testes novos; **G** = várias entregas.
 - Orçamento por categoria e mês, com realizado separado de projetado.
 - Importação de faturas, extratos e posições de investimento, com prévia antes de gravar. Vários arquivos de uma vez, um por vez na tela.
 - Lista, no Início, das faturas, extratos e saldos que faltam para fechar o mês.
-- Próximos vencimentos no Início: o que entra e sai em 30 dias, com aviso do primeiro dia em que o saldo não cobre.
+- Próximos vencimentos no Início: o que entra e sai em 30 dias, com aviso do primeiro dia em que o saldo não cobre. O que há para pagar pode ir para o calendário do celular, com um lembrete semanal de importar faturas e extratos.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
 - Extratos em OFX, de qualquer banco.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
@@ -28,7 +28,6 @@ testes novos; **G** = várias entregas.
 | Item | Por quê | Tamanho |
 |---|---|---|
 | Revisão da categoria "Outros" | Junta compras que não dizem o que são | P |
-| Vencimentos no calendário do celular | Exportar um arquivo `.ics` com os próximos vencimentos dá lembretes sem precisar de um app de celular | P |
 | Aviso de assinatura que subiu de preço | O app já reconhece a cobrança mensal, mas não avisa quando o valor aumenta | P |
 | Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
 
