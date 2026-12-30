@@ -131,6 +131,14 @@ describe("servidor local", () => {
     expect((await call("127.0.0.1", "GET", "/allocation")).json).toEqual(allocation);
   });
 
+  it("reserva de emergência: guarda a escolha, explica o erro e exige o cabeçalho do app", async () => {
+    const reserve = { months: 6, sources: [{ account: "Banco F", asset: null }] };
+    expect((await call("127.0.0.1", "POST", "/reserve", reserve)).status).toBe(403);
+    expect(await call("127.0.0.1", "POST", "/reserve", reserve, APP)).toEqual({ status: 200, json: reserve });
+    for (const bad of [{}, { months: "6", sources: [] }, { months: 6, sources: [null] }, { months: 0, sources: [] }]) expect((await call("127.0.0.1", "POST", "/reserve", bad, APP)).status).toBe(400);
+    expect((await call("127.0.0.1", "GET", "/reserve")).json).toEqual(reserve);
+  });
+
   it("dívidas e bens: cria, paga, cota e apaga; explica o erro; exige o cabeçalho do app", async () => {
     const post = (path: string, body: unknown, headers = APP as Record<string, string>) => call("127.0.0.1", "POST", path, body, headers);
     const input = { name: "Teste", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 };

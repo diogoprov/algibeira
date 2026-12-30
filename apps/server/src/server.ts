@@ -30,7 +30,7 @@ import {
   loadDebts,
   loadPositions,
   firstYear,
-  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, loadGoals, loadInflation, saveGoals, type SpendingGoal,
+  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, loadReserve, type ReserveSource, ReserveError, saveReserve, loadGoals, loadInflation, saveGoals, type SpendingGoal,
   loadRules,
   loadUpcoming,
   openInvoices,
@@ -363,6 +363,22 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           throw e;
         }
         return send(res, 200, loadGoals(db));
+      }
+      if (req.method === "GET" && req.url === "/reserve") return send(res, 200, loadReserve(db));
+      // Reserva de emergência: troca a escolha inteira e devolve o que ficou.
+      if (req.method === "POST" && req.url === "/reserve") {
+        const { months, sources } = (await readJson(req)) as { months?: unknown; sources?: unknown };
+        if (!Array.isArray(sources) || (months !== null && typeof months !== "number")) return send(res, 400, { error: "Faltou a meta ou o que conta como reserva." });
+        try {
+          saveReserve(db, {
+            months,
+            sources: sources.map((s: Partial<ReserveSource> | null) => ({ account: typeof s?.account === "string" ? s.account : "", asset: s?.asset === null ? null : typeof s?.asset === "string" ? s.asset : "" })),
+          });
+        } catch (e) {
+          if (e instanceof ReserveError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadReserve(db));
       }
       if (req.method === "GET" && req.url === "/allocation") return send(res, 200, loadAllocation(db));
       // Classes dos ativos e metas por classe: troca tudo e devolve o que ficou.

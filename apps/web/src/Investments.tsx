@@ -4,6 +4,7 @@ import { AllocationCard } from "./AllocationCard";
 import { FiiCard } from "./FiiCard";
 import { BalanceChart, brl, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
 import type { BudgetResponse } from "./grid";
+import { ReserveCard } from "./ReserveCard";
 import { lastBalanceMonth, monthSummaries, parts } from "./summary";
 import { FreedomCard, NetWorthCard, PositionsCard, RatesCard } from "./WealthCards";
 
@@ -32,6 +33,7 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
         </div>
       )}
       <AllocationCard version={data} balances={latest ? parts(data, "investBalance", "name", latest.month) : []} />
+      <ReserveCard version={data} />
       {summaries.some((m) => m.balance.amount !== null) ? (
         <Card
           title="Saldo investido"
