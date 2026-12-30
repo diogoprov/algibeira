@@ -30,7 +30,7 @@ import {
   loadDebts,
   loadPositions,
   firstYear,
-  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, loadReserve, type ReserveSource, ReserveError, saveReserve, loadGoals, loadInflation, saveGoals, type SpendingGoal,
+  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadGoals, loadInflation, saveGoals, type SpendingGoal,
   loadRules,
   loadUpcoming,
   openInvoices,
@@ -363,6 +363,20 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           throw e;
         }
         return send(res, 200, loadGoals(db));
+      }
+      if (req.method === "GET" && req.url === "/liquidity") return send(res, 200, loadLiquidity(db));
+      // Prazo de cada investimento: troca a lista inteira e devolve o que ficou.
+      if (req.method === "POST" && req.url === "/liquidity") {
+        const { terms } = (await readJson(req)) as { terms?: unknown };
+        if (!Array.isArray(terms)) return send(res, 400, { error: "Faltaram os prazos." });
+        const text = (v: unknown) => (typeof v === "string" ? v : "");
+        try {
+          saveLiquidity(db, terms.map((t: Partial<LiquidityTerm> | null) => ({ account: text(t?.account), asset: text(t?.asset), term: text(t?.term) })));
+        } catch (e) {
+          if (e instanceof LiquidityError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadLiquidity(db));
       }
       if (req.method === "GET" && req.url === "/reserve") return send(res, 200, loadReserve(db));
       // Reserva de emergência: troca a escolha inteira e devolve o que ficou.

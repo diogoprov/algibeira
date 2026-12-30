@@ -1,15 +1,17 @@
+import { useState } from "react";
 import { formatBRL, MONTH_ABBR, MONTH_NAME } from "@finapp/core";
 import { Empty, type Go } from "./Empty";
 import { AllocationCard } from "./AllocationCard";
 import { FiiCard } from "./FiiCard";
 import { BalanceChart, brl, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
 import type { BudgetResponse } from "./grid";
-import { ReserveCard } from "./ReserveCard";
+import { LiquidityAndReserve } from "./LiquidityCard";
 import { lastBalanceMonth, monthSummaries, parts } from "./summary";
 import { FreedomCard, NetWorthCard, PositionsCard, RatesCard } from "./WealthCards";
 
 // Tela Investimentos: carteira, patrimônio, rentabilidade e aplicações do ano.
 export function Investments({ year, data, onRates, onGo }: { year: number; data: BudgetResponse; onRates: () => void; onGo: Go }) {
+  const [classesVersion, setClassesVersion] = useState(0); // a classe muda o prazo padrão da liquidez
   const summaries = monthSummaries(data);
   // A carteira é uma foto: mostra o último saldo do ano.
   const latest = lastBalanceMonth(summaries, 12);
@@ -32,8 +34,8 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
           </Card>
         </div>
       )}
-      <AllocationCard version={data} balances={latest ? parts(data, "investBalance", "name", latest.month) : []} />
-      <ReserveCard version={data} />
+      <AllocationCard version={data} onSaved={() => setClassesVersion((n) => n + 1)} balances={latest ? parts(data, "investBalance", "name", latest.month) : []} />
+      <LiquidityAndReserve version={data} classesVersion={classesVersion} />
       {summaries.some((m) => m.balance.amount !== null) ? (
         <Card
           title="Saldo investido"

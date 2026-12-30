@@ -131,6 +131,14 @@ describe("servidor local", () => {
     expect((await call("127.0.0.1", "GET", "/allocation")).json).toEqual(allocation);
   });
 
+  it("liquidez: guarda os prazos, explica o erro e exige o cabeçalho do app", async () => {
+    const terms = [{ account: "Corretora F", asset: "Fundo X", term: "31c" }];
+    expect((await call("127.0.0.1", "POST", "/liquidity", { terms })).status).toBe(403);
+    expect(await call("127.0.0.1", "POST", "/liquidity", { terms }, APP)).toEqual({ status: 200, json: terms });
+    for (const bad of [{}, { terms: [null] }, { terms: [{ ...terms[0], term: 31 }] }]) expect((await call("127.0.0.1", "POST", "/liquidity", bad, APP)).status).toBe(400);
+    expect((await call("127.0.0.1", "GET", "/liquidity")).json).toEqual(terms);
+  });
+
   it("reserva de emergência: guarda a escolha, explica o erro e exige o cabeçalho do app", async () => {
     const reserve = { months: 6, sources: [{ account: "Banco F", asset: null }] };
     expect((await call("127.0.0.1", "POST", "/reserve", reserve)).status).toBe(403);

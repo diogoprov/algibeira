@@ -3,20 +3,16 @@ import { formatBRL, MONTH_ABBR, today } from "@finapp/core";
 import { send, useSave } from "./api";
 import { brl } from "./figures";
 import type { BudgetResponse } from "./grid";
-import type { AccountBalance, AccountPosition } from "./netWorth";
-import { monthlySpending, type MonthlySpending, type Reserve, type ReserveOption, reserveOptions, type ReserveSource, reserveStatus, sameSource } from "./reserve";
-import { lastBalanceMonth, monthSummaries, parts } from "./summary";
+import { bandOf, type LiquidityRow, termText, WITHIN_MONTH } from "./liquidity";
+import { monthlySpending, type Reserve, type ReserveSource, reserveStatus, sameSource } from "./reserve";
 import { read } from "./WealthCards";
 
 const label = (s: ReserveSource) => (s.asset === null ? s.account : `${s.asset} (${s.account})`);
 const monthsText = (n: string) => `${n.replace(".", ",")} ${Number(n) >= 2 ? "meses" : "mês"}`;
 const short = (key: string) => `${MONTH_ABBR[Number(key.slice(5)) - 1]}/${key.slice(0, 4)}`;
 
-// Reserva de emergência: é sempre a de hoje, qualquer que seja o ano da tela.
-export function ReserveCard({ version }: { version: unknown }) {
-  const [options, setOptions] = useState<ReserveOption[] | null>(null);
-  const [spending, setSpending] = useState<MonthlySpending | null>(null);
-  const [sources, setSources] = useState<ReserveSource[]>([]);
+export function ReserveCard({ options, years, version }: { options: LiquidityRow[]; years: BudgetResponse[]; version: unknown }) {
+  const [sources, setSources] = useState<ReserveSource[] | null>(null);
   const [months, setMonths] = useState("");
   const [saved, setSaved] = useState(false);
   const { busy, error, setError, save } = useSave();
@@ -25,25 +21,14 @@ export function ReserveCard({ version }: { version: unknown }) {
     setMonths(r.months === null ? "" : String(r.months));
   };
   useEffect(() => {
-    const [now, year] = [today().slice(0, 7), Number(today().slice(0, 4))];
-    Promise.all([
-      read<Reserve>("/reserve"), read<AccountBalance[]>("/accounts"), read<AccountPosition[]>("/positions"), read<BudgetResponse>(`/budget/${year - 1}`), read<BudgetResponse>(`/budget/${year}`),
-    ]).then(([reserve, accounts, positions, before, current]) => {
-      // Em janeiro, o último saldo investido ainda é o do ano anterior.
-      const invested = [current, before].flatMap((data) => {
-        const latest = lastBalanceMonth(monthSummaries(data), 12);
-        return latest ? [parts(data, "investBalance", "name", latest.month)] : [];
-      })[0] ?? [];
-      setOptions(reserveOptions(accounts, positions, invested));
-      setSpending(monthlySpending([before, current], now));
-      show(reserve);
-    }, () => setError("Não consegui ler a reserva de emergência."));
+    read<Reserve>("/reserve").then(show, () => setError("Não consegui ler a reserva de emergência."));
   }, [version]);
-  if (!options) return error ? <p role="alert">{error}</p> : null;
-  if (options.length === 0) return null;
+  if (!sources) return error ? <p role="alert">{error}</p> : null;
 
+  const spending = monthlySpending(years, today().slice(0, 7));
   const goal = /^\d{1,3}$/.test(months.trim()) ? Number(months) : null;
   const s = reserveStatus({ months: goal, sources }, options, spending);
+  const slow = options.filter((o) => bandOf(o.term) > WITHIN_MONTH && sources.some((x) => sameSource(x, o)));
   const reached = s.gap !== null && s.gap.lte(0);
   const edit = (change: () => void) => {
     setSaved(false);
@@ -82,18 +67,20 @@ export function ReserveCard({ version }: { version: unknown }) {
           {sources.length > 0 && s.coversFixed !== null && ` Só com os custos fixos, de ${brl(spending.fixed.toFixed(2))}, a reserva dura ${monthsText(s.coversFixed)}.`}
         </p>
       ) : <p className="card-sub">Ainda não há um mês fechado, com todas as despesas realizadas, para comparar.</p>}
+      {slow.length > 0 && <p><strong>{brl(slow.reduce((sum, o) => sum.plus(o.value), slow[0]!.value.times(0)).toFixed(2))} da reserva {slow.length === 1 ? "não chega" : "não chegam"} em até um mês, ou {slow.length === 1 ? "está" : "estão"} sem prazo:</strong> {slow.map(label).join(", ")}.</p>}
       {s.missing.length > 0 && <p role="alert">Não está mais nos seus saldos e não conta: {s.missing.map(label).join(", ")}. Ao gravar, sai da lista.</p>}
       <form onSubmit={submit}>
         <details>
           <summary>O que conta como reserva ({sources.length - s.missing.length})</summary>
-          <p className="card-sub">Pense no que dá para resgatar rápido e sem perda. Previdência e investimento travado não servem para uma emergência.</p>
+          <p className="card-sub">Do mais rápido ao mais lento. Pense também no que dá para resgatar sem perda. Previdência e investimento travado não servem para uma emergência.</p>
           <div className="scroll-x">
             <table className="mini">
-              <thead><tr><th scope="col">Conta ou ativo</th><th scope="col" className="num">Valor (R$)</th></tr></thead>
+              <thead><tr><th scope="col">Conta ou ativo</th><th scope="col">Chega em</th><th scope="col" className="num">Valor (R$)</th></tr></thead>
               <tbody>
                 {options.map((o) => (
                   <tr key={JSON.stringify([o.account, o.asset])}>
                     <th scope="row"><label><input type="checkbox" checked={sources.some((x) => sameSource(x, o))} onChange={(e) => toggle(o, e.target.checked)} /> {label(o)}</label></th>
+                    <td>{termText(o.term, o.asset)}</td>
                     <td className="num">{formatBRL(o.value.toFixed(2))}</td>
                   </tr>
                 ))}
