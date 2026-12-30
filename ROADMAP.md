@@ -45,6 +45,33 @@ Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprim
 
 Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 
+## Cobertura dos testes
+
+Em 30/12/2026, o [Codecov](https://app.codecov.io/gh/diogoprov/algibeira) mostra 52%. As linhas que algum teste executa:
+
+| Parte | Linhas cobertas | Peso no total |
+|---|---|---|
+| Regras, cálculos e leitores de arquivo | 99% | 23% |
+| Banco de dados | 93% | 19% |
+| Servidor | 82% | 8% |
+| Linha de comando | 70% | 3% |
+| Telas | 24% | 48% |
+
+O Codecov dá menos que isso porque não conta a linha testada só em parte. Quase tudo o que falta está nas telas.
+
+Em ordem, com a cobertura esperada depois de cada passo (estimativa, a conferir):
+
+1. **Servidor e linha de comando:** pedidos inválidos, arquivos recusados e comandos sem teste. Não precisa de ferramenta nova. (P, 55%)
+2. **Abrir cada tela com dados fictícios** e conferir os valores principais: primeiro Início, Lançamentos, Planejar e Relatório, depois as outras. Precisa de um navegador simulado nos testes. (M, 70%)
+3. **O que grava pela tela:** importar um arquivo, editar um valor na planilha, dividir uma compra, mudar metas e dívidas. Confere também que nada é gravado antes da confirmação. (M, 80%)
+4. **Ajustar o aviso do Codecov nos PRs:** hoje ele reprova até a troca de um texto numa tela sem teste. Deve acusar só o PR que baixar a
+   cobertura total. Pode vir antes dos outros. (P)
+
+Até lá, quem mexer numa tela acrescenta o teste do que mudou.
+
+O número não é o objetivo: todo teste confere um resultado, e nenhuma parte do código sai da conta para ele subir. Com 80% dos caminhos do
+código testados, o app também atende a um critério sugerido do selo da OpenSSF.
+
 ## Fora do plano
 
 - Conexão com bancos e senhas bancárias: o app lê arquivos que você baixa.
