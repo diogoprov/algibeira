@@ -1,6 +1,6 @@
 import { Decimal } from "decimal.js";
 import { expect, it } from "vitest";
-import { independence, withdrawal } from "../src/retirement.js";
+import { independence, type RetirementPlan, retirementProblem, withdrawal } from "../src/retirement.js";
 
 // ⚠️ DADOS FICTÍCIOS, com contas que dá para conferir à mão.
 const D = (v: string | number) => new Decimal(v);
@@ -44,4 +44,18 @@ it("viver de renda mantendo o patrimônio: quando 1% do que há paga a despesa",
   // Precisa de 10.000; com 9.000 e 100 por mês: 9.190, 9.381,90, 9.575,72, 9.771,48, 9.969,19 e 10.168,88 no sexto mês.
   expect(independence({ ...base, balance: D(9000), percent: ONE, until: 600 }).keep).toBe(6);
   expect(independence({ ...base, balance: D(10001), percent: ONE, until: 600 })).toMatchObject({ keep: 0, spend: 0 });
+});
+
+it("explica o que não dá para usar no plano; campo por preencher não é erro", () => {
+  const plan: RetirementPlan = { birth: "1986-12", stopAge: 60, untilAge: 90, monthly: "500.00", pension: "1000", pensionAge: 65, rates: ["0", null, "4.5"], excluded: ["Conta F"] };
+  const bad: [Partial<RetirementPlan>, string][] = [
+    [{ birth: "1986-13" }, "Nascimento"], [{ birth: "12/1986" }, "Nascimento"], [{ stopAge: 17 }, "18 a 110"], [{ untilAge: 90.5 }, "18 a 110"], [{ untilAge: 60 }, "maior que a de parar"],
+    [{ monthly: "-1" }, "1.234,00"], [{ pension: "abc" }, "1.234,00"], [{ pension: null }, "os dois vazios"], [{ pensionAge: null }, "os dois vazios"],
+    [{ rates: ["1", "2"] }, "0 a 20"], [{ rates: ["1", "2", "20.01"] }, "0 a 20"], [{ rates: ["-1", null, null] }, "0 a 20"], [{ rates: ["3", null, "3"] }, "do menor para o maior"], [{ rates: ["9", "10", "2"] }, "do menor para o maior"],
+    [{ excluded: [""] }, "Confira"], [{ excluded: ["A", "A"] }, "Confira"],
+  ];
+  for (const [change, message] of bad) expect(retirementProblem({ ...plan, ...change })).toContain(message);
+  expect(retirementProblem(plan)).toBeNull();
+  expect(retirementProblem({ ...plan, rates: ["9", "10", null] })).toBeNull(); // compara como número, não como texto
+  expect(retirementProblem({ birth: null, stopAge: null, untilAge: null, monthly: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [] })).toBeNull();
 });
