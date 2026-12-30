@@ -21,15 +21,9 @@ testes novos; **G** = várias entregas.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
 - Testes automáticos no GitHub em cada PR, no Linux e no Windows.
 - Proteção para que outra página não abra o app dentro dela.
-- Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita.
+- Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita. Recarregar mantém a tela, o ano e o mês.
 
-## 1. Uso no dia a dia (próximo)
-
-| Item | Por quê | Tamanho |
-|---|---|---|
-| Guardar tela, ano e mês no endereço | Recarregar volta ao Início | P |
-
-## 2. Para outras pessoas usarem
+## Para outras pessoas usarem
 
 O app já abre sem Node instalado e o instalador sai em Releases, por enquanto só para Apple Silicon. Falta testá-lo em outro Mac.
 

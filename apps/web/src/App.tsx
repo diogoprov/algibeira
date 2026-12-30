@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { type Address, fromHash, toHash } from "./address";
 import { BackupNotice } from "./BackupNotice";
 import { Debts } from "./Debts";
 import { addMonths, formatBRL, MONTH_ABBR, projectionYears, today } from "@finapp/core";
@@ -31,19 +32,24 @@ const MENU: [string, [IconName, string][]][] = [
 ];
 const TITLE = Object.fromEntries(MENU.flatMap(([, items]) => items)) as Record<IconName, string>;
 
+const HOME: Address<IconName> = { view: "inicio", year: THIS_YEAR, month: null };
+
 export function App() {
-  const [view, setView] = useState<IconName>("inicio");
+  const [initial] = useState(() => fromHash(location.hash, Object.keys(TITLE) as IconName[], HOME, LAST_YEAR));
+  const [view, setView] = useState(initial.view);
   const [target, setTarget] = useState<Goto | null>(null); // de onde o Início mandou: a fila de revisão ou as metas
   const [menuOpen, setMenuOpen] = useState(false); // só em janela estreita
   const [reload, setReload] = useState(0); // muda depois de gravar algo: recarrega os dados
   const onChanged = useCallback(() => setReload((n) => n + 1), []);
-  const [year, setYear] = useState(THIS_YEAR);
-  const [picked, setPicked] = useState<number | null>(null); // mês escolhido; null = o padrão do ano
+  const [year, setYear] = useState(initial.year);
+  const [picked, setPicked] = useState(initial.month); // mês escolhido; null = o padrão do ano
   const [data, setData] = useState<YearData | null>(null);
   const [firstYear, setFirstYear] = useState(THIS_YEAR);
   const [editing, setEditing] = useState<{ year: number; categoryId: string; month: number } | null>(null); // célula aberta na Planilha
   const [ready, setReady] = useState(false); // as outras telas precisam da lista de categorias
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => history.replaceState(null, "", toHash({ view, year, month: picked }, HOME) || location.pathname), [view, year, picked]);
 
   useEffect(() => {
     let active = true; // resposta de um ano já trocado não pode aparecer sob o botão do outro
