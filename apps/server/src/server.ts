@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, withPayment, withQuote } from "@finapp/core";
+import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, reviewSpending, similarServices, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -19,7 +19,6 @@ import {
   importInvoice,
   importPosition,
   importStatement,
-  isTypedAmount,
   listInbox,
   listInstitutions,
   loadCategories,
@@ -56,6 +55,8 @@ import {
   setManualCell,
   setMonthChecked,
   setTransactionCategory,
+  setTransactionParts,
+  TransactionError,
   shortPath,
   type StoredRule,
   UnconfirmedError,
@@ -107,6 +108,8 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
 }
+
+const partJson = (p: TransactionPart) => ({ categoryId: p.categoryId, amount: p.amount.amount.toString() });
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -183,7 +186,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         return send(
           res,
           200,
-          loadTransactions(db).map((t) => ({ ...t, amount: t.amount.amount.toString(), currency: t.amount.currency })),
+          loadTransactions(db).map((t) => ({ ...t, amount: t.amount.amount.toString(), currency: t.amount.currency, parts: t.parts.map(partJson) })),
         );
       }
       if (req.method === "GET" && req.url === "/categories") return send(res, 200, loadCategories(db));
@@ -258,8 +261,24 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id): id is number => Number.isInteger(id)) || (typeof categoryId !== "string" && categoryId !== null)) {
           return send(res, 400, { error: "ids e categoryId são obrigatórios" });
         }
-        setTransactionCategory(db, ids, categoryId);
+        try {
+          setTransactionCategory(db, ids, categoryId);
+        } catch (e) {
+          if (e instanceof TransactionError) return send(res, 400, { error: e.message });
+          throw e;
+        }
         return send(res, 200, { ok: true });
+      }
+      if (req.method === "POST" && req.url === "/transactions/parts") {
+        const { id, parts } = (await readJson(req)) as { id?: unknown; parts?: unknown };
+        const isPart = (p: { categoryId?: unknown; amount?: unknown } | null) => typeof p?.categoryId === "string" && typeof p.amount === "string";
+        if (!Number.isInteger(id) || !Array.isArray(parts) || !parts.every(isPart)) return send(res, 400, { error: "id e parts são obrigatórios" });
+        try {
+          return send(res, 200, setTransactionParts(db, id as number, parts as { categoryId: string; amount: string }[]).map(partJson));
+        } catch (e) {
+          if (e instanceof TransactionError) return send(res, 400, { error: e.message });
+          throw e;
+        }
       }
       if (req.method === "GET" && req.url === "/accounts") {
         return send(res, 200, accountBalances(db).map((b) => ({ ...b, amount: b.amount.amount.toString() })));

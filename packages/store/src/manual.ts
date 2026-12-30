@@ -1,11 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
-import { type BudgetCell, cellKey, money } from "@finapp/core";
+import { type BudgetCell, cellKey, isTypedAmount, money, typedDecimal } from "@finapp/core";
 import { loadCells } from "./budget.js";
 import { loadCategories } from "./categories.js";
 import { lastClosedMonth } from "./closedMonth.js";
-
-// Aceita 1234, 1234,00 e 1.234,00. "1.234" é recusado: tanto pode ser 1234 quanto 1,234.
-export const isTypedAmount = (text: string) => /^-?(\d+([.,]\d{1,2})?|\d{1,3}(\.\d{3})+,\d{2})$/.test(text);
 
 // Valor digitado pelo usuário: vence qualquer importação, passada ou futura (provenance = manual).
 // Em categoria de despesa, é a parte paga pela conta; as compras de cartão continuam somando.
@@ -20,7 +17,6 @@ export function setManualCell(
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(input.month);
   if (!m) throw new Error("mês inválido: use AAAA-MM");
   if (!isTypedAmount(input.amount)) throw new Error("valor inválido: use, por exemplo, 1.234,00");
-  const decimal = input.amount.includes(",") ? input.amount.replaceAll(".", "").replace(",", ".") : input.amount;
 
   const [year, month] = [Number(m[1]), Number(m[2])];
   const closed = lastClosedMonth(now);
@@ -28,7 +24,7 @@ export function setManualCell(
   const monthsAfterClosed = (year - closed.year) * 12 + month - closed.month;
   const isClosed = monthsAfterClosed <= (hits[0]!.kind === "investBalance" ? 1 : 0);
   const cell: BudgetCell = {
-    year, month, categoryId: hits[0]!.id, amount: money(decimal, "BRL"),
+    year, month, categoryId: hits[0]!.id, amount: money(typedDecimal(input.amount), "BRL"),
     provenance: "manual", status: isClosed ? "realized" : "projected",
   };
   const previous = loadCells(db).get(cellKey(cell)) ?? null;

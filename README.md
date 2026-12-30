@@ -57,7 +57,7 @@ para o outro, mais larga ela fica.
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
 | Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |
 | Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal e de cobrança em dobro, projeção de dois anos, cenários, à vista ou parcelado |
-| Lançamentos | Compras do cartão: buscar, filtrar e corrigir a categoria |
+| Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
 | Extratos | Liga cada lançamento da conta ao valor que já está no orçamento |
 | Ajustes | Criar, renomear e esconder categorias e contas de investimento; dizer o que é custo fixo, o que aceita corte e o que entra no IR; dar uma meta de rentabilidade a cada conta; digitar o saldo do mês de uma conta |
 | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |

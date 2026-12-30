@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { Decimal } from "decimal.js";
 import { formatBRL, MONTH_ABBR } from "@finapp/core";
 import { Empty, type Go } from "./Empty";
 import { allCategories, categoryById, CategoryOptions, groupedOptions } from "./categoryList";
 import { send, useSave } from "./api";
-import { byDay, byName, cashMonths, type Filter, filterTransactions, formatDate, isRefund, longDate, NO_FILTER, reviewReason, totalBRL, type Txn } from "./transactionList";
+import { byDay, byName, cashMonths, type Filter, filterTransactions, formatDate, isRefund, longDate, NO_FILTER, remainder, reviewReason, shares, totalBRL, type Txn } from "./transactionList";
 
 // Tela Lançamentos: compras do cartão e Pix por dia, com busca, filtros e correção de categoria. A fila
 // de revisão junta os de mesmo nome. A correção é gravada na hora e dá para desfazer; a categoria da
-// fonte continua guardada no banco.
+// fonte continua guardada no banco. Compra mista pode ser dividida entre categorias; o valor da fatura não muda.
 
 const monthLabel = (m: string) => `${MONTH_ABBR[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}`;
 
@@ -15,7 +16,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
   const [list, setList] = useState<Txn[] | null>(null);
   const [failed, setFailed] = useState(false);
   // O último gravado, como estava antes, para desfazer.
-  const [last, setLast] = useState<{ text: string; before: Txn[] } | null>(null);
+  const [last, setLast] = useState<{ text: string; undo: () => void } | null>(null);
   const { busy, error, save: run } = useSave();
   const [filter, setFilter] = useState<Filter>({ ...NO_FILTER, onlyReview: review });
   const set = (patch: Partial<Filter>) => setFilter((f) => ({ ...f, ...patch }));
@@ -34,7 +35,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       await send("/transactions/category", { ids: txns.map((t) => t.id), categoryId });
       replace(txns.map((t) => ({ ...t, categoryId, reviewed: true })));
       const what = txns.length === 1 ? txns[0]!.description : `${txns.length} lançamentos de ${txns[0]!.description}`;
-      setLast({ text: `Gravado: ${what} em ${categoryById(categoryId)?.name}.`, before: txns });
+      setLast({ text: `Gravado: ${what} em ${categoryById(categoryId)?.name}.`, undo: () => undo(txns) });
       onChanged();
     });
   // Quem é gravado junto vem da fila, então todos estavam no mesmo estado.
@@ -43,6 +44,20 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       await send("/transactions/category", { ids: before.map((t) => t.id), categoryId: before[0]!.reviewed ? before[0]!.categoryId : null });
       replace(before);
       setLast(null);
+      onChanged();
+    });
+
+  const split: Split = (t, parts, onDone) =>
+    void run(async () => {
+      setLast(null);
+      const saved = (await send("/transactions/parts", { id: t.id, parts })) as Txn["parts"];
+      replace([{ ...t, parts: saved }]);
+      const before = shares(t).slice(1).map((p) => ({ categoryId: p.categoryId, amount: formatBRL(new Decimal(p.amount).abs()) }));
+      setLast({
+        text: saved.length === 0 ? `${t.description} voltou a ficar inteiro em ${categoryById(t.categoryId)?.name}.` : `Dividido: ${t.description} em ${saved.length + 1} categorias.`,
+        undo: () => split({ ...t, parts: saved }, before, () => setLast(null)),
+      });
+      onDone();
       onChanged();
     });
 
@@ -56,7 +71,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
     );
   }
 
-  const { total, foreign } = totalBRL(shown);
+  const { total, foreign } = totalBRL(shown, filter.categoryId);
   const filtered = JSON.stringify({ ...filter, onlyReview: false }) !== JSON.stringify(NO_FILTER);
 
   return (
@@ -118,13 +133,13 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       {shown.length === 0 ? (
         <p className="muted">{filter.onlyReview && !filtered ? "Nada para revisar." : "Nenhum lançamento com esses filtros."}</p>
       ) : (
-        filter.onlyReview ? <Queue list={shown} save={save} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} save={save} busy={busy} />
+        filter.onlyReview ? <Queue list={shown} save={save} split={split} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} busy={busy} />
       )}
       {/* Preso embaixo da janela: quem rolou a lista também vê, e pode desfazer. */}
       {(error || last) && (
         <div className="toast" role={error ? "alert" : "status"}>
           {error ?? last!.text}
-          {!error && <button className="link" disabled={busy} onClick={() => undo(last!.before)}>Desfazer</button>}
+          {!error && <button className="link" disabled={busy} onClick={() => last!.undo()}>Desfazer</button>}
         </div>
       )}
       <footer>Valor negativo = estorno ou desconto: numa categoria de despesa, abate o gasto; numa de receita, soma na renda. O mês do Início e da Planilha é o da saída da conta, não o da compra.</footer>
@@ -133,21 +148,22 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
 }
 
 type Save = (txns: Txn[], categoryId: string) => void;
-interface Saving { save: Save; busy: boolean }
+type Split = (t: Txn, parts: { categoryId: string; amount: string }[], onDone: () => void) => void;
+interface Saving { save: Save; split: Split; busy: boolean }
 
-function Total({ txns }: { txns: Txn[] }) {
-  const { total, foreign } = totalBRL(txns);
+function Total({ txns, categoryId }: { txns: Txn[]; categoryId?: string }) {
+  const { total, foreign } = totalBRL(txns, categoryId);
   return <span className="num">{foreign < txns.length && `R$ ${formatBRL(total)}`}{foreign > 0 && ` (${foreign} em dólar)`}</span>;
 }
 
 // Os dias mais recentes primeiro; o resto sob pedido, porque centenas de linhas deixam a busca lenta.
 const DAYS = 30;
-function Days({ list, save, busy }: { list: Txn[] } & Saving) {
+function Days({ list, ...rest }: { list: Txn[]; categoryId: string } & Saving) {
   const [count, setCount] = useState(DAYS);
   const days = byDay(list);
   return (
     <>
-      {days.slice(0, count).map((d) => <Day key={d.date} {...d} save={save} busy={busy} />)}
+      {days.slice(0, count).map((d) => <Day key={d.date} {...d} {...rest} />)}
       {days.length > count && (
         <div className="actions">
           <button onClick={() => setCount(count + DAYS)}>Mostrar mais dias</button>
@@ -158,21 +174,21 @@ function Days({ list, save, busy }: { list: Txn[] } & Saving) {
   );
 }
 
-function Day({ date, txns, save, busy }: { date: string; txns: Txn[] } & Saving) {
+function Day({ date, txns, categoryId, ...saving }: { date: string; txns: Txn[]; categoryId: string } & Saving) {
   return (
     <section className="card day">
-      <h2><span>{longDate(date)}</span>{txns.length > 1 && <Total txns={txns} />}</h2>
-      <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} busy={busy} />)}</ul>
+      <h2><span>{longDate(date)}</span>{txns.length > 1 && <Total txns={txns} categoryId={categoryId} />}</h2>
+      <ul>{txns.map((t) => <Row key={t.id} t={t} {...saving} />)}</ul>
     </section>
   );
 }
 
 // Primeiro o que dá para resolver aqui: a categoria. Sem fatura, só a importação resolve.
-function Queue({ list, save, busy }: { list: Txn[] } & Saving) {
+function Queue({ list, save, split, busy }: { list: Txn[] } & Saving) {
   const groups = byName(list.filter((t) => reviewReason(t) === "category"));
   const single = groups.filter((g) => g.txns.length === 1).flatMap((g) => g.txns);
   const noInvoice = list.filter((t) => reviewReason(t) === "invoice");
-  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} busy={busy} dated keep={keep} />)}</ul>;
+  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} busy={busy} dated keep={keep} />)}</ul>;
   return (
     <>
       {groups.length > 0 && <p className="muted small">Estes estão em “Outros”. Escolha a categoria certa ou mantenha em Outros: nos dois casos, saem da fila.</p>}
@@ -199,7 +215,7 @@ function Queue({ list, save, busy }: { list: Txn[] } & Saving) {
 }
 
 // Uma escolha para todos os de mesmo nome. Tem botão, para não mudar dezenas com um clique na lista.
-function Together({ txns, save, busy }: { txns: Txn[] } & Saving) {
+function Together({ txns, save, busy }: { txns: Txn[] } & Omit<Saving, "split">) {
   const [categoryId, setCategoryId] = useState("");
   return (
     <div className="actions together">
@@ -214,7 +230,9 @@ function Together({ txns, save, busy }: { txns: Txn[] } & Saving) {
   );
 }
 
-function Row({ t, save, busy, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
+function Row({ t, save, split, busy, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
+  const [splitting, setSplitting] = useState(false);
+  const symbol = t.currency === "USD" ? "US$" : "R$";
   const details = [
     dated && formatDate(t.date),
     t.installment && `parcela ${t.installment.n} de ${t.installment.of}`,
@@ -226,6 +244,7 @@ function Row({ t, save, busy, dated = false, keep = false }: { t: Txn; dated?: b
       <span className="txn-text">
         <span className="txn-name">{t.description}</span>
         <span className="txn-details">{details.filter(Boolean).join(" · ")}</span>
+        {t.parts.length > 0 && <span className="txn-details">Dividido: {shares(t).map((s) => `${categoryById(s.categoryId)?.name ?? s.categoryId} ${symbol} ${formatBRL(s.amount)}`).join(" + ")}</span>}
       </span>
       <span className="txn-category">
         <select aria-label={`Categoria de ${t.description}`} disabled={busy} value={t.categoryId} onChange={(e) => save([t], e.target.value)}>
@@ -233,8 +252,51 @@ function Row({ t, save, busy, dated = false, keep = false }: { t: Txn; dated?: b
           <CategoryOptions kind="expense" keep={t.categoryId} />
         </select>
         {keep && <button className="link" disabled={busy} onClick={() => save([t], t.categoryId)}>manter</button>}
+        {/* Sem fatura, o valor ainda pode mudar. */}
+        {t.cashDate !== null && <button className="link" disabled={busy} aria-expanded={splitting} aria-label={`Dividir ${t.description}`} onClick={() => setSplitting(!splitting)}>dividir</button>}
       </span>
-      <span className="txn-value">{t.currency === "USD" ? "US$" : "R$"} {formatBRL(t.amount)}</span>
+      <span className="txn-value">{symbol} {formatBRL(t.amount)}</span>
+      {splitting && <SplitForm t={t} symbol={symbol} split={split} busy={busy} onClose={() => setSplitting(false)} />}
     </li>
+  );
+}
+
+// O usuário digita só o que sai para outra categoria; o resto é a diferença, então a soma sempre fecha.
+function SplitForm({ t, symbol, split, busy, onClose }: { t: Txn; symbol: string; split: Split; busy: boolean; onClose: () => void }) {
+  const [parts, setParts] = useState(
+    t.parts.length > 0 ? t.parts.map((p) => ({ categoryId: p.categoryId, amount: formatBRL(new Decimal(p.amount).abs()) })) : [{ categoryId: "", amount: "" }],
+  );
+  const change = (i: number, patch: Partial<(typeof parts)[number]>) => setParts(parts.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  const rest = remainder(t, parts.map((p) => p.amount));
+  const typed = parts.every((p) => p.amount !== "");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    split(t, parts, onClose);
+  };
+  return (
+    <form className="split filters wrap" onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && onClose()} aria-label={`Dividir ${t.description}`}>
+      {parts.map((p, i) => (
+        <span className="split-part" key={i}>
+          <select required aria-label={`Categoria da parte ${i + 1}`} value={p.categoryId} onChange={(e) => change(i, { categoryId: e.target.value })}>
+            <option value="">escolha a categoria</option>
+            {isRefund(t) && <CategoryOptions kind="income" keep={p.categoryId} />}
+            <CategoryOptions kind="expense" keep={p.categoryId} />
+          </select>
+          <label>{symbol} <input required aria-label={`Valor da parte ${i + 1}`} inputMode="decimal" size={9} placeholder="12,34" value={p.amount} onChange={(e) => change(i, { amount: e.target.value.trim() })} /></label>
+          {parts.length > 1 && <button type="button" onClick={() => setParts(parts.filter((_, j) => j !== i))}>tirar</button>}
+        </span>
+      ))}
+      <button type="button" onClick={() => setParts([...parts, { categoryId: "", amount: "" }])}>mais uma parte</button>
+      <span className="split-rest" role="status">
+        {rest !== null
+          ? `Ficam ${symbol} ${formatBRL(rest)} em ${categoryById(t.categoryId)?.name}.`
+          : typed
+            ? `Use valores como 1.234,00 que somem menos de ${symbol} ${formatBRL(new Decimal(t.amount).abs())}.`
+            : `Digite só o que sai de ${categoryById(t.categoryId)?.name}; o resto fica lá.`}
+      </span>
+      <button className="primary" disabled={busy || rest === null}>Gravar divisão</button>
+      {t.parts.length > 0 && <button type="button" disabled={busy} onClick={() => split(t, [], onClose)}>Juntar de novo</button>}
+      <button type="button" onClick={onClose}>Cancelar</button>
+    </form>
   );
 }

@@ -1,13 +1,13 @@
 import { findCategory } from "@finapp/core";
 import { describe, expect, it } from "vitest";
-import { byDay, byName, cashMonths, filterTransactions, longDate, NO_FILTER, reviewReason, totalBRL, type Txn } from "../src/transactionList";
+import { byDay, byName, cashMonths, filterTransactions, longDate, NO_FILTER, remainder, reviewReason, shares, totalBRL, type Txn } from "../src/transactionList";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099).
 const outros = findCategory("expense", "Outros").id;
 const academia = findCategory("expense", "Academia").id;
 const t = (id: number, over: Partial<Txn> = {}): Txn => ({
   id, account: "Cartão A", date: "2099-01-05", cashDate: "2099-02-10", amount: "10", currency: "BRL",
-  description: "Loja", categoryId: academia, installment: null, reviewed: false, ...over,
+  description: "Loja", categoryId: academia, installment: null, reviewed: false, parts: [], ...over,
 });
 const ids = (list: Txn[]) => list.map((x) => x.id);
 
@@ -57,5 +57,22 @@ describe("filtros", () => {
   });
   it("o total soma só o que está em reais", () => {
     expect(totalBRL([t(1, { amount: "0.1" }), t(2, { amount: "0.2" }), t(3, { amount: "5", currency: "USD" })])).toEqual({ total: "0.3", foreign: 1 });
+  });
+});
+
+describe("compra dividida", () => {
+  const split = t(1, { amount: "100.01", parts: [{ categoryId: outros, amount: "33.34" }] });
+  it("cada categoria tem a sua parte; o filtro acha pelas duas e soma só a da categoria", () => {
+    expect(shares(split)).toEqual([{ categoryId: academia, amount: "66.67" }, { categoryId: outros, amount: "33.34" }]);
+    expect(ids(filterTransactions([split, t(2)], { ...NO_FILTER, categoryId: outros }))).toEqual([1]);
+    expect(ids(filterTransactions([split, t(2)], { ...NO_FILTER, search: "outros" }))).toEqual([1]);
+    expect(totalBRL([split], outros).total).toBe("33.34");
+    expect(totalBRL([split, t(2)], academia).total).toBe("76.67");
+    expect(totalBRL([split]).total).toBe("100.01");
+  });
+  it("o resto é a diferença; valor inválido, zero ou que não deixa resto não serve", () => {
+    expect(remainder(split, ["1,01", "9"])).toBe("90");
+    expect(remainder(t(1, { amount: "-30" }), ["10"])).toBe("20");
+    for (const bad of [["100,01"], ["200"], ["0"], ["-1"], [""], ["1.000"]]) expect(remainder(split, bad)).toBeNull();
   });
 });

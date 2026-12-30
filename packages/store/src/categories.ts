@@ -54,7 +54,7 @@ export function loadCategories(db: DatabaseSync): Category[] {
   const have = new Set(own.map((c) => c.id));
   const used = new Set(
     (db.prepare(
-      `SELECT category_id AS id FROM budget_cell UNION SELECT category_id FROM plan_cell UNION SELECT category_id FROM txn
+      `SELECT category_id AS id FROM budget_cell UNION SELECT category_id FROM plan_cell UNION SELECT category_id FROM txn UNION SELECT category_id FROM txn_part
        UNION SELECT category_id FROM statement_line WHERE category_id IS NOT NULL UNION SELECT category_id FROM recurring_rule
        UNION SELECT 'investBalance/${ACCOUNT_GROUP}/' || account FROM holding`,
     ).all() as { id: string }[]).flatMap((r) => (FILE_ACCOUNTS.includes(accountName(r.id) ?? "") ? accountIds(accountName(r.id)!) : r.id)), // conta de extrato vem inteira

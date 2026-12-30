@@ -1,4 +1,4 @@
-import { type BudgetCell, itemizedMonths, money, project, type ProjectedMonth, projectionBand, projectionYears, type ReviewTransaction, today, variableTotals } from "@finapp/core";
+import { type BudgetCell, itemizedMonths, money, project, type ProjectedMonth, projectionBand, projectionYears, type ReviewTransaction, today, type TransactionPart, variableTotals } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { budgetCells, type ExpectedInflation, inflationByYear } from "./annualReport";
 import type { StoredRule } from "./Expected";
@@ -10,10 +10,11 @@ import { read } from "./WealthCards";
 export const YEARS = projectionYears(today().slice(0, 7));
 export const [FROM, TO] = [`${YEARS[0]}-01`, `${YEARS[1]}-12`];
 
+export type SplitTransaction = ReviewTransaction & { readonly parts: readonly TransactionPart[] };
 export interface PlanData {
   cells: BudgetCell[];
   rules: StoredRule[];
-  txns: ReviewTransaction[];
+  txns: SplitTransaction[];
   inflation: ExpectedInflation[];
 }
 
@@ -21,11 +22,11 @@ export async function loadPlan(): Promise<PlanData> {
   // Além dos anos projetados, os meses recentes, para a média dos gastos.
   const year = Number(today().slice(0, 4));
   const years = [...new Set([year - 1, year, ...YEARS])];
-  type Row = Omit<ReviewTransaction, "amount"> & { amount: string; currency: "BRL" | "USD" };
+  type Row = Omit<ReviewTransaction, "amount"> & { amount: string; currency: "BRL" | "USD"; parts: { categoryId: string; amount: string }[] };
   const [budgets, rules, rows, inflation] = await Promise.all([
     Promise.all(years.map((y) => read<BudgetResponse>(`/budget/${y}`))), read<StoredRule[]>("/rules"), read<Row[]>("/transactions"), read<ExpectedInflation[]>("/inflation"),
   ]);
-  return { cells: budgets.flatMap(budgetCells), rules, txns: rows.map((t) => ({ ...t, amount: money(t.amount, t.currency) })), inflation };
+  return { cells: budgets.flatMap(budgetCells), rules, txns: rows.map((t) => ({ ...t, amount: money(t.amount, t.currency), parts: t.parts.map((p) => ({ ...p, amount: money(p.amount, t.currency) })) })), inflation };
 }
 
 // Quanto deve sobrar por mês nos próximos 12 meses abertos, depois de todos os gastos esperados.

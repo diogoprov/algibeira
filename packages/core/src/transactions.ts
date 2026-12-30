@@ -1,5 +1,5 @@
 import { type BudgetCell, cellKey } from "./budget.js";
-import { add, type Money } from "./money.js";
+import { add, type Money, sum } from "./money.js";
 
 // Lançamento individual. Datas em AAAA-MM-DD, sem fuso.
 export interface Transaction {
@@ -10,6 +10,20 @@ export interface Transaction {
   readonly description: string;
   readonly categoryId: string;
   readonly installment: { readonly n: number; readonly of: number } | null;
+}
+
+// Pedaço de uma compra mista que foi para outra categoria. O sinal é o do lançamento.
+export interface TransactionPart {
+  readonly categoryId: string;
+  readonly amount: Money;
+}
+
+// O lançamento dividido vira um por categoria: as partes e o resto, que fica na categoria dele. Como o resto é a
+// diferença, a soma é sempre o valor da fatura.
+export function splitParts<T extends Transaction & { readonly parts: readonly TransactionPart[] }>(t: T): T[] {
+  if (t.parts.length === 0) return [t];
+  const moved = sum(t.parts.map((p) => p.amount), t.amount.currency).amount;
+  return [{ ...t, amount: { ...t.amount, amount: t.amount.amount.minus(moved) }, parts: [] }, ...t.parts.map((p) => ({ ...t, ...p, parts: [] }))];
 }
 
 // Chaves de dedupe: conta, data, valor, descrição normalizada, parcela e ordem de

@@ -30,6 +30,11 @@ export function sum(items: readonly Money[], currency: Currency): Money {
   return items.reduce((acc, m) => add(acc, m), money("0", currency));
 }
 
+// Aceita 1234, 1234,00 e 1.234,00. "1.234" é recusado: tanto pode ser 1234 quanto 1,234.
+export const isTypedAmount = (text: string) => /^-?(\d+([.,]\d{1,2})?|\d{1,3}(\.\d{3})+,\d{2})$/.test(text);
+// "1.234,56" → "1234.56". Só para texto que passou por isTypedAmount.
+export const typedDecimal = (text: string) => (text.includes(",") ? text.replaceAll(".", "").replace(",", ".") : text);
+
 // Texto pt-BR com 2 casas, sem passar por float: "-1234.567" → "-1.234,57" (meio arredonda para cima).
 export function formatBRL(amount: string | Decimal): string {
   const fixed = new Decimal(amount).toFixed(2, Decimal.ROUND_HALF_UP);

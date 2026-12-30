@@ -215,7 +215,7 @@ describe("lançamentos", () => {
     const list = (await call("127.0.0.1", "GET", "/transactions")).json as { id: number }[];
     expect(list).toEqual([{
       id: 1, account: "Cartão", date: "2098-01-05", cashDate: "2098-02-10", amount: "10.5", currency: "BRL",
-      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false,
+      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false, parts: [],
     }]);
     const path = "/transactions/category";
     const ids = [list[0]!.id];
@@ -227,6 +227,18 @@ describe("lançamentos", () => {
     expect(((await call("127.0.0.1", "GET", "/budget/2098")).json as { cells: unknown[] }).cells).toMatchObject([{ month: 2, categoryId: academia, amount: "10.5" }]);
     expect((await call("127.0.0.1", "POST", path, { ids, categoryId: null }, APP)).status).toBe(200); // desfazer
     expect((await call("127.0.0.1", "GET", "/transactions")).json).toMatchObject([{ categoryId: outros, reviewed: false }]);
+
+    // Dividir: a parte sai, o resto fica; lista vazia junta de novo.
+    const split = (body: unknown, headers = APP) => call("127.0.0.1", "POST", "/transactions/parts", body, headers);
+    const parts = [{ categoryId: academia, amount: "4,25" }];
+    expect((await call("127.0.0.1", "POST", "/transactions/parts", { id: ids[0], parts })).status).toBe(403);
+    for (const bad of [{ parts }, { id: ids[0] }, { id: ids[0], parts: [{ categoryId: academia, amount: 4 }] }, { id: ids[0], parts: [null] }]) expect((await split(bad)).status).toBe(400);
+    expect(await split({ id: ids[0], parts: [{ categoryId: academia, amount: "10,50" }] })).toMatchObject({ status: 400, json: { error: expect.stringMatching(/menos que o valor/) } });
+    expect(await split({ id: ids[0], parts })).toMatchObject({ status: 200, json: [{ categoryId: academia, amount: "4.25" }] });
+    expect((await call("127.0.0.1", "GET", "/transactions")).json).toMatchObject([{ amount: "10.5", parts: [{ categoryId: academia, amount: "4.25" }] }]);
+    expect((((await call("127.0.0.1", "GET", "/budget/2098")).json as { cells: { categoryId: string; amount: string }[] }).cells).map((c) => [c.categoryId, c.amount]).sort())
+      .toEqual([[academia, "4.25"], [outros, "6.25"]].sort());
+    expect(await split({ id: ids[0], parts: [] })).toMatchObject({ status: 200, json: [] });
   });
 
   it("fatura do banco: prévia, gravação e erro claro", async () => {

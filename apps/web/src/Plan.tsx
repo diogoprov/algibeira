@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
 import {
-  addMonths, type BudgetCell, categorySpending, compareInstalments, formatBRL, itemizedMonths, MONTH_ABBR, project, type ProjectedMonth, projectionBand, type RecurringRule, repeatedCharges, reviewSpending, type ReviewTransaction, today, unusualMonths, variableTotals,
+  addMonths, type BudgetCell, categorySpending, compareInstalments, formatBRL, itemizedMonths, MONTH_ABBR, project, type ProjectedMonth, projectionBand, type RecurringRule, repeatedCharges, reviewSpending, splitParts, today, unusualMonths, variableTotals,
 } from "@finapp/core";
 import { type ExpectedInflation, inflationByYear } from "./annualReport";
 import { send, useSave } from "./api";
@@ -12,7 +12,7 @@ import { Fold } from "./Fold";
 import { GoalsForm } from "./GoalsForm";
 import { MonthSelect } from "./MonthSelect";
 import type { MonthRates } from "./netWorth";
-import { FROM, loadPlan, type PlanData, TO, YEARS } from "./projection";
+import { FROM, loadPlan, type PlanData, type SplitTransaction, TO, YEARS } from "./projection";
 import { type Drop, Spending } from "./Spending";
 import { read } from "./WealthCards";
 
@@ -27,7 +27,7 @@ const percentTyped = (text: string) => {
 };
 
 function Projection({ cells, rules, txns, expected, onInflation }: {
-  cells: BudgetCell[]; rules: RecurringRule[]; txns: ReviewTransaction[]; expected: ExpectedInflation[]; onInflation: (list: ExpectedInflation[]) => void;
+  cells: BudgetCell[]; rules: RecurringRule[]; txns: SplitTransaction[]; expected: ExpectedInflation[]; onInflation: (list: ExpectedInflation[]) => void;
 }) {
   const current = today().slice(0, 7);
   const start = FROM > current ? FROM : addMonths(current, 1); // primeiro mês em que um cenário ainda muda algo
@@ -185,7 +185,7 @@ function Projection({ cells, rules, txns, expected, onInflation }: {
       </Fold>
       <Spending
         review={reviewSpending(txns, today())}
-        unusual={unusualMonths(txns, cells, months)}
+        unusual={unusualMonths(txns.flatMap(splitParts), cells, months)}
         repeated={repeatedCharges(txns)}
         spending={categorySpending(cells, months)}
         months={months}

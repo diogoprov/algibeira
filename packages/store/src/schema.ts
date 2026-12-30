@@ -89,6 +89,14 @@ export function openStore(path: string): DatabaseSync {
       import_batch_id   INTEGER NOT NULL REFERENCES import_batch(id)
     ) STRICT;
 
+    -- Pedaços de uma compra mista que o usuário pôs em outra categoria. O resto fica na categoria do lançamento.
+    CREATE TABLE IF NOT EXISTS txn_part (
+      txn_id      INTEGER NOT NULL REFERENCES txn(id) ON DELETE CASCADE,
+      category_id TEXT NOT NULL,
+      amount      TEXT NOT NULL,  -- mesmo sinal e moeda do lançamento
+      PRIMARY KEY (txn_id, category_id)
+    ) STRICT;
+
     -- Faturas importadas do arquivo do próprio banco: são as oficiais.
     CREATE TABLE IF NOT EXISTS invoice (
       account         TEXT NOT NULL,
@@ -265,7 +273,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -387,6 +395,7 @@ function migrate(db: DatabaseSync): void {
     // v25 (28/12/2026): a origem da categoria é só o app ou o usuário.
     db.exec("UPDATE category SET origin = 'app' WHERE origin <> 'user'");
     // v26 (29/12/2026): due_day e typed_balance (criadas acima).
+    // v27 (30/12/2026): txn_part (criada acima).
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (e) {

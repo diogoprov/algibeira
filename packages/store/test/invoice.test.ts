@@ -5,7 +5,7 @@ import { dedupeKeys, findCategory, type Invoice, type InvoiceLine, money, sum, t
 import { describe, expect, it } from "vitest";
 import { importInvoice, parseInvoiceFile } from "../src/invoice.js";
 import { openStore } from "../src/schema.js";
-import { loadTransactions, setTransactionCategory } from "../src/transactions.js";
+import { loadTransactions, setTransactionCategory, setTransactionParts } from "../src/transactions.js";
 import { putTransactions } from "./helpers.js";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099).
@@ -51,6 +51,14 @@ describe("importInvoice", () => {
     expect(importInvoice(db, { fileHash: "b1", invoice: inv }, true).status).toBe("duplicate");
     // Mesma fatura baixada de novo (outro arquivo): tudo casa, nada muda.
     expect(importInvoice(db, { fileHash: "b2", invoice: inv }, true)).toMatchObject({ matched: 4, added: [], removed: [] });
+    expect(total(db)).toBe("46");
+  });
+
+  it("importar a mesma fatura de novo mantém a divisão da compra", () => {
+    const db = seeded();
+    setTransactionParts(db, 1, [{ categoryId: outros, amount: "4" }]);
+    importInvoice(db, { fileHash: "b1", invoice: inv }, true);
+    expect(loadTransactions(db).find((x) => x.id === 1)!.parts).toEqual([{ categoryId: outros, amount: money("4", "BRL") }]);
     expect(total(db)).toBe("46");
   });
 
