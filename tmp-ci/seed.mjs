@@ -1,3 +1,4 @@
+/* eslint-disable */
 // ⚠️ DADOS FICTÍCIOS, só para as imagens do README. Fora do projeto e nunca no banco real.
 const R=new URL("../packages/",import.meta.url).href;
 const s=await import(R+"store/dist/index.js"), c=await import(R+"core/dist/index.js");
