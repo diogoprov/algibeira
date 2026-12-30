@@ -60,7 +60,7 @@ export type RetirementView =
   | { status: "problem"; message: string }
   | { status: "ok"; balance: Decimal; age: number; start: number; monthly: Decimal; scenarios: Scenario[] }; // idades em meses
 
-const monthsOf = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+export const monthsOf = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
 
 export function retirementView(plan: RetirementPlan, known: Measured, invested: readonly Part[], spending: MonthlySpending | null, on: string): RetirementView {
   const message = retirementProblem(plan);

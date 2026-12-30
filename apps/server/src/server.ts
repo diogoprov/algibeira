@@ -400,12 +400,13 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         const b = (await readJson(req)) as Record<string, unknown>;
         const text = (v: unknown) => v === null || typeof v === "string";
         const number = (v: unknown) => v === null || typeof v === "number";
-        const { birth, state, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded } = b;
-        if (![birth, state, monthly, pension].every(text) || ![stopAge, untilAge, pensionAge].every(number) || !Array.isArray(rates) || !rates.every(text) || !Array.isArray(excluded) || !excluded.every((a) => typeof a === "string")) {
+        const { birth, state, stopAge, untilAge, monthly, spending, pension, pensionAge, rates, excluded, changes } = b;
+        const isChange = (c: unknown) => typeof c === "object" && c !== null && ["name", "from", "kind", "amount"].every((k) => typeof (c as Record<string, unknown>)[k] === "string") && Object.keys(c).length === 4;
+        if (!Array.isArray(changes) || !changes.every(isChange) || ![birth, state, monthly, spending, pension].every(text) || ![stopAge, untilAge, pensionAge].every(number) || !Array.isArray(rates) || !rates.every(text) || !Array.isArray(excluded) || !excluded.every((a) => typeof a === "string")) {
           return send(res, 400, { error: "Faltou parte dos dados da retirada." });
         }
         try {
-          saveRetirement(db, { birth, state, stopAge, untilAge, monthly, pension, pensionAge, rates, excluded } as RetirementPlan);
+          saveRetirement(db, { birth, state, stopAge, untilAge, monthly, spending, pension, pensionAge, rates, excluded, changes } as RetirementPlan);
         } catch (e) {
           if (e instanceof RetirementError) return send(res, 400, { error: e.message });
           throw e;
