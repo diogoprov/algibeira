@@ -1,7 +1,10 @@
-# FinApp
+# No Fim das Contas
 
 App pessoal de finanças (orçamento Cerbasi, investimentos, dívidas), local-first e somente leitura.
 O que vem a seguir: `ROADMAP.md`.
+
+Até a 0.8.1 o app se chamava FinApp. A pasta `~/FinApp`, o `FinApp.exe`, o comando `fin` e as variáveis `FINAPP_*` guardam esse nome de propósito:
+trocar qualquer um separa o app dos dados ou da versão já instalada.
 
 # Regras de trabalho
 - Antes de codar: declare assunções e dúvidas. Se houver mais de uma interpretação, apresente-as; não escolha em silêncio.
@@ -23,7 +26,7 @@ O que vem a seguir: `ROADMAP.md`.
   um pacote homônimo e sem relação do registro npm.
 - Servidor: `npm run build && node apps/server/dist/main.js` (banco em `FINAPP_DB`, padrão
   `~/FinApp/finapp.db`; porta em `FINAPP_PORT`, padrão 4317). Escuta só em 127.0.0.1.
-- App do Mac: `npm run app` compila tudo e monta `/Applications/FinApp.app`, com servidor, telas e Node dentro dele. Depois de
+- App do Mac: `npm run app` compila tudo e monta `/Applications/No Fim das Contas.app`, com servidor, telas e Node dentro dele. Depois de
   mudar o código, feche o app e rode `npm run app` de novo; `npm run build` não muda o app instalado.
 - Web: `npm run server` e, em outro terminal, `npm run web` → http://127.0.0.1:5173
   (Vite repassa `/api` para o servidor).

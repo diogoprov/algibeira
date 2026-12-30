@@ -1,10 +1,10 @@
-# Instala, usa, atualiza e desinstala o FinApp de verdade. Só para a máquina do GitHub: ela não tem dados de ninguém.
+# Instala, usa, atualiza e desinstala o app de verdade. Só para a máquina do GitHub: ela não tem dados de ninguém.
 param([string]$setup)
 $ErrorActionPreference = "Stop"
 $app = "$env:LOCALAPPDATA\Programs\FinApp"
 $db = "$env:USERPROFILE\FinApp\finapp.db"
-$link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\FinApp.lnk"
-if (Test-Path "$env:USERPROFILE\FinApp") { throw "Este computador já tem dados do FinApp: não rode o teste aqui." }
+$link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\No Fim das Contas.lnk"
+if (Test-Path "$env:USERPROFILE\FinApp") { throw "Este computador já tem dados do app: não rode o teste aqui." }
 
 function Check($what, $ok) { if (-not $ok) { throw "Falhou: $what" }; "ok: $what" }
 function Install { (Start-Process $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru).ExitCode }
@@ -32,8 +32,11 @@ Wait-Until "o app fecha" { -not (Get-Process | Where-Object Path -Like "$app\*")
 $before = (Get-FileHash $db).Hash
 
 New-Item "$app\server\antigo.txt" | Out-Null
+$oldLink = "$(Split-Path $link)\FinApp.lnk" # atalho das versões até a 0.8.1
+Copy-Item $link $oldLink
 Check "atualiza" ((Install) -eq 0)
 Check "tira os arquivos da versão anterior" (-not (Test-Path "$app\server\antigo.txt"))
+Check "troca o atalho com o nome antigo" ((Test-Path $link) -and -not (Test-Path $oldLink))
 Check "o servidor continua lá" (Test-Path "$app\server\apps\server\dist\main.js")
 
 Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait

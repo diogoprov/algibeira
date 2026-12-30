@@ -109,7 +109,7 @@ export function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          FinApp
+          No Fim das Contas
           <button className="menu-button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
         </div>
         <nav aria-label="Tela" className={menuOpen ? "menu is-open" : "menu"}>

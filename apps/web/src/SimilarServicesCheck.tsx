@@ -15,7 +15,7 @@ export function SimilarServicesCheck() {
       const body = (await r.json()) as { error?: string; compared: number; groups: SimilarServices[] };
       setState(r.ok ? { step: "done", compared: body.compared, groups: body.groups } : { step: "error", message: body.error ?? "Não deu certo. Tente de novo." });
     } catch {
-      setState({ step: "error", message: "O servidor do FinApp não respondeu." });
+      setState({ step: "error", message: "O servidor do app não respondeu." });
     }
   }
 
@@ -43,7 +43,7 @@ export function SimilarServicesCheck() {
             <p>{g.question}</p>
           </div>
         ))}
-        {state.step === "done" && state.groups.length > 0 && <p className="card-sub">Sugestão do modelo, que pode errar; os valores são do FinApp. Confira o que cada serviço inclui antes de cancelar.</p>}
+        {state.step === "done" && state.groups.length > 0 && <p className="card-sub">Sugestão do modelo, que pode errar; os valores são do app. Confira o que cada serviço inclui antes de cancelar.</p>}
       </div>
     </Fold>
   );

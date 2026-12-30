@@ -1,6 +1,6 @@
 # Roadmap
 
-O que vem a seguir no FinApp, em ordem. Atualizado em 30/12/2026.
+O que vem a seguir no app, em ordem. Atualizado em 30/12/2026.
 
 Tamanho: **P** = um ou dois arquivos; **M** = vários arquivos e
 testes novos; **G** = várias entregas.
@@ -38,7 +38,7 @@ Também faltam:
 
 ### Windows
 
-O instalador está pronto. Em cada mudança nele, uma máquina do GitHub instala o FinApp, abre a janela, atualiza, desinstala e confere que os
+O instalador está pronto. Em cada mudança nele, uma máquina do GitHub instala o app, abre a janela, atualiza, desinstala e confere que os
 dados ficaram.
 
 Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprimir e atualizar de uma versão para outra. (P)

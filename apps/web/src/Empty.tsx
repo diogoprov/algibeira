@@ -29,7 +29,7 @@ export function Welcome({ onGo }: { onGo: Go }) {
     <>
       <section className="card hero">
         <div className="hero-value">Vamos começar</div>
-        <p>O FinApp ainda não tem dados. Comece pelo passo que preferir; dá para fazer os outros depois.</p>
+        <p>O app ainda não tem dados. Comece pelo passo que preferir; dá para fazer os outros depois.</p>
       </section>
       <div className="steps">
         {STEPS.map(([to, title, text]) => (

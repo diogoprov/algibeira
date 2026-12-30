@@ -27,6 +27,6 @@ npm test
 - **Só o necessário:** não mude código fora do assunto do PR.
 - **Idioma:** telas em português; código e commits em inglês.
 
-O FinApp só acompanha: não aceita função que pague, transfira ou invista, nem que peça senha de banco.
+O app só acompanha: não aceita função que pague, transfira ou invista, nem que peça senha de banco.
 
 O [README](README.md#desenvolver) mostra como rodar o projeto e o que há em cada pasta.

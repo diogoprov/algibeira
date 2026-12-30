@@ -52,7 +52,7 @@ sealed partial class MainWindow : Form
 
     public MainWindow()
     {
-        Text = "FinApp";
+        Text = "No Fim das Contas";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         AutoScaleMode = AutoScaleMode.Dpi;
         var screen = Screen.PrimaryScreen!.WorkingArea.Size; // numa tela pequena, a janela não passa da borda
@@ -72,11 +72,11 @@ sealed partial class MainWindow : Form
             }
             catch (WebView2RuntimeNotFoundException)
             {
-                Fail("Falta o WebView2 Runtime, da Microsoft, que mostra as telas. Instale-o pelo site da Microsoft e abra o FinApp de novo.");
+                Fail("Falta o WebView2 Runtime, da Microsoft, que mostra as telas. Instale-o pelo site da Microsoft e abra o app de novo.");
             }
             catch (Exception)
             {
-                Fail("Não consegui preparar a janela. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o FinApp.");
+                Fail("Não consegui preparar a janela. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o app.");
             }
         };
     }
@@ -103,7 +103,7 @@ sealed partial class MainWindow : Form
         {
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload();
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
-                BeginInvoke(() => Fail("A parte que mostra as telas parou. Seus dados não foram apagados. Abra o FinApp de novo."));
+                BeginInvoke(() => Fail("A parte que mostra as telas parou. Seus dados não foram apagados. Abra o app de novo."));
         };
     }
 
@@ -128,7 +128,7 @@ sealed partial class MainWindow : Form
         };
         server.Exited += (_, _) =>
         {
-            if (!closing) BeginInvoke(() => Fail("O servidor local parou. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o FinApp."));
+            if (!closing) BeginInvoke(() => Fail("O servidor local parou. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o app."));
         };
         server.Start();
         server.BeginOutputReadLine();
@@ -141,7 +141,7 @@ sealed partial class MainWindow : Form
     {
         if (closing) return;
         closing = true;
-        MessageBox.Show(this, message, "O FinApp não conseguiu continuar", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(this, message, "O app não conseguiu continuar", MessageBoxButtons.OK, MessageBoxIcon.Error);
         Close();
     }
 }
