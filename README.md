@@ -131,6 +131,19 @@ Para Mac com Apple Silicon (M1 ou mais novo) e macOS 14 ou mais novo. Não preci
 O banco é criado vazio em `~/FinApp/finapp.db`; comece pela tela **Importar**. Para atualizar, feche o app e repita os passos com a versão
 nova: seus dados ficam fora do app e continuam lá.
 
+### No Windows, pelo arquivo pronto
+
+A partir da versão 0.5.0, para Windows 10 ou 11 de 64 bits. Não precisa de Node nem de senha de administrador. Ninguém usou o FinApp no dia
+a dia no Windows ainda: se algo falhar, [abra uma issue](https://github.com/diogoprov/algibeira/issues), sem dados reais.
+
+1. Baixe o `.exe` da [versão mais recente](https://github.com/diogoprov/algibeira/releases/latest).
+2. Abra o arquivo. O app não tem assinatura digital, e o Windows pode mostrar um alerta: clique em **Mais informações** e em
+   **Executar assim mesmo**.
+3. Siga o assistente e abra o FinApp pelo menu Iniciar.
+
+O banco fica em `C:\Users\<seu nome>\FinApp\finapp.db`. Para atualizar, feche o app e abra o instalador da versão nova. Atualizar ou
+desinstalar não apaga seus dados.
+
 ### Pelo código
 
 Precisa do [Node.js](https://nodejs.org) 24 ou mais novo.
@@ -143,9 +156,8 @@ npm run server
 
 Abra <http://127.0.0.1:4317>. O banco é criado vazio em `~/FinApp/finapp.db`, o mesmo que o app do Mac usa.
 
-**No Windows**, esses comandos também servem, mas ainda não há instalador: o app abre no navegador. O `~` é a pasta do seu
-usuário, como `C:\Users\nome`; o banco fica em `C:\Users\nome\FinApp\finapp.db`. Ninguém usou o FinApp no dia a dia no Windows
-ainda: se algo falhar, [abra uma issue](https://github.com/diogoprov/algibeira/issues), sem dados reais.
+No Windows, os mesmos comandos servem, e o `~` é a pasta do seu usuário. Para montar o instalador, com o SDK do .NET 10 e o Inno Setup 6,
+rode no Git Bash `sh apps/windows/build.sh .`.
 
 No Mac com Apple Silicon e macOS 14 ou mais novo, `npm run app` monta o `FinApp.app` em `/Applications`. O app pronto leva tudo dentro dele
 (cerca de 190 MB) e não depende desta pasta nem do Node instalado. A montagem precisa das ferramentas de linha de comando do Xcode e, na
@@ -158,7 +170,7 @@ primeira vez, baixa o Node oficial. Feche o FinApp antes de montar de novo; ele 
 
 ### Publicar uma versão
 
-Criar uma tag como `v1.2.3` na `main` faz o GitHub testar o código, montar o app e publicar o `.dmg` em Releases:
+Criar uma tag como `v1.2.3` na `main` faz o GitHub testar o código, montar os instaladores do Mac e do Windows e publicar os dois em Releases:
 
 ```bash
 git tag v1.2.3
@@ -214,7 +226,7 @@ com esses arquivos e com o `esperado.json`, que diz o que cada um deve dar.
 | `apps/web` | Interface (React + Vite) |
 | `apps/cli` | Comando `fin` |
 | `apps/mac` | Janela do Mac (Swift + WebKit) |
-| `apps/windows` | Janela do Windows (C# + WebView2), ainda sem instalador |
+| `apps/windows` | Janela (C# + WebView2) e instalador do Windows |
 
 ## Para outras pessoas usarem
 
