@@ -44,10 +44,21 @@ export function upgradeBackup(dbPath: string): void {
   }
 }
 
-export const ICLOUD_BACKUP = join(homedir(), "Library/Mobile Documents/com~apple~CloudDocs/FinApp");
+export interface CloudBackup {
+  place: "icloud" | "onedrive";
+  folder: string;
+}
 
-// Leva a cópia do dia para outra pasta (iCloud Drive), se ainda não estiver lá. Sem a pasta de cima
-// (iCloud Drive desligado), não faz nada, em vez de criar uma pasta que ninguém sincroniza. Assíncrona porque
+// Pasta da nuvem que o sistema já sincroniza; null = nenhuma. No Windows, só o OneDrive pessoal: a variável
+// OneDrive, sem sufixo, pode apontar para a conta do trabalho.
+export function cloudBackup(platform: string = process.platform, env: NodeJS.ProcessEnv = process.env): CloudBackup | null {
+  if (platform === "darwin") return { place: "icloud", folder: join(homedir(), "Library/Mobile Documents/com~apple~CloudDocs/FinApp") };
+  if (platform === "win32" && env.OneDriveConsumer) return { place: "onedrive", folder: join(env.OneDriveConsumer, "FinApp") };
+  return null;
+}
+
+// Leva a cópia do dia para a pasta da nuvem, se ainda não estiver lá. Sem a pasta de cima
+// (nuvem desligada), não faz nada, em vez de criar uma pasta que ninguém sincroniza. Assíncrona porque
 // o macOS pode parar aqui para pedir permissão, e as telas não podem travar junto.
 export async function copyBackup(copy: string, folder: string): Promise<void> {
   try {

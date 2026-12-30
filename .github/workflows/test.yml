@@ -26,3 +26,9 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm test
+      - name: Abrir o servidor com um banco novo
+        shell: bash
+        run: |
+          FINAPP_DB="$RUNNER_TEMP/pasta-nova/teste.db" FINAPP_PORT=4399 npm run server &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:4399/api/health
+          curl -fsS http://127.0.0.1:4399/ | grep -q '/assets/'
