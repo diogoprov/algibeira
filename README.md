@@ -143,9 +143,9 @@ npm run server
 
 Abra <http://127.0.0.1:4317>. O banco é criado vazio em `~/FinApp/finapp.db`, o mesmo que o app do Mac usa.
 
-**No Windows**, esses comandos também servem, mas ainda não há instalador nem janela própria: o app abre no navegador. O `~` é a pasta do seu
-usuário, como `C:\Users\nome`; o banco fica em `C:\Users\nome\FinApp\finapp.db`. No Windows, só passamos os testes automáticos e abrimos
-o Início: se algo falhar, [abra uma issue](https://github.com/diogoprov/algibeira/issues), sem dados reais.
+**No Windows**, esses comandos também servem, mas ainda não há instalador: o app abre no navegador. O `~` é a pasta do seu
+usuário, como `C:\Users\nome`; o banco fica em `C:\Users\nome\FinApp\finapp.db`. Ninguém usou o FinApp no dia a dia no Windows
+ainda: se algo falhar, [abra uma issue](https://github.com/diogoprov/algibeira/issues), sem dados reais.
 
 No Mac com Apple Silicon e macOS 14 ou mais novo, `npm run app` monta o `FinApp.app` em `/Applications`. O app pronto leva tudo dentro dele
 (cerca de 190 MB) e não depende desta pasta nem do Node instalado. A montagem precisa das ferramentas de linha de comando do Xcode e, na
@@ -214,6 +214,7 @@ com esses arquivos e com o `esperado.json`, que diz o que cada um deve dar.
 | `apps/web` | Interface (React + Vite) |
 | `apps/cli` | Comando `fin` |
 | `apps/mac` | Janela do Mac (Swift + WebKit) |
+| `apps/windows` | Janela do Windows (C# + WebView2), ainda sem instalador |
 
 ## Para outras pessoas usarem
 

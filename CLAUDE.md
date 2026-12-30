@@ -34,4 +34,5 @@ O que vem a seguir: `ROADMAP.md`.
 - `apps/cli`: comando `fin`.
 - `apps/server`: servidor local (node:http + node:sqlite).
 - `apps/mac`: janela nativa (Swift + WebKit) que liga e desliga o servidor.
+- `apps/windows`: a mesma janela para o Windows (C# + WebView2). Só compila no Windows; o `windows.yml` a abre e testa em cada PR que mexe nela.
 - `apps/web`: React + Vite; grade anual (só leitura por enquanto).
