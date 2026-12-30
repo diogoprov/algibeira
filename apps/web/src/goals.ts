@@ -44,6 +44,12 @@ export function goalStatus(data: BudgetResponse, goals: readonly SpendingGoal[],
   });
 }
 
+// Cor do velocímetro, pela posição do ponteiro (com as previsões): amarelo de 80% da meta até ela, vermelho depois.
+export const NEAR_GOAL = 80;
+export function gaugeTone(g: Pick<GoalStatus, "over" | "percent">): "is-over" | "is-near" | "" {
+  return g.over ? "is-over" : (g.percent ?? 0) >= NEAR_GOAL ? "is-near" : "";
+}
+
 // Velocímetro: meia-volta de 0 a 150% da meta. Ponto a `r` do centro, com y para baixo, como no SVG.
 const GAUGE_MAX = 150;
 export function gaugePoint(percent: number, r: number): [number, number] {
