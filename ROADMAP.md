@@ -46,8 +46,8 @@ Também faltam:
 
 ### Windows
 
-Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. As telas compilam, mas ninguém
-as abriu lá ainda. Falta, em ordem:
+Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. O Início também abre,
+no Edge, com um banco vazio; as outras telas ainda não foram vistas lá. Falta, em ordem:
 
 | Passo | O que fazer | Tamanho |
 |---|---|---|
