@@ -22,7 +22,8 @@ As imagens usam **dados fictícios**.
 
 ![Lista de próximos vencimentos, com aviso do dia em que falta dinheiro](assets/telas/vencimentos.png)
 
-**Metas:** um velocímetro por meta. A cor forte é o que já foi gasto; a clara, o que ainda é previsão.
+**Metas:** um velocímetro por meta. A cor forte é o que já foi gasto; a clara, o que ainda é previsão. Fica amarelo a partir de 80% da
+meta e vermelho quando passa dela.
 
 ![Velocímetros das metas de custos fixos](assets/telas/metas.png)
 

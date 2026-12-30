@@ -15,6 +15,8 @@
   --warn-ink: #b77a00;
   --alert: #af5c4f;
   --bad: #b0431a;
+  --near: #e8b000; /* velocímetro perto da meta */
+  --over: #c62f2f; /* velocímetro depois da meta */
   --rest: #e4e0d6; /* bloco do mosaico sem cor própria */
   --on-dark-slot: white; /* texto nos blocos verde e violeta */
   color-scheme: light;
@@ -88,7 +90,7 @@ tr.section th span { position: sticky; left: 10px; }
   :root[data-theme="dark"] {
     --ink: #ecebe6; --muted: #a8a39a; --line: #3b3a36; --paper: #191918; --card: #232321; --grid: #32312e;
     --accent: #45c3a6; --accent-soft: #1d3a33; --income: #1fa98d;
-    --warn: #332a17; --warn-line: #6b5525; --warn-ink: #e0a93a; --alert: #ee8f80; --bad: #f08a5d;
+    --warn: #332a17; --warn-line: #6b5525; --warn-ink: #e0a93a; --alert: #ee8f80; --bad: #f08a5d; --near: #f2c230; --over: #e5484d;
     --rest: #8f8a80; --on-dark-slot: #111;
     --series-1: #3b8ae8; --series-2: #e0652a; --series-3: #00a585; --series-4: #c98a00; --series-5: #d9608f; --series-6: #129a2a; --series-7: #8b74ee; --series-8: #e85a5a;
     color-scheme: dark;
@@ -286,7 +288,8 @@ button.notice { font-size: 14px; }
 .gauge path { fill: none; stroke-width: 12; }
 .gauge-track { stroke: var(--grid); }
 .gauge-fill { stroke: var(--income); }
-.gauge.is-over .gauge-fill { stroke: var(--expense); }
+.gauge.is-near .gauge-fill { stroke: var(--near); }
+.gauge.is-over .gauge-fill { stroke: var(--over); }
 .gauge .is-projected { opacity: 0.4; }
 .gauge .gauge-goal { stroke: var(--ink); stroke-width: 2; }
 .gauge .gauge-needle { stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }

@@ -3,7 +3,7 @@ import { Decimal } from "decimal.js";
 import { formatBRL, MONTH_NAME, reviewSpending, today } from "@finapp/core";
 import { Empty, Welcome } from "./Empty";
 import { brl, Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
-import { gaugePoint, goalLabel, type GoalStatus, goalStatus, type SpendingGoal } from "./goals";
+import { gaugePoint, gaugeTone, goalLabel, type GoalStatus, goalStatus, NEAR_GOAL, type SpendingGoal } from "./goals";
 import type { BudgetResponse } from "./grid";
 import { useWidth } from "./chart";
 import { useInbox } from "./inbox";
@@ -168,9 +168,8 @@ const xy = (percent: number, r = RADIUS) => gaugePoint(percent, r).map((v) => v.
 const arc = (from: number, to: number) => `M ${xy(from)} A ${RADIUS} ${RADIUS} 0 0 1 ${xy(to)}`;
 function Gauge({ g }: { g: GoalStatus }) {
   const [now, realized] = [g.percent ?? 0, Math.max(0, g.realizedPercent ?? 0)];
-  const color = g.over ? "is-over" : "";
   return (
-    <svg className={`gauge ${color}`} viewBox="-60 -62 120 68" aria-hidden="true">
+    <svg className={`gauge ${gaugeTone(g)}`} viewBox="-60 -62 120 68" aria-hidden="true">
       <path className="gauge-track" d={arc(0, 150)} />
       {now > realized && <path className="gauge-fill is-projected" d={arc(realized, now)} />}
       {realized > 0 && <path className="gauge-fill" d={arc(0, Math.min(realized, Math.max(now, 0)))} />}
@@ -188,7 +187,7 @@ function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number;
   return (
     <Card
       title="Metas de custos fixos"
-      sub={list.length > 0 ? `Gasto de ${MONTH_NAME[month - 1]} contra a sua meta${projected ? ", com as previsões (mais claro)" : ""}.` : "Defina um limite por mês, e o app avisa quando você passar dele."}
+      sub={list.length > 0 ? `Gasto de ${MONTH_NAME[month - 1]} contra a sua meta${projected ? ", com as previsões (mais claro)" : ""}. Amarelo a partir de ${NEAR_GOAL}% da meta; vermelho depois dela.` : "Defina um limite por mês, e o app avisa quando você passar dele."}
     >
       <ul className="gauges">
         {list.map((g) => (

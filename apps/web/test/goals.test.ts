@@ -1,6 +1,6 @@
 import { type BudgetCell, ACCOUNT_CATEGORIES, CATEGORIES, findCategory, money } from "@finapp/core";
 import { describe, expect, it } from "vitest";
-import { fixedGroups, gaugePoint, goalStatus, typicalMonth } from "../src/goals";
+import { fixedGroups, gaugePoint, gaugeTone, goalStatus, typicalMonth } from "../src/goals";
 import type { BudgetResponse } from "../src/grid";
 import { monthlySurplus } from "../src/projection";
 
@@ -31,6 +31,13 @@ describe("goalStatus", () => {
     expect(goalStatus(d, [...goals, { target: "Nada", amount: "1.00" }], 1)).toMatchObject([{ spent: "10", over: null }, { spent: null }]);
     expect(fixedGroups(CATEGORIES)).not.toContain("Variáveis");
   });
+});
+
+it("velocímetro: amarelo de 80% até a meta, vermelho quando o ponteiro passa dela", () => {
+  const tone = (amount: string, status: "realized" | "projected" = "realized") => gaugeTone(goalStatus(data([cell(1, "Energia", amount, status)]), goals, 1)[0]!);
+  expect(["79.99", "80", "100", "100.01"].map((v) => tone(v))).toEqual(["", "is-near", "is-near", "is-over"]);
+  expect([tone("85", "projected"), tone("120", "projected"), tone("-10")]).toEqual(["is-near", "is-over", ""]);
+  expect(gaugeTone(goalStatus(data([]), goals, 1)[0]!)).toBe("");
 });
 
 it("velocímetro: vai de 0 a 150% da meta, e o ponteiro para nas pontas", () => {
