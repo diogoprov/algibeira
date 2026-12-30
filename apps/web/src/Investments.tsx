@@ -1,6 +1,7 @@
 import { formatBRL, MONTH_ABBR, MONTH_NAME } from "@finapp/core";
 import { Empty, type Go } from "./Empty";
 import { AllocationCard } from "./AllocationCard";
+import { FiiCard } from "./FiiCard";
 import { BalanceChart, brl, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
 import type { BudgetResponse } from "./grid";
 import { lastBalanceMonth, monthSummaries, parts } from "./summary";
@@ -67,6 +68,7 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
       <RatesCard year={year} version={data} onRefresh={onRates} />
       <FreedomCard data={data} />
       <PositionsCard version={data} />
+      <FiiCard version={data} />
       {contributions.length > 0 && (
         <div className="cards-2">
           <Card title="Aplicações por mês" sub={`Aporte (+) ou resgate (−) líquido, ${year}`}>
