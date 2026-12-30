@@ -53,7 +53,9 @@ sealed partial class MainWindow : Form
     {
         Text = "FinApp";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = LogicalToDeviceUnits(new Size(1200, 860));
+        var screen = Screen.PrimaryScreen!.WorkingArea.Size; // numa tela pequena, a janela não passa da borda
+        var size = LogicalToDeviceUnits(new Size(1200, 860));
+        Size = new Size(Math.Min(size.Width, screen.Width), Math.Min(size.Height, screen.Height));
         MinimumSize = LogicalToDeviceUnits(new Size(400, 500));
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(web);
