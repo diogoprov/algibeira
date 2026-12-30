@@ -94,7 +94,9 @@ it("restaura: a cópia no lugar de um banco estragado traz tudo de volta e aceit
   const copy = dailyBackup(path, "2099-01-01")!;
   db.close();
   writeFileSync(path, "estragado");
-  expect(() => openStore(path)).toThrow();
+  const broken = new DatabaseSync(path); // não por openStore: o erro deixaria o arquivo em uso, e o Windows não o apagaria
+  expect(() => broken.prepare("SELECT * FROM institution").all()).toThrow("not a database");
+  broken.close();
   rmSync(path);
   copyFileSync(copy, path);
   const restored = openStore(path);
