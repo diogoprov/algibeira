@@ -64,7 +64,8 @@ Em ordem, com a cobertura esperada depois de cada passo (estimativa, a conferir)
 1. **Servidor e linha de comando:** pedidos inválidos, arquivos recusados e comandos sem teste. Não precisa de ferramenta nova. (P, 55%)
 2. **Abrir cada tela com dados fictícios** e conferir os valores principais: primeiro Início, Lançamentos, Planejar e Relatório, depois as outras. Precisa de um navegador simulado nos testes. (M, 70%)
 3. **O que grava pela tela:** importar um arquivo, editar um valor na planilha, dividir uma compra, mudar metas e dívidas. Confere também que nada é gravado antes da confirmação. (M, 80%)
-4. **Não voltar atrás:** o GitHub acusa o PR que baixar a cobertura. (P)
+4. **Ajustar o aviso do Codecov nos PRs:** hoje ele reprova até a troca de um texto numa tela sem teste. Deve acusar só o PR que baixar a
+   cobertura total. Pode vir antes dos outros. (P)
 
 Até lá, quem mexer numa tela acrescenta o teste do que mudou.
 
