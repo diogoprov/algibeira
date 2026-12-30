@@ -246,6 +246,15 @@ describe("lançamentos", () => {
   });
 });
 
+it("fundos imobiliários: acompanha e deixa de acompanhar, só pelo app e só com código válido", async () => {
+  const post = (body: unknown, headers: Record<string, string> = APP) => call("127.0.0.1", "POST", "/fiis", body, headers);
+  expect((await post({ ticker: "TEST11", follow: true }, {})).status).toBe(403);
+  expect((await call("127.0.0.1", "POST", "/fiis/refresh")).status).toBe(403);
+  for (const bad of [{ ticker: "TEST3", follow: true }, { ticker: "TEST11" }]) expect((await post(bad)).status).toBe(400);
+  expect((await post({ ticker: " test11 ", follow: true })).json).toEqual([{ ticker: "TEST11", held: false, data: null }]);
+  expect((await post({ ticker: "TEST11", follow: false })).json).toEqual([]);
+});
+
 describe("editar uma célula da Planilha", () => {
   // ⚠️ DADOS FICTÍCIOS (anos 2096 e 2020).
   const outros = findCategory("expense", "Outros").id;
