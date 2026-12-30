@@ -22,7 +22,7 @@ Pedimos que espere a correção sair antes de publicar os detalhes.
 
 ## Versões com correção
 
-Só a [versão mais recente](https://github.com/diogoprov/algibeira/releases/latest) recebe correções.
+Só a [versão mais recente](https://github.com/diogoprov/algibeira/releases/latest) recebe correções: o suporte de cada versão acaba quando sai a próxima.
 
 ## O que conta como falha
 

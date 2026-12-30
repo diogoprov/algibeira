@@ -6,7 +6,7 @@ on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
-    paths: [".github/workflows/release.yml", "apps/mac/**", "apps/windows/**", "apps/server/bundle.sh"]
+    paths: [".github/workflows/release.yml", ".github/sbom.sh", "apps/mac/**", "apps/windows/**", "apps/server/bundle.sh"]
 
 permissions:
   contents: read
@@ -51,6 +51,17 @@ jobs:
           if-no-files-found: error
           retention-days: 3
           compression-level: 0
+      - name: Listar os componentes (SBOM)
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          sh .github/sbom.sh "$version" > "FinApp-$version-componentes.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: FinApp-*-componentes.cdx.json
+          if-no-files-found: error
+          retention-days: 3
 
   windows:
     runs-on: windows-latest
@@ -99,6 +110,7 @@ jobs:
         run: |
           gh run download "$GITHUB_RUN_ID" --name dmg
           gh run download "$GITHUB_RUN_ID" --name exe
+          gh run download "$GITHUB_RUN_ID" --name sbom
           cat > notas.md <<'N'
           **Mac** com Apple Silicon e macOS 14 ou mais novo:
 
@@ -111,5 +123,7 @@ jobs:
           2. Como ele não tem assinatura digital, o Windows pode mostrar um alerta: clique em **Mais informações** e em **Executar assim mesmo**.
 
           Seus dados ficam na pasta `FinApp` do seu usuário, fora do app. Atualizar não os apaga.
+
+          **Suporte:** esta versão recebe correções até sair a próxima. O arquivo `componentes.cdx.json` lista as bibliotecas usadas (SBOM); não é preciso baixá-lo.
           N
-          gh release create "$GITHUB_REF_NAME" FinApp-*.dmg FinApp-*.exe --verify-tag --title "FinApp ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes
+          gh release create "$GITHUB_REF_NAME" FinApp-*.dmg FinApp-*.exe FinApp-*-componentes.cdx.json --verify-tag --title "FinApp ${GITHUB_REF_NAME#v}" --notes-file notas.md --generate-notes
