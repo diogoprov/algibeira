@@ -143,6 +143,10 @@ npm run server
 
 Abra <http://127.0.0.1:4317>. O banco é criado vazio em `~/FinApp/finapp.db`, o mesmo que o app do Mac usa.
 
+**No Windows**, esses comandos também servem, mas ainda não há instalador nem janela própria: o app abre no navegador. O `~` é a pasta do seu
+usuário, como `C:\Users\nome`; o banco fica em `C:\Users\nome\FinApp\finapp.db`. No Windows, só passamos os testes automáticos e abrimos
+o Início: se algo falhar, [abra uma issue](https://github.com/diogoprov/algibeira/issues), sem dados reais.
+
 No Mac com Apple Silicon e macOS 14 ou mais novo, `npm run app` monta o `FinApp.app` em `/Applications`. O app pronto leva tudo dentro dele
 (cerca de 190 MB) e não depende desta pasta nem do Node instalado. A montagem precisa das ferramentas de linha de comando do Xcode e, na
 primeira vez, baixa o Node oficial. Feche o FinApp antes de montar de novo; ele só muda quando você roda `npm run app`.
@@ -167,7 +171,7 @@ git push origin v1.2.3
 - A única conexão que o app faz com a internet busca CDI, IPCA, dólar e inflação esperada (Focus) no Banco Central, só quando você clica. Nenhum dado seu é enviado ao Banco Central.
 - Opcional: o botão "Procurar serviços parecidos" (Planejar) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
-- Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive ligado, leva a cópia também para a pasta FinApp do seu iCloud. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
+- Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.
 - O `.gitignore` bloqueia bancos, planilhas, PDFs, CSVs e OFX. Confira o que vai enviar mesmo assim.
 

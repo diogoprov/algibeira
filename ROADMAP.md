@@ -46,15 +46,14 @@ Também faltam:
 
 ### Windows
 
-Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. As telas compilam, mas ninguém
-as abriu lá ainda. Falta, em ordem:
+Os testes de cálculos, leitores de arquivo, banco e servidor já passam no Windows. O Início também abre,
+no Edge, com um banco vazio; as outras telas ainda não foram vistas lá. Falta, em ordem:
 
 | Passo | O que fazer | Tamanho |
 |---|---|---|
-| 1. Ajustes | Caminhos com `\`, textos que citam o Mac e a cópia do iCloud, que poderia ir para o OneDrive | P |
-| 2. Janela | Reescrever em C#, com o WebView2, a janela que no Mac é em Swift: ligar e desligar o servidor, imprimir e escolher arquivos | M |
-| 3. Instalador | Juntar Node, servidor e telas em um `.exe`, com ícone e atalho, testado e publicado pelo GitHub a cada versão | M |
-| 4. Teste com uma pessoa | Conferir janela, impressão e importação em um computador com Windows | P |
+| 1. Janela | Reescrever em C#, com o WebView2, a janela que no Mac é em Swift: ligar e desligar o servidor, imprimir e escolher arquivos | M |
+| 2. Instalador | Juntar Node, servidor e telas em um `.exe`, com ícone e atalho, testado e publicado pelo GitHub a cada versão | M |
+| 3. Teste com uma pessoa | Conferir janela, impressão e importação em um computador com Windows | P |
 
 Sem assinatura digital paga, o Windows deve mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
 

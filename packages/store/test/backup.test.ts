@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { copyBackup, dailyBackup, upgradeBackup } from "../src/backup.js";
+import { cloudBackup, copyBackup, dailyBackup, upgradeBackup } from "../src/backup.js";
 import { addInstitution, listInstitutions } from "../src/index.js";
 import { openStore } from "../src/schema.js";
 
@@ -40,6 +40,14 @@ it("leva a cópia para outra pasta uma vez só; sem a pasta de cima (iCloud desl
   expect(readFileSync(join(dir, "nuvem", "auto-2099-01-01.db"), "utf8")).toBe("um");
   await copyBackup(copy, join(dir, "sem-icloud", "FinApp"));
   expect(existsSync(join(dir, "sem-icloud"))).toBe(false);
+});
+
+it("nuvem: iCloud no Mac; no Windows, só o OneDrive pessoal, nunca o do trabalho", () => {
+  expect(cloudBackup("darwin", {})).toMatchObject({ place: "icloud", folder: expect.stringMatching(/CloudDocs.FinApp$/) });
+  const work = { OneDrive: "trabalho", OneDriveCommercial: "trabalho" };
+  expect(cloudBackup("win32", { ...work, OneDriveConsumer: "pessoal" })).toEqual({ place: "onedrive", folder: join("pessoal", "FinApp") });
+  expect(cloudBackup("win32", work)).toBeNull();
+  expect(cloudBackup("linux", { OneDriveConsumer: "pessoal" })).toBeNull();
 });
 
 it("falha quando não consegue gravar a cópia", async () => {

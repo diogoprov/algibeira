@@ -2,8 +2,9 @@ import { useFresh } from "./WealthCards";
 
 // Aviso de cópia de segurança que falhou ao abrir o app (GET /backup).
 const MESSAGE = {
-  mac: "A cópia de segurança de hoje falhou. Veja se há espaço no disco e se a pasta FinApp/backup aceita arquivos.",
-  icloud: "A cópia de hoje ficou só neste Mac: não consegui levá-la para o iCloud. Veja se há espaço no iCloud e se o FinApp tem permissão para usá-lo.",
+  local: "A cópia de segurança de hoje falhou. Veja se há espaço no disco e se a pasta FinApp/backup aceita arquivos.",
+  icloud: "A cópia de hoje ficou só neste computador: não consegui levá-la para o iCloud. Veja se há espaço no iCloud e se o FinApp tem permissão para usá-lo.",
+  onedrive: "A cópia de hoje ficou só neste computador: não consegui levá-la para o OneDrive. Veja se há espaço no OneDrive e se a pasta FinApp dele aceita arquivos.",
 };
 
 export function BackupNotice() {
