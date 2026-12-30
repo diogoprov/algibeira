@@ -130,7 +130,7 @@ export function loadReconciliation(db: DatabaseSync, from = "") {
   // Há Pix e débitos dessas contas gravados como lançamentos, e não na grade.
   // Compra de cartão fica de fora: ela não passa pela conta.
   const accounts = new Set(lines.map((l) => l.account));
-  const direct = loadEntries(db).filter((t) => accounts.has(t.account));
+  const direct = loadEntries(db, { whole: true }).filter((t) => accounts.has(t.account));
   const cells = addTransactions(loadCells(db).values(), direct, lastClosedMonth(new Date()));
   const result = reconcile(lines, cells, holders.map((h) => h.holder));
   // Extrato que começa no fim de um mês não serve para dizer o que faltou naquele mês.

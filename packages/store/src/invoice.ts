@@ -9,6 +9,7 @@ import {
   parseInterFatura,
   parseItauFatura,
   parseXpFatura,
+  splitParts,
   suggestCategory,
   kindOf,
   sum,
@@ -89,7 +90,7 @@ export function importInvoice(
   const before = monthTotal(loadGrid(db, now), year, month, "expense").total.amount;
   const after = before
     .plus(sum([...m.fresh, ...m.resolved.filter((r) => isExpense(r.row)).map((r) => r.line)].map((l) => l.amount), "BRL").amount)
-    .minus(sum(m.missing.filter(isExpense).map((r) => r.amount), "BRL").amount);
+    .minus(sum(m.missing.flatMap(splitParts).filter(isExpense).map((r) => r.amount), "BRL").amount);
   const closed = lastClosedMonth(now);
   const warnings = {
     removesBank: m.missing.length > 0 && db.prepare("SELECT 1 FROM invoice WHERE account = ? AND due_date = ?").get(account, dueDate) !== undefined,

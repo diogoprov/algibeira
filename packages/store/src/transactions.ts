@@ -4,11 +4,16 @@ import {
   type BudgetCell,
   cellKey,
   type Currency,
+  isTypedAmount,
   kindOf,
   money,
+  splitParts,
   statementEntries,
+  sum,
   today,
   type Transaction,
+  type TransactionPart,
+  typedDecimal,
 } from "@finapp/core";
 import { loadCategories } from "./categories.js";
 import { loadCells } from "./budget.js";
@@ -20,6 +25,7 @@ export interface StoredTransaction extends Transaction {
   readonly id: number;
   readonly reviewed: boolean; // o usuário escolheu (ou confirmou) a categoria
   readonly bankDescription: string | null; // como a fatura do banco escreve
+  readonly parts: readonly TransactionPart[]; // o que o usuário pôs em outras categorias; vazio = inteiro
 }
 
 export function loadTransactions(db: DatabaseSync): StoredTransaction[] {
@@ -27,6 +33,10 @@ export function loadTransactions(db: DatabaseSync): StoredTransaction[] {
     id: number; account: string; date: string; cash_date: string | null; amount: string; currency: Currency;
     description: string; bank_description: string | null; category_id: string; user_category_id: string | null; installment_n: number | null; installment_count: number | null;
   }[];
+  const parts = new Map<number, { category_id: string; amount: string }[]>();
+  for (const p of db.prepare("SELECT txn_id, category_id, amount FROM txn_part ORDER BY rowid").all() as { txn_id: number; category_id: string; amount: string }[]) {
+    parts.set(p.txn_id, [...(parts.get(p.txn_id) ?? []), p]);
+  }
   return rows.map((r) => ({
     id: r.id,
     reviewed: r.user_category_id !== null,
@@ -38,30 +48,71 @@ export function loadTransactions(db: DatabaseSync): StoredTransaction[] {
     bankDescription: r.bank_description,
     categoryId: r.user_category_id ?? r.category_id,
     installment: r.installment_n === null ? null : { n: r.installment_n, of: r.installment_count! },
+    parts: (parts.get(r.id) ?? []).map((p) => ({ categoryId: p.category_id, amount: money(p.amount, r.currency) })),
   }));
 }
 
-// Os mesmos lançamentos com o sinal da grade. Só estorno (negativo) pode estar em receita, e lá ele soma.
-export function loadEntries(db: DatabaseSync): Transaction[] {
-  return loadTransactions(db).map((t) => (kindOf(t.categoryId) === "income" ? { ...t, amount: { ...t.amount, amount: t.amount.amount.negated() } } : t));
+// Os mesmos lançamentos com o sinal da grade, cada parte na sua categoria. Só estorno (negativo) pode estar em
+// receita, e lá ele soma. `whole` não divide: a linha do extrato traz o valor inteiro.
+export function loadEntries(db: DatabaseSync, { whole = false } = {}): Transaction[] {
+  return loadTransactions(db).flatMap((t) => (whole ? [t] : splitParts(t))).map((t) => (kindOf(t.categoryId) === "income" ? { ...t, amount: { ...t.amount, amount: t.amount.amount.negated() } } : t));
 }
+
+// Pedido recusado; a mensagem vai para a tela.
+export class TransactionError extends Error {}
 
 // Correção do usuário: vence a categoria da fonte. A chave de dedupe não inclui a categoria, então
 // importar a fatura de novo não desfaz a escolha.
 // Vários de uma vez, todos ou nenhum. `categoryId` null desfaz a escolha: volta a categoria da fonte.
 export function setTransactionCategory(db: DatabaseSync, ids: readonly number[], categoryId: string | null): void {
   const kind = categoryId === null ? "expense" : loadCategories(db).find((c) => c.id === categoryId)?.kind;
-  if (kind !== "expense" && kind !== "income") throw new Error("categoria de renda ou despesa inexistente");
-  if (kind === "income" && loadTransactions(db).some((t) => ids.includes(t.id) && !t.amount.amount.isNegative())) throw new Error("Só estorno ou desconto pode ir para uma categoria de receita.");
+  if (kind !== "expense" && kind !== "income") throw new TransactionError("categoria de renda ou despesa inexistente");
+  if (kind === "income" && loadTransactions(db).some((t) => ids.includes(t.id) && !t.amount.amount.isNegative())) throw new TransactionError("Só estorno ou desconto pode ir para uma categoria de receita.");
   const update = db.prepare("UPDATE txn SET user_category_id = ? WHERE id = ?");
   db.exec("BEGIN");
   try {
-    for (const id of ids) if (update.run(categoryId, id).changes !== 1) throw new Error("lançamento inexistente");
+    for (const id of ids) if (update.run(categoryId, id).changes !== 1) throw new TransactionError("lançamento inexistente");
+    // O resto iria para onde uma parte já está.
+    const clash = db.prepare("SELECT 1 FROM txn_part p JOIN txn t ON t.id = p.txn_id WHERE t.id = ? AND p.category_id = COALESCE(t.user_category_id, t.category_id)");
+    if (ids.some((id) => clash.get(id) !== undefined)) throw new TransactionError("Esta compra já tem uma parte nessa categoria. Mude a divisão.");
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
   }
+}
+
+// Divide uma compra mista. `parts` traz só o que sai para outras categorias, com valores positivos como o usuário
+// digita; o resto fica na categoria do lançamento e não pode zerar. Lista vazia junta tudo de novo.
+export function setTransactionParts(db: DatabaseSync, id: number, parts: readonly { categoryId: string; amount: string }[]): readonly TransactionPart[] {
+  const t = loadTransactions(db).find((x) => x.id === id);
+  if (!t) throw new TransactionError("lançamento inexistente");
+  // A fatura pode trazer outro valor para um recibo.
+  if (t.cashDate === null && parts.length > 0) throw new TransactionError("Espere a fatura desta compra para dividir.");
+  const refund = t.amount.amount.isNegative();
+  const kinds = new Map(loadCategories(db).map((c) => [c.id, c.kind]));
+  if (new Set([t.categoryId, ...parts.map((p) => p.categoryId)]).size !== parts.length + 1) throw new TransactionError("Cada parte precisa de uma categoria diferente.");
+  const next = parts.map((p): TransactionPart => {
+    const kind = kinds.get(p.categoryId);
+    if (kind !== "expense" && kind !== "income") throw new TransactionError("categoria de renda ou despesa inexistente");
+    if (kind === "income" && !refund) throw new TransactionError("Só estorno ou desconto pode ir para uma categoria de receita.");
+    if (!isTypedAmount(p.amount)) throw new TransactionError("Valor inválido: use, por exemplo, 1.234,00.");
+    const value = money(typedDecimal(p.amount), t.amount.currency);
+    if (!value.amount.isPositive() || value.amount.isZero()) throw new TransactionError("Cada parte precisa ser maior que zero.");
+    return { categoryId: p.categoryId, amount: refund ? { ...value, amount: value.amount.negated() } : value };
+  });
+  if (sum(next.map((p) => p.amount), t.amount.currency).amount.abs().gte(t.amount.amount.abs())) throw new TransactionError("As partes precisam somar menos que o valor da compra.");
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM txn_part WHERE txn_id = ?").run(id);
+    const insert = db.prepare("INSERT INTO txn_part (txn_id, category_id, amount) VALUES (?, ?, ?)");
+    for (const p of next) insert.run(id, p.categoryId, p.amount.amount.toString());
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  return next;
 }
 
 // Grade como o usuário a vê: o que saiu da conta + os lançamentos do mês de caixa + o que só o

@@ -5,7 +5,7 @@ import { type BudgetCell, findCategory, money, type Transaction } from "@finapp/
 import { describe, expect, it } from "vitest";
 import { loadCells } from "../src/budget.js";
 import { openStore } from "../src/schema.js";
-import { loadGrid, loadTransactions, setTransactionCategory } from "../src/transactions.js";
+import { loadGrid, loadTransactions, setTransactionCategory, setTransactionParts } from "../src/transactions.js";
 import { putCells, putTransactions } from "./helpers.js";
 
 // ⚠️ DADOS FICTÍCIOS (ano 2099).
@@ -87,5 +87,75 @@ describe("setTransactionCategory", () => {
     const db = openStore(path);
     expect(loadTransactions(db)).toMatchObject([{ ...t("10"), reviewed: false }]);
     db.close();
+  });
+});
+
+describe("setTransactionParts", () => {
+  const vestuario = findCategory("expense", "Vestuário").id;
+  const outros = findCategory("expense", "Outros").id;
+  const income = findCategory("income", "Rendimentos").id;
+  const grid = (db: ReturnType<typeof openStore>) =>
+    Object.fromEntries(loadGrid(db, new Date("2099-03-01T12:00:00Z")).map((c) => [c.categoryId, c.amount.amount.toString()]));
+  const open = (...txns: Transaction[]) => {
+    const db = openStore(":memory:");
+    putTransactions(db, txns.length > 0 ? txns : [t("1100.50"), t("7", "pendente", null)]);
+    return db;
+  };
+
+  it("leva cada parte para a sua categoria sem mudar o total; o lançamento continua inteiro", () => {
+    const db = open();
+    setTransactionParts(db, 1, [{ categoryId: vestuario, amount: "1.000,00" }, { categoryId: outros, amount: "0,50" }]);
+    expect(grid(db)).toEqual({ [academia]: "100", [vestuario]: "1000", [outros]: "0.5" });
+    const [first] = loadTransactions(db);
+    expect(first!.amount.amount.toString()).toBe("1100.5");
+    expect(first!.parts.map((p) => [p.categoryId, p.amount.amount.toString()])).toEqual([[vestuario, "1000"], [outros, "0.5"]]);
+  });
+
+  it("dividir de novo troca as partes; lista vazia junta tudo", () => {
+    const db = open();
+    setTransactionParts(db, 1, [{ categoryId: vestuario, amount: "10" }]);
+    setTransactionParts(db, 1, [{ categoryId: outros, amount: "20" }]);
+    expect(grid(db)).toEqual({ [academia]: "1080.5", [outros]: "20" });
+    setTransactionParts(db, 1, []);
+    expect(grid(db)).toEqual({ [academia]: "1100.5" });
+  });
+
+  it("mudar a categoria do lançamento muda só o resto", () => {
+    const db = open();
+    setTransactionParts(db, 1, [{ categoryId: vestuario, amount: "100,50" }]);
+    setTransactionCategory(db, [1], outros);
+    expect(grid(db)).toEqual({ [outros]: "1000", [vestuario]: "100.5" });
+    expect(() => setTransactionCategory(db, [1], vestuario)).toThrow("já tem uma parte");
+    expect(grid(db)).toEqual({ [outros]: "1000", [vestuario]: "100.5" });
+  });
+
+  it("estorno: a parte tem o sinal dele, e em receita soma", () => {
+    const db = open(t("-30", "Loja (estorno)"));
+    setTransactionParts(db, 1, [{ categoryId: income, amount: "10" }]);
+    expect(grid(db)).toEqual({ [academia]: "-20", [income]: "10" });
+  });
+
+  it("recusa o que não fecha e não grava nada", () => {
+    const db = open();
+    const split = (id: number, ...parts: [string, string][]) => () => setTransactionParts(db, id, parts.map(([categoryId, amount]) => ({ categoryId, amount })));
+    expect(split(1, [vestuario, "1100,50"])).toThrow("menos que o valor");
+    expect(split(1, [vestuario, "1000"], [outros, "200"])).toThrow("menos que o valor");
+    expect(split(1, [vestuario, "0"])).toThrow("maior que zero");
+    expect(split(1, [vestuario, "-5"])).toThrow("maior que zero");
+    expect(split(1, [vestuario, "1.000"])).toThrow("inválido");
+    expect(split(1, [academia, "5"])).toThrow("diferente");
+    expect(split(1, [vestuario, "5"], [vestuario, "6"])).toThrow("diferente");
+    expect(split(1, [income, "5"])).toThrow("Só estorno");
+    expect(split(1, ["nada", "5"])).toThrow("categoria");
+    expect(split(2, [vestuario, "5"])).toThrow("Espere a fatura");
+    expect(split(99, [vestuario, "5"])).toThrow("lançamento");
+    expect(loadTransactions(db).every((x) => x.parts.length === 0)).toBe(true);
+  });
+
+  it("apagar o lançamento apaga as partes", () => {
+    const db = open();
+    setTransactionParts(db, 1, [{ categoryId: vestuario, amount: "5" }]);
+    db.exec("DELETE FROM txn WHERE id = 1");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM txn_part").get()).toEqual({ n: 0 });
   });
 });

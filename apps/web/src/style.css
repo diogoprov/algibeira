@@ -349,6 +349,11 @@ nav[hidden] { display: none; }
 .txn-category { display: flex; gap: 8px; align-items: center; }
 .txn select, .together select { font: inherit; color: var(--ink); min-width: 0; padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 .txn select { flex: 1; }
+/* Divisão de uma compra: abre sob a linha, na largura toda. */
+.txn .split { grid-column: 1 / -1; margin: 4px 0 6px; gap: 8px 14px; }
+.txn .split select { flex: none; max-width: 230px; }
+.split-part { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.split-rest { flex-basis: 100%; }
 .together { flex-wrap: wrap; margin: 8px 0; }
 /* Estreita: nome e valor na primeira linha, categoria embaixo. */
 @media (max-width: 800px) {
