@@ -53,7 +53,7 @@ para o outro, mais larga ela fica.
 |---|---|
 | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
 | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
-| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira e aplicações do ano |
+| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
 | Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |
 | Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal e de cobrança em dobro, projeção de dois anos, cenários, à vista ou parcelado |
@@ -180,7 +180,9 @@ git push origin v1.2.3
 ## Seus dados
 
 - O servidor só aceita conexões do próprio computador (`127.0.0.1`).
-- A única conexão que o app faz com a internet busca CDI, IPCA, dólar e inflação esperada (Focus) no Banco Central, só quando você clica. Nenhum dado seu é enviado ao Banco Central.
+- O app só usa a internet em dois casos, e só quando você clica:
+  - **Banco Central:** CDI, IPCA, dólar e inflação esperada (Focus). Nenhum dado seu é enviado.
+  - **B3 e CVM:** preço, valor patrimonial e rendimentos dos fundos imobiliários. Quantidades e valores não são enviados, mas os avisos de rendimento são pedidos fundo a fundo, então a B3 pode saber quais fundos você consultou.
 - Opcional: o botão "Procurar serviços parecidos" (Planejar) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
 - Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
