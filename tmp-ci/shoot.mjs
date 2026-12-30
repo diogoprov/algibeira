@@ -2,8 +2,8 @@
 // TEMP: fotos da janela com dados fictícios
 import {writeFileSync,writeFileSync as w2} from "node:fs"; import {spawn,execFileSync} from "node:child_process";
 const [dir,db,out]=process.argv.slice(2), sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const app=spawn(dir+"\\FinApp.exe",{env:{...process.env,FINAPP_DB:db,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:"--remote-debugging-port=9334"}});
-let t; for(let i=0;i<100&&!t;i++){try{t=(await (await fetch("http://127.0.0.1:9334/json")).json()).find(x=>x.type==="page"&&/127/.test(x.url))}catch{} await sleep(250)}
+const app=spawn(dir+"\\FinApp.exe",{env:{...process.env,FINAPP_DB:db}});
+let t; for(let i=0;i<100&&!t;i++){try{t=(await (await fetch("http://127.0.0.1:9333/json")).json()).find(x=>x.type==="page"&&/127/.test(x.url))}catch{} await sleep(250)}
 const ws=new WebSocket(t.webSocketDebuggerUrl); await new Promise(r=>ws.onopen=r); let id=0; const w=new Map(),errs=[]; ws.onmessage=e=>{const m=JSON.parse(e.data); w.get(m.id)?.(m.result); if(m.method==="Runtime.exceptionThrown")errs.push(m.params.exceptionDetails.text); if(m.method==="Log.entryAdded")errs.push(m.params.entry.text)};
 const cmd=(method,params={})=>new Promise(r=>{w.set(++id,r);ws.send(JSON.stringify({id,method,params}))});
 const js=async x=>(await cmd("Runtime.evaluate",{expression:x,returnByValue:true,userGesture:true})).result?.value;

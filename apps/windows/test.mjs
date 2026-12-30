@@ -1,4 +1,5 @@
 // Abre o FinApp.exe de verdade e confere a janela. Uso, no Windows: node apps/windows/test.mjs <pasta com FinApp.exe>
+// O teste fala com a janela pela porta 9333, que o windows.yml abre pelo registro.
 /* global console, fetch, process, setTimeout, WebSocket */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
@@ -8,7 +9,7 @@ import { join } from "node:path";
 
 const exe = join(process.argv[2], "FinApp.exe");
 const db = join(mkdtempSync(join(tmpdir(), "finapp-janela-")), "FinApp", "finapp.db"); // banco novo e vazio
-const env = { ...process.env, FINAPP_DB: db, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333" };
+const env = { ...process.env, FINAPP_DB: db };
 const open = () => {
   const app = spawn(exe, { env });
   app.exited = new Promise((r) => app.once("exit", r));
