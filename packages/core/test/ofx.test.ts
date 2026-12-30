@@ -54,4 +54,14 @@ describe("extrato em OFX", () => {
     ];
     for (const [text, message] of bad) expect(() => parseOfx(text)).toThrow(message);
   });
+
+  // O tempo cresce com o tamanho do arquivo, não com o quadrado dele: antes, os três juntos levavam uns 5 segundos.
+  it("arquivo quebrado com muitos blocos sem fechar não trava a leitura", () => {
+    const start = performance.now();
+    expect(() => parseOfx(inter.replace("<STMTTRN>", "<STMTTRN>".repeat(40_000)))).toThrow("incompleto");
+    expect(() => parseOfx(inter.replaceAll("</STMTTRN>", "").replace("<STMTTRN>", "<STMTTRN>".repeat(40_000)))).toThrow("incompleto");
+    const s = parseOfx(inter.replace("</LEDGERBAL>", "").replace("<LEDGERBAL>", "<LEDGERBAL>".repeat(40_000)));
+    expect(s).toMatchObject({ opening: null, lines: [{}, {}] });
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });

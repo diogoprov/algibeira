@@ -20,6 +20,11 @@ const field = (block: string, tag: string): string | null => {
   const v = m?.[1]!.replace(/&(\w+);/g, (all, name: string) => ENTITY[name.toLowerCase()] ?? all).trim();
   return v ? v : null;
 };
+// O texto até o fechamento do bloco. null = não fecha.
+const until = (text: string, close: RegExp) => {
+  const end = text.search(close);
+  return end < 0 ? null : text.slice(0, end);
+};
 // "20990131100000[-03:EST]" → 2099-01-31: o dia já vem no horário do banco. null = sem data ou só zeros.
 function day(text: string | null): string | null {
   const m = /^(\d{4})(\d{2})(\d{2})/.exec(text ?? "");
@@ -43,8 +48,9 @@ export function parseOfx(text: string): Statement {
   const bank = BANKS[code] ?? field(text, "ORG") ?? (Number.isNaN(code) ? null : `banco ${code}`);
   if (!bank) throw new Error("OFX sem o banco");
 
-  const blocks = [...text.matchAll(/<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi)].map((m) => m[1]!);
-  if (blocks.length !== (text.match(/<STMTTRN>/gi)?.length ?? 0)) throw new Error("OFX incompleto: baixe o arquivo de novo");
+  // Corta em cada abertura e procura o fechamento só até a próxima: uma passada, mesmo num arquivo quebrado.
+  const blocks = text.split(/<STMTTRN>/i).slice(1).map((b) => until(b, /<\/STMTTRN>/i));
+  if (!blocks.every((b) => b !== null)) throw new Error("OFX incompleto: baixe o arquivo de novo");
   const lines = blocks.flatMap((b, i): StatementLine[] => {
     const [memo, name] = [field(b, "MEMO"), field(b, "NAME")];
     // Inter: 'Pix recebido: "…"' no MEMO e a outra parte no NAME. Fica como a descrição do CSV do banco, sem os acentos.
@@ -63,7 +69,8 @@ export function parseOfx(text: string): Statement {
   const to = [issued && issued >= start && issued < end ? issued : end, lines[0]?.date ?? ""].sort().at(-1)!;
 
   // O saldo só serve se for do último dia do extrato: há banco que grava o saldo do dia do download.
-  const ledger = /<LEDGERBAL>([\s\S]*?)<\/LEDGERBAL>/i.exec(text)?.[1] ?? "";
+  const opened = text.search(/<LEDGERBAL>/i);
+  const ledger = (opened >= 0 && until(text.slice(opened), /<\/LEDGERBAL>/i)) || "";
   const balance = day(field(ledger, "DTASOF")) === to ? amountOf(field(ledger, "BALAMT")) : null;
   return {
     account: `${field(text, "ACCTTYPE")?.toUpperCase() === "SAVINGS" ? "Poupança" : "Conta"} ${bank}`,
