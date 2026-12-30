@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Sem script, fonte externa, cookie ou contador de visitas. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<!-- Só um script externo, o contador de visitas do GoatCounter, em versão fixa e conferida pelo hash. Sem cookie nem fonte externa. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: https://algibeira.goatcounter.com; script-src https://gc.zgo.at/count.v5.js; connect-src https://algibeira.goatcounter.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>No Fim das Contas</title>
 <meta name="description" content="Aplicativo gratuito de finanças pessoais para Mac e Windows. Junta faturas, extratos, orçamento, investimentos e dívidas no seu computador, sem conta e sem senha de banco.">
 <meta property="og:title" content="No Fim das Contas">
@@ -190,8 +190,10 @@ footer nav a { padding: 8px 0; }
       <a href="https://github.com/diogoprov/algibeira/blob/main/SECURITY.md">Falha de segurança</a>
       <a href="https://github.com/diogoprov/algibeira#apoiar-o-projeto">Apoiar o projeto</a>
     </nav>
-    <p class="note">Código sob licença MIT. Até a versão 0.8.1, o app se chamava FinApp. Esta página não usa cookies nem conta visitas; ela fica no GitHub, que registra os acessos.</p>
+    <p class="note">Código sob licença MIT. Até a versão 0.8.1, o app se chamava FinApp.</p>
+    <p class="note">Esta página conta visitas com o <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>, sem cookies e sem gravar o seu IP: só totais por página, origem do acesso, país, idioma, navegador, sistema e largura da tela. O app não tem contador. A página fica no GitHub, que também registra os acessos.</p>
   </div>
 </footer>
+<script data-goatcounter="https://algibeira.goatcounter.com/count" async src="https://gc.zgo.at/count.v5.js" crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
 </body>
 </html>

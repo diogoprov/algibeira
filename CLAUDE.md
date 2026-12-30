@@ -39,4 +39,4 @@ trocar qualquer um separa o app dos dados ou da versão já instalada.
 - `apps/mac`: janela nativa (Swift + WebKit) que liga e desliga o servidor.
 - `apps/windows`: a mesma janela para o Windows (C# + WebView2). Só compila no Windows; o `release.yml` monta o instalador e testa tudo em cada PR que mexe nela.
 - `apps/web`: React + Vite; as telas do app.
-- `site`: página do projeto, um HTML só, sem script. `.github/workflows/pages.yml` junta as imagens de `assets/telas` e publica.
+- `site`: página do projeto, um HTML só; o único script é o contador de visitas do GoatCounter, que não entra no app. `.github/workflows/pages.yml` junta as imagens de `assets/telas` e publica.
