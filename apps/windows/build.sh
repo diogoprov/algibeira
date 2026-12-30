@@ -21,7 +21,8 @@ dotnet publish "$(cygpath -w "$here")" -c Release -r win-x64 --self-contained -p
 name="node-v$node_version-win-x64"
 curl -fsSL "https://nodejs.org/dist/v$node_version/$name.zip" -o "$tmp/$name.zip"
 echo "$node_sha256  $tmp/$name.zip" | sha256sum -c - >/dev/null
-unzip -q "$tmp/$name.zip" "$name/node.exe" "$name/LICENSE" -d "$tmp"
+# O tar do Windows abre .zip; o do Git Bash, não.
+"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$tmp/$name.zip")" -C "$(cygpath -w "$tmp")" "$name/node.exe" "$name/LICENSE"
 mv "$tmp/$name/node.exe" "$app/node.exe"
 mv "$tmp/$name/LICENSE" "$app/licencas/node.txt"
 sdk=$(dirname "$(command -v dotnet)")
