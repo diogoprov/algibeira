@@ -107,7 +107,7 @@ const click = (name: string | RegExp, role = "button") => fireEvent.click(screen
 describe("cada tela abre com os valores certos", () => {
   it("Início: sobra, vencimentos, meta, despesas e patrimônio", async () => {
     await open("");
-    await shows("Entraram R$ 5.000,00 e saíram R$ 2.600,00.");
+    await shows("Sobrou no mêsR$ 2.400,00Entraram R$ 5.000,00 e saíram R$ 2.600,00.");
     await shows("Sobra: 48%");
     await card("Próximos vencimentos", "O menor saldo é R$ 5.650,00, em 10/01.", "Aluguel · Conta Exemplo− 1.500,005.950,00", "Empréstimo Teste− 300,005.650,00");
     await card("Metas de custos fixos", "2.600,00 de 3.000,00", "restam R$ 400,00");
@@ -180,6 +180,7 @@ describe("cada tela abre com os valores certos", () => {
     await shows("Quanto devoR$ 1.800,00"); // 6 × 300
     await shows("Meus bensR$ 40.000,00");
     await shows("Próxima parcelaR$ 300,00Empréstimo Teste, 10/01/2027");
+    await shows("Parcelas6 em aberto");
     expect(screen.getAllByText("em aberto")).toHaveLength(6);
   });
 
