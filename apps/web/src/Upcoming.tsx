@@ -1,17 +1,26 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { type Debt, formatBRL, today, upcoming, type UpcomingItem } from "@finapp/core";
+import { calendarFile, type Debt, formatBRL, today, upcoming, type UpcomingItem } from "@finapp/core";
 import { send, useSave } from "./api";
 import { categoryById } from "./categoryList";
 import { brl, Card } from "./figures";
 import type { BudgetResponse } from "./grid";
-import { DAYS, expectedOf, typedBalance, type UpcomingData, upcomingYears } from "./upcomingData";
+import { calendarEvents, DAYS, expectedOf, importReminder, typedBalance, type UpcomingData, upcomingYears } from "./upcomingData";
 import { read } from "./WealthCards";
 import { loadYear } from "./yearData";
 
 const dayMonth = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 const nameOf = (i: UpcomingItem) => i.name ?? categoryById(i.categoryId ?? "")?.name ?? "Sem nome";
 const signed = (v: string) => (v.startsWith("-") ? `− ${formatBRL(v.slice(1))}` : `+ ${formatBRL(v)}`);
+
+function download(text: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/calendar" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // a janela do Mac pergunta onde salvar antes de ler
+}
 
 function BalanceForm({ balance, onSave, onClose }: { balance: UpcomingData["balances"][number]; onSave: (body: unknown) => Promise<void>; onClose: () => void }) {
   const [text, setText] = useState(formatBRL(balance.amount));
@@ -119,6 +128,7 @@ export function UpcomingCard({ version }: { version: unknown }) {
       </table>
     </div>
   );
+  const events = calendarEvents(r.items, data.on, nameOf);
   const loose = (out: boolean) => r.undated.filter((i) => i.amount.startsWith("-") === out).reduce((s, i) => s.plus(i.amount), new Decimal(0)).abs();
   const [owe, get] = [loose(true), loose(false)];
   const parts = [...(get.isZero() ? [] : [`${brl(get.toString())} a receber`]), ...(owe.isZero() ? [] : [`${brl(owe.toString())} a pagar`])].join(" e ");
@@ -146,6 +156,14 @@ export function UpcomingCard({ version }: { version: unknown }) {
         </ul>
       )}
       {r.items.length > 0 && table(r.items, "com-dia", true)}
+      <div className="actions">
+        {events.length > 0 && <button onClick={() => download(calendarFile(events), "vencimentos.ics")}>Levar {events.length === 1 ? "1 pagamento" : `${events.length} pagamentos`} ao calendário</button>}
+        <button onClick={() => download(calendarFile([importReminder(data.on)]), "lembrete-semanal.ics")}>Lembrar de importar toda semana</button>
+      </div>
+      <p className="card-sub">
+        Cada botão baixa um arquivo para abrir no calendário. O aviso dos pagamentos toca às 9h da véspera; o de importar faturas e extratos, toda segunda às 9h.
+        {events.length > 0 && " Nome e valor de cada pagamento vão no arquivo: se o seu calendário sincroniza, eles saem deste computador."}
+      </p>
       {r.undated.length > 0 && <details open={r.items.length === 0}><summary>Sem dia ({r.undated.length})</summary>{table(r.undated, "sem-dia")}</details>}
       {r.unconfirmed.length > 0 && (
         <details>

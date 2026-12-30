@@ -51,7 +51,7 @@ para o outro, mais larga ela fica.
 
 | Tela | Para quê |
 |---|---|
-| Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
+| Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
 | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
 | Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, rentabilidade, liberdade financeira, aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
 | Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
