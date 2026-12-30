@@ -27,6 +27,7 @@ static class Program
     static void Main()
     {
         // O Windows deixa abrir o mesmo programa duas vezes: a segunda só traz a janela que já existe.
+        // O instalador usa este nome para saber que o app está aberto.
         using var single = new Mutex(true, @"Local\FinApp", out var first);
         if (!first)
         {
@@ -52,6 +53,7 @@ sealed partial class MainWindow : Form
     public MainWindow()
     {
         Text = "FinApp";
+        Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         AutoScaleMode = AutoScaleMode.Dpi;
         var screen = Screen.PrimaryScreen!.WorkingArea.Size; // numa tela pequena, a janela não passa da borda
         var size = LogicalToDeviceUnits(new Size(1200, 860));
