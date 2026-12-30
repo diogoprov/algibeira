@@ -189,6 +189,24 @@ git push origin v1.2.3
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.
 - O `.gitignore` bloqueia bancos, planilhas, PDFs, CSVs e OFX. Confira o que vai enviar mesmo assim.
 
+## Recomendações oficiais
+
+Comparamos o FinApp com guias de órgãos públicos do Brasil e de fora, em dezembro de 2026. O app atende a estas recomendações:
+
+| Órgão | O que recomenda | Como o FinApp atende |
+|---|---|---|
+| [Banco Central](https://www.bcb.gov.br/content/cidadaniafinanceira/documentos_cidadania/Cuidando_do_seu_dinheiro_Gestao_de_Financas_Pessoais/caderno_cidadania_financeira.pdf) | Orçamento em quatro etapas: planejar, registrar, agrupar e avaliar | Valores esperados, importação de faturas e extratos, categorias e relatório |
+| [ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia-orientativo-sobre-seguranca-da-informacao-para-agentes-de-tratamento-de-pequeno-porte) | Tratar só os dados necessários e fazer cópias de segurança regulares | Sem conta nem telemetria; uma cópia por dia |
+| [NIST](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-218.pdf) (EUA) | Configuração segura por padrão, testes e um código para conferir cada instalador | Só aceita conexões do próprio computador; testes em cada mudança; SHA-256 de cada instalador em Releases |
+| [OCDE](https://www.oecd.org/content/dam/oecd/en/publications/reports/2026/02/digital-financial-literacy-core-competency-framework-for-adults-in-asean_cc547db8/be938ace-en.pdf) | Preferir apps de orçamento imparciais e conferir a privacidade antes de usar | Sem anúncios nem venda de produtos; código aberto; o que sai do computador está em [Seus dados](#seus-dados) |
+
+A [CVM](https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf) regula a recomendação individualizada de investimentos, também quando feita por algoritmo. O FinApp faz contas e não recomenda investimentos.
+
+**Ainda falta:** canal privado para avisar falhas de segurança, alerta automático de bibliotecas com falha, teste de restauração da cópia de
+segurança, reserva de emergência e lista de componentes. Estão no [roadmap](ROADMAP.md#recomendações-oficiais-próximo).
+
+Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos avaliou ou aprovou o FinApp.
+
 ## Regras dos valores
 
 - O valor digitado por você vence sempre; nenhuma importação o substitui.
