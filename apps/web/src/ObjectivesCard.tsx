@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { formatBRL, type Objective, type RetirementPlan, retirementProblem } from "@finapp/core";
+import { type Objective, type RetirementPlan, retirementProblem } from "@finapp/core";
 import { Decimal } from "decimal.js";
+import { LoadError } from "./connection";
 import { typed } from "./Debts";
-import { brl } from "./figures";
+import { brl, formatBRL, typedBRL } from "./format";
 import { type LifeView, lifeView } from "./lifeCycle";
 import type { AccountBalance, AccountPosition } from "./netWorth";
 import { objectivesView, outsideReserve } from "./objectives";
@@ -56,7 +57,7 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
     const o = plan.objectives[i]!;
     setEditing(i);
     setProblem(null);
-    setDraft({ name: o.name, reason: o.reason, cost: formatBRL(o.cost), saved: Number(o.saved) === 0 ? "" : formatBRL(o.saved), by: monthText(o.by) });
+    setDraft({ name: o.name, reason: o.reason, cost: typedBRL(o.cost), saved: Number(o.saved) === 0 ? "" : typedBRL(o.saved), by: monthText(o.by) });
   };
   const field = (key: keyof typeof EMPTY, label: string, size: number, max = 20, placeholder = "") => (
     <label>{label} <input inputMode={key === "cost" || key === "saved" ? "decimal" : "text"} size={size} maxLength={max} value={draft[key]} placeholder={placeholder} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} /></label>
@@ -104,7 +105,7 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
       {free && separated.gt(Decimal.max(0, free)) && (
         <p role="alert">Você separou {brl(separated.toFixed(2))} para os objetivos, mas fora da reserva de emergência há {brl(free.toFixed(2))}, somando contas e investimentos. O mesmo dinheiro não pode contar duas vezes: diminua o separado ou a reserva.</p>
       )}
-      {failed && <p role="alert">Não consegui conferir se o dinheiro separado também está na reserva de emergência.</p>}
+      {failed && <LoadError>Não consegui conferir se o dinheiro separado também está na reserva de emergência.</LoadError>}
       {active.length > 0 && (
         <>
           <p>
@@ -112,10 +113,13 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
               ? `No ciclo financeiro de vida, no rendimento médio: com os objetivos, ${ending(withThem)}; sem eles, ${ending(without)}.`
               : "Para ver o efeito no ciclo financeiro de vida, complete os campos de Quanto dá para retirar, em Aposentadoria."}
           </p>
-          <p className="card-sub">
-            Os rendimentos são os de Aposentadoria, acima da inflação; baixo vazio é 0. Para um prazo curto, olhe o baixo: não há tempo para recuperar uma perda. A aplicação precisa subir com a inflação, e termina quando chega a data de cada um.
-            {" "}O ciclo tira dos investimentos o custo inteiro no mês marcado e não muda a sua aplicação. Quanto dá para retirar não desconta os objetivos.
-          </p>
+          <details>
+            <summary>Como ler</summary>
+            <p className="card-sub">
+              Os rendimentos são os de Aposentadoria, acima da inflação; baixo vazio é 0. Para um prazo curto, olhe o baixo: não há tempo para recuperar uma perda. A aplicação precisa subir com a inflação, e termina quando chega a data de cada um.
+              {" "}O ciclo tira dos investimentos o custo inteiro no mês marcado e não muda a sua aplicação. Quanto dá para retirar não desconta os objetivos.
+            </p>
+          </details>
         </>
       )}
       <form className="subform" onSubmit={(e) => { e.preventDefault(); add(); }}>

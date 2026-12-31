@@ -1,9 +1,10 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { formatBRL, today } from "@finapp/core";
+import { today } from "@finapp/core";
 import type { Allocation, AssetClass } from "./allocation";
 import { send, useSave } from "./api";
+import { LoadError } from "./connection";
 import { Empty, type Go } from "./Empty";
-import { brl } from "./figures";
+import { brl, formatBRL } from "./format";
 import type { BudgetResponse } from "./grid";
 import { bandRows, byLiquidity, liquidityRows, type LiquidityRow, type LiquidityTerm, termText } from "./liquidity";
 import type { AccountBalance, AccountPosition } from "./netWorth";
@@ -33,7 +34,7 @@ export function LiquidityAndReserve({ version, classesVersion, onGo }: { version
       setFailed(false);
     }, () => setFailed(true));
   }, [version, classesVersion]);
-  if (!loaded) return failed ? <p role="alert">Não consegui ler a liquidez dos investimentos.</p> : null;
+  if (!loaded) return failed ? <LoadError>Não consegui ler a liquidez dos investimentos.</LoadError> : null;
   if (loaded.options.length === 0) {
     return (
       <Empty title="Nenhum saldo ainda" actions={[["Digitar saldo", () => onGo("contas")], ["Importar extrato", () => onGo("importar")]]}>

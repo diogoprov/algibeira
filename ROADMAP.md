@@ -30,9 +30,7 @@ testes novos; **G** = várias entregas.
 
 ## Auditoria e visual
 
-A auditoria está feita: 29 achados, do mais grave ao mais leve, em [AUDITORIA.md](AUDITORIA.md). Os dois que perdiam dados já foram corrigidos, e botões, campos e listas já seguem um padrão só. O menu tem 23 telas em oito grupos, e os endereços antigos continuam funcionando. Falta:
-
-1. **Tabelas, textos e o resto da lista**, com a busca na lista de categorias. (M)
+A auditoria teve 29 achados, do mais grave ao mais leve, em [AUDITORIA.md](AUDITORIA.md), e todos foram corrigidos. Ela não cobriu leitor de tela, impressão nem o uso das janelas do Mac e do Windows.
 
 ## Para outras pessoas usarem
 

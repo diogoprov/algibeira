@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
-import { formatBRL, MONTH_ABBR as MONTHS, MONTH_NAME as MONTHS_LONG } from "@finapp/core";
+import { MONTH_ABBR as MONTHS, MONTH_NAME as MONTHS_LONG } from "@finapp/core";
+import { comma, formatBRL } from "./format";
 import { MATERIAL_BRL, MATERIAL_PCT, type Statement, type StatementLine } from "./summary";
 
 // Demonstrativo do mês (formato DRE): grupos de receita e despesa, resultado e taxa de poupança,
@@ -7,7 +8,7 @@ import { MATERIAL_BRL, MATERIAL_PCT, type Statement, type StatementLine } from "
 function signed(v: string | null, suffix = ""): string {
   if (v === null) return "—";
   const d = new Decimal(v);
-  const body = suffix ? d.abs().toFixed(1).replace(".", ",") : formatBRL(d.abs());
+  const body = suffix ? comma(d.abs().toFixed(1)) : formatBRL(d.abs());
   return `${d.isNeg() ? "−" : d.isZero() ? "" : "+"}${body}${suffix}`;
 }
 
@@ -40,7 +41,7 @@ export function StatementTable({ st, month, year }: { st: Statement; month: numb
       </tr>
     );
   };
-  const rate = (v: string | null) => (v === null ? "—" : `${v.replace(".", ",")}%`);
+  const rate = (v: string | null) => (v === null ? "—" : `${comma(v)}%`);
   return (
     <section className="card statement" aria-label="Demonstrativo do mês">
       <h2>Demonstrativo de {MONTHS_LONG[month - 1]} de {year}</h2>

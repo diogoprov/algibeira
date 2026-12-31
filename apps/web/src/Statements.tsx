@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { type Decision, formatBRL, KIND_LABEL, type LineStatus, MONTH_ABBR } from "@finapp/core";
+import { type Decision, KIND_LABEL, type LineStatus, MONTH_ABBR } from "@finapp/core";
+import { LoadError, reach } from "./connection";
 import { Empty, type Go } from "./Empty";
-import { allCategories, categoryById } from "./categoryList";
+import { categoryById, categoryGroups } from "./categoryList";
+import { CategoryPicker, type Groups } from "./CategoryPicker";
+import { formatBRL } from "./format";
 import { formatDate } from "./transactionList";
 
 // Tela Extratos: conferência das contas com o orçamento, mês a mês. O extrato não muda o orçamento;
@@ -31,15 +34,8 @@ const STATUS: Record<LineStatus, string> = {
   transfer: "Entre contas suas",
   invoice: "Pagamento de fatura",
 };
-const categoryOptions = () => (["income", "expense", "investContribution"] as const).map((k) => (
-  <optgroup key={k} label={KIND_LABEL[k]}>
-    {allCategories().filter((c) => c.kind === k && !c.hidden).map((c) => (
-      <option key={c.id} value={c.id}>
-        {c.group} › {c.name}
-      </option>
-    ))}
-  </optgroup>
-));
+const categoryOptions = (): Groups =>
+  (["income", "expense", "investContribution"] as const).flatMap((k) => categoryGroups(k).map(([g, cs]): Groups[number] => [`${KIND_LABEL[k]} › ${g}`, cs]));
 const monthLabel = (m: string) => `${MONTH_ABBR[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}`;
 
 export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: Go }) {
@@ -50,11 +46,11 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/statements");
+      const r = await reach("/api/statements");
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       setData((await r.json()) as Data);
     } catch {
-      setError("Não consegui falar com o servidor local. Ele está rodando?");
+      setError("Não consegui ler os extratos.");
     }
   }, []);
   useEffect(() => void load(), [load]);
@@ -62,7 +58,7 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
   async function decide(line: Line, decision: Decision | null, categoryId: string | null) {
     setError(null);
     try {
-      const r = await fetch(`/api/statements/${line.id}/decision`, {
+      const r = await reach(`/api/statements/${line.id}/decision`, {
         method: "POST",
         headers: { "x-finapp": "1", "content-type": "application/json" },
         body: JSON.stringify({ decision, categoryId }),
@@ -75,7 +71,7 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
     }
   }
 
-  if (!data) return error ? <p role="alert">{error}</p> : <p className="muted">Lendo…</p>;
+  if (!data) return error ? <LoadError>{error}</LoadError> : <p className="muted">Lendo…</p>;
   if (data.lines.length === 0) {
     return (
       <Empty title="Nenhum extrato ainda" actions={[["Importar extrato", () => onGo("importar")]]}>
@@ -124,10 +120,13 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
           <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} /> Só os a decidir
         </label>
       </div>
-      <p className="card-sub">
-        “Já no orçamento” só liga o lançamento ao valor que existe. “Falta lançar” soma o valor à categoria naquele mês.
-        “Fora do orçamento” serve para empréstimo e acerto entre pessoas. Se o app ligou um lançamento errado, use “corrigir”: a sua escolha vale mais que a dele.
-      </p>
+      <details>
+        <summary>O que cada botão faz</summary>
+        <p className="card-sub">
+          “Já no orçamento” só liga o lançamento ao valor que existe. “Falta lançar” soma o valor à categoria naquele mês.
+          “Fora do orçamento” serve para empréstimo e acerto entre pessoas. Se o app ligou um lançamento errado, use “corrigir”: a sua escolha vale mais que a dele.
+        </p>
+      </details>
       {shown.length === 0 ? (
         <p className="muted">Nada a decidir neste mês.</p>
       ) : (
@@ -197,10 +196,7 @@ function Decide({ line, decide }: { line: Line; decide: Decide }) {
   };
   return (
     <div className="decide">
-      <select aria-label={`Categoria de ${line.description}`} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setMissing(false); }}>
-        <option value="">Escolha a categoria</option>
-        {categoryOptions()}
-      </select>
+      <CategoryPicker name={`Categoria de ${line.description}`} value={categoryId} groups={categoryOptions} onChange={(id) => { setCategoryId(id); setMissing(false); }} />
       <button onClick={() => choose("budgeted")}>Já no orçamento</button>
       <button onClick={() => choose("entry")}>Falta lançar</button>
       <button onClick={() => void decide(line, "outside", null)}>Fora do orçamento</button>

@@ -1,8 +1,9 @@
 import { type FormEvent, useState } from "react";
 import { Decimal } from "decimal.js";
-import { type Debt, formatBRL, type Installment } from "@finapp/core";
+import { type Debt, type Installment } from "@finapp/core";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
+import { brl, typedBRL } from "./format";
 
 // Formulários da tela Dívidas e bens. O servidor confere e devolve a lista nova.
 const BAD_AMOUNT = "Use um valor como 1.234,00.";
@@ -48,7 +49,7 @@ export function NewDebtForm({ on, onChange }: { on: string; onChange: (debts: De
 
 export function PaymentForm({ debt, installment, suggested, on, onDone }: { debt: Debt; installment: Installment; suggested: string; on: string; onDone: (debts?: Debt[]) => void }) {
   const [date, setDate] = useState(installment.paid?.date ?? on);
-  const [amount, setAmount] = useState(formatBRL(installment.paid?.amount ?? suggested));
+  const [amount, setAmount] = useState(typedBRL(installment.paid?.amount ?? suggested));
   const { busy, error, setError, save } = useSave();
   const store = (paid: Installment["paid"]) => save(async () => onDone((await send(`/debts/${debt.id}`, { payment: { number: installment.number, paid } })) as Debt[]));
   const submit = (e: FormEvent) => {
@@ -95,7 +96,7 @@ export function QuoteForm({ debt, open, on, onChange }: { debt: Debt; open: Inst
         <label>
           Parcela{" "}
           <select value={open.some((i) => i.number === number) ? number : open.at(-1)!.number} onChange={(e) => setNumber(Number(e.target.value))}>
-            {open.map((i) => <option key={i.number} value={i.number}>{i.number} (R$ {formatBRL(i.amount)})</option>)}
+            {open.map((i) => <option key={i.number} value={i.number}>{i.number} ({brl(i.amount)})</option>)}
           </select>
         </label>
         <label>Pagando em <input type="date" required value={payDate} onChange={(e) => setPayDate(e.target.value)} /></label>

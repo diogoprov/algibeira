@@ -14,7 +14,7 @@ describe("cada tela abre com os valores certos", () => {
     await open("");
     await shows("Sobrou no mêsR$ 2.400,00Entraram R$ 5.000,00 e saíram R$ 2.600,00.");
     await shows("Sobra: 48%");
-    await card("Próximos vencimentos", "O menor saldo é R$ 5.650,00, em 10/01.", "Aluguel · Conta Exemplo− 1.500,005.950,00", "Empréstimo Teste− 300,005.650,00");
+    await card("Próximos vencimentos", "O menor saldo é R$ 5.650,00, em 10/01.", "Aluguel · Conta Exemplo−1.500,005.950,00", "Empréstimo Teste−300,005.650,00");
     await card("Metas de custos fixos", "2.600,00 de 3.000,00", "restam R$ 400,00");
     await card("Onde foi o dinheiro", "Despesas de novembro", "Habitação2.500,0096,2%");
     await card("Sobra em cada mês", "R$ 26.400,00, 48,0% da renda"); // 11 meses fechados × 2.400
@@ -75,7 +75,7 @@ describe("cada tela abre com os valores certos", () => {
 
   it("Investimentos: cada tela mostra só a sua parte", async () => {
     await open("#carteira/2026");
-    await card("Patrimônio", "R$ 67.650,00", "Investimentos22.000,00", "Conta Exemplo7.450,00", "Carro Teste40.000,00", "Dívida: Empréstimo Teste-1.800,00");
+    await card("Patrimônio", "R$ 67.650,00", "Investimentos22.000,00", "Conta Exemplo7.450,00", "Carro Teste40.000,00", "Dívida: Empréstimo Teste−1.800,00");
     await card("Carteira por instituição", "Conta Teste22.000,00100,0%");
     expect(screen.queryByRole("heading", { name: "Liquidez" })).toBeNull();
     goTo("Liquidez e reserva");
@@ -127,11 +127,11 @@ describe("cada tela abre com os valores certos", () => {
   it("Extratos: o Pix sem categoria espera a decisão; o resto já está ligado", async () => {
     await open("#extratos/2026");
     await shows("Dez/2026 (1 a decidir)");
-    await shows("Pix Desconhecido Teste-50,00");
-    await shows("Pagamento de fatura Cartão Exemplo-900,00Pagamento de fatura");
+    await shows("Pix Desconhecido Teste−50,00");
+    await shows("Pagamento de fatura Cartão Exemplo−900,00Pagamento de fatura");
     await shows("Salário Teste5.000,00No orçamento · Salário");
     click(/^Nov\/2026/);
-    await shows("Pix Imobiliária Teste-1.500,00No orçamento · Aluguel");
+    await shows("Pix Imobiliária Teste−1.500,00No orçamento · Aluguel");
   });
 
   it("Importar: explica o que aceita e olha a pasta de entrada vazia", async () => {
@@ -201,12 +201,29 @@ describe("menu, ano vazio e servidor fora do ar", () => {
     await card("Relatório de 2028", "Devem sobrar R$ 32.400,00"); // 12 × (5.000 − 2.300)
   });
 
+  it("janela estreita: os nomes das linhas vão para uma legenda embaixo do gráfico", async () => {
+    const wide = globalThis.ResizeObserver;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private tell: (e: { contentRect: { width: number } }[]) => void) {}
+      observe() { this.tell([{ contentRect: { width: 320 } }]); }
+      disconnect() {}
+    });
+    try {
+      await open("#rentabilidade/2026");
+      const box = await card("Liberdade financeira");
+      await waitFor(() => expect(box.querySelector(".line-legend")?.textContent).toMatch(/^No ano \d+,\d+%No mês \d+,\d+%$/), WAIT);
+      expect(box.querySelector(".end-label")).toBeNull();
+    } finally {
+      vi.stubGlobal("ResizeObserver", wide);
+    }
+  });
+
   it("sem servidor, avisa em vez de mostrar zero", async () => {
     const working = globalThis.fetch;
     vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
     try {
       await open("");
-      await shows("Não consegui falar com o servidor local. Ele está rodando?");
+      await shows("O servidor local não respondeu.");
       expect(screen.getByRole("main").textContent).not.toContain("R$");
     } finally {
       vi.stubGlobal("fetch", working);

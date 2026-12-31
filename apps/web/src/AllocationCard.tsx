@@ -1,16 +1,16 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { formatBRL } from "@finapp/core";
 import { type Allocation, allocationRows, type AssetClass, classedAssets, classSlices, classSlots, defaultClass, furthestBelow, KNOWN_CLASSES } from "./allocation";
 import { send, useSave } from "./api";
+import { LoadError } from "./connection";
 import { typed } from "./Debts";
-import { brl, NegativeNote, Pie } from "./figures";
+import { NegativeNote, Pie } from "./figures";
+import { brl, comma, formatBRL, list } from "./format";
 import type { AccountPosition } from "./netWorth";
 import type { Part } from "./summary";
 import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
-const comma = (v: string) => v.replace(".", ",");
 const day = (d: string) => d.split("-").reverse().join("/");
 
 // Quanto há em cada classe de ativo e a distância até a divisão que o usuário escolheu.
@@ -34,7 +34,7 @@ export function AllocationCard({ version, balances, onSaved }: { version: unknow
       show(a);
     }, () => setError("Não consegui ler a divisão da carteira."));
   }, [version]);
-  if (!positions) return error ? <p role="alert">{error}</p> : null;
+  if (!positions) return error ? <LoadError>{error}</LoadError> : null;
   if (positions.length === 0) return null;
 
   const { assets: all, noRate } = classedAssets(positions, classes);
@@ -158,10 +158,13 @@ export function AllocationCard({ version, balances, onSaved }: { version: unknow
         {saved && fresh.trim() === "" && <p role="status">Divisão gravada.</p>}
         <div className="actions"><button className="primary" disabled={busy}>Gravar divisão</button><Unsaved card="Divisão por classe" when={edited || fresh.trim() !== ""} /></div>
       </form>
+      <details>
+        <summary>De onde vêm os valores</summary>
+        <p className="card-sub">Última posição importada de cada conta ({list(dates)}). Saldo digitado depois disso não entra, porque não diz o valor de cada ativo.</p>
+      </details>
       <p className="card-sub">
-        Última posição importada de cada conta ({new Intl.ListFormat("pt-BR").format(dates)}). Saldo digitado depois disso não entra, porque não diz o valor de cada ativo.
-        {outside.length > 0 && ` Fora da conta, por não ter posição importada: ${outside.join(", ")}.`}
-        {noRate.length > 0 && ` Fora da conta, por faltar o dólar do mês: ${noRate.join(", ")}.`}
+        {outside.length > 0 && ` Fora da conta, por não ter posição importada: ${list(outside)}.`}
+        {noRate.length > 0 && ` Fora da conta, por faltar o dólar do mês: ${list(noRate)}.`}
       </p>
     </section>
   );

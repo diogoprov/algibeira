@@ -1,10 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { formatBRL, type LifeChange, lifeOutlook, type Objective, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
+import { type LifeChange, lifeOutlook, type Objective, type RetirementPlan, retirementProblem, STATES, today } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { send, useSave } from "./api";
+import { LoadError } from "./connection";
 import { typed } from "./Debts";
 import { Empty, type Go } from "./Empty";
-import { brl } from "./figures";
+import { brl, comma, formatBRL, list, typedBRL } from "./format";
 import type { BudgetResponse } from "./grid";
 import type { AccountReturn, MonthRates } from "./netWorth";
 import { monthlySpending } from "./reserve";
@@ -21,10 +22,9 @@ interface Draft { birth: string; state: string | null; stopAge: string; untilAge
 
 const STATE_LIST = Object.entries(STATES).sort(([, a], [, b]) => a.localeCompare(b, "pt-BR"));
 const years = (v: number) => `${v < -0.05 ? "−" : v > 0.05 ? "+" : ""}${comma(Math.abs(v).toFixed(1))} ano${Math.abs(v) >= 1.95 ? "s" : ""}`;
-const comma = (v: string) => v.replace(".", ",");
 const show = (p: RetirementPlan): Draft => ({
   birth: p.birth === null ? "" : p.birth.split("-").reverse().join("/"), state: p.state, stopAge: String(p.stopAge ?? ""), untilAge: String(p.untilAge ?? ""), pensionAge: String(p.pensionAge ?? ""),
-  monthly: p.monthly === null ? "" : formatBRL(p.monthly), spending: p.spending === null ? "" : formatBRL(p.spending), income: p.income === null ? "" : formatBRL(p.income), pension: p.pension === null ? "" : formatBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes, objectives: p.objectives,
+  monthly: p.monthly === null ? "" : typedBRL(p.monthly), spending: p.spending === null ? "" : typedBRL(p.spending), income: p.income === null ? "" : typedBRL(p.income), pension: p.pension === null ? "" : typedBRL(p.pension), rates: p.rates.map((r) => comma(r ?? "")), excluded: p.excluded, changes: p.changes, objectives: p.objectives,
 });
 // Texto que não dá para ler segue como está: a regra do plano explica o erro.
 const orNull = <T,>(text: string, parse: (t: string) => T): T | null => (text.trim() === "" ? null : parse(text.trim()));
@@ -55,7 +55,7 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
   useEffect(() => {
     read<RetirementPlan>("/retirement").then(load, () => setError("Não consegui ler os dados da retirada."));
   }, []);
-  if (!loaded || !draft || !stored) return error ? <p role="alert">{error}</p> : null;
+  if (!loaded || !draft || !stored) return error ? <LoadError>{error}</LoadError> : null;
   const invested = latestInvested(loaded.years);
   if (invested.length === 0) {
     return (
@@ -124,7 +124,7 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
     <section className="card" hidden={screen !== "aposentadoria"}>
       <h2>Quanto dá para retirar</h2>
       <p className="card-sub">Quanto os investimentos pagam por mês a partir de uma idade, em dinheiro de hoje. É uma conta, não uma recomendação.</p>
-      {view.status === "missing" && <p>Para calcular, preencha {view.fields.join(", ")}.</p>}
+      {view.status === "missing" && <p>Para calcular, preencha {list(view.fields)}.</p>}
       {view.status === "problem" && <p role="alert">{view.message}</p>}
       {view.status === "ok" && main && (
         <>
@@ -183,17 +183,20 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
             <label key={name}>{name} <input inputMode="decimal" size={8} value={draft.rates[i]} placeholder={i === 0 ? "usa 0" : i === 1 && known.rate?.percent.gt(0) ? `usa ${comma(known.rate.percent.toString())}` : ""} onChange={(e) => edit({ rates: draft.rates.map((r, k) => (k === i ? e.target.value : r)) })} /></label>
           ))}
         </div>
-        <p className="card-sub">
-          Campo vazio usa o que o app mediu.{" "}
-          {known.monthly && (known.monthly.amount.gte(0)
-            ? `Aplicação: em média ${brl(known.monthly.amount.toFixed(2))} por mês, já descontados os resgates, em ${closed}. `
-            : `Aplicação: em ${closed}, você resgatou mais do que aplicou, ${brl(known.monthly.amount.abs().toFixed(2))} por mês em média; digite quanto pretende aplicar. `)}
-          {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. A renda ao parar, vazia, é igual à despesa. `}
-          {known.rate
-            ? `Rendimento médio: ${comma(known.rate.percent.toString())}% ao ano em ${new Intl.ListFormat("pt-BR").format(known.rate.accounts)}, já sem a inflação e com 15% de Imposto de Renda sobre o ganho, medido em ${known.rate.months === 1 ? "um mês" : `${known.rate.months} meses`}. ${known.rate.percent.gt(0) ? "É pouco tempo para prever décadas: troque se achar alto ou baixo demais." : "Como não passou da inflação, digite um valor."}`
-            : "Rendimento médio: falta a rentabilidade de alguma conta ou o IPCA dos mesmos meses; digite um valor."}
-          {" "}Baixo vazio é 0: só acompanha a inflação.
-        </p>
+        <details>
+          <summary>O que vale quando o campo fica vazio</summary>
+          <p className="card-sub">
+            Campo vazio usa o que o app mediu.{" "}
+            {known.monthly && (known.monthly.amount.gte(0)
+              ? `Aplicação: em média ${brl(known.monthly.amount.toFixed(2))} por mês, já descontados os resgates, em ${closed}. `
+              : `Aplicação: em ${closed}, você resgatou mais do que aplicou, ${brl(known.monthly.amount.abs().toFixed(2))} por mês em média; digite quanto pretende aplicar. `)}
+            {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. A renda ao parar, vazia, é igual à despesa. `}
+            {known.rate
+              ? `Rendimento médio: ${comma(known.rate.percent.toString())}% ao ano em ${list(known.rate.accounts)}, já sem a inflação e com 15% de Imposto de Renda sobre o ganho, medido em ${known.rate.months === 1 ? "um mês" : `${known.rate.months} meses`}. ${known.rate.percent.gt(0) ? "É pouco tempo para prever décadas: troque se achar alto ou baixo demais." : "Como não passou da inflação, digite um valor."}`
+              : "Rendimento médio: falta a rentabilidade de alguma conta ou o IPCA dos mesmos meses; digite um valor."}
+            {" "}Baixo vazio é 0: só acompanha a inflação.
+          </p>
+        </details>
         {lives.length > 0 && (
           <details open>
             <summary>Até que idade vive quem nasceu em {birthYear}</summary>
@@ -212,7 +215,7 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
               </table>
             </div>
             <p className="card-sub">
-              Para quem está vivo hoje. Usa a chance de morrer prevista para cada ano da vida dessas pessoas, na projeção média da ONU (World Population Prospects 2024). {plan.state !== null && `Ajustada pela mortalidade do estado, nas projeções do IBGE: em relação ao Brasil, a média muda ${lives.map((l) => `${years(l.difference)} para ${l.label.toLowerCase()}`).join(" e ")}. `}
+              Para quem está vivo hoje. Usa a chance de morrer prevista para cada ano da vida dessas pessoas, na projeção média da ONU (World Population Prospects 2024). {plan.state !== null && `Ajustada pela mortalidade do estado, nas projeções do IBGE: em relação ao Brasil, a média muda ${list(lives.map((l) => `${years(l.difference)} para ${l.label.toLowerCase()}`))}. `}
               Não leva em conta {plan.state === null && "o estado, "}a renda nem a saúde. Muita gente passa da média, e para elas o dinheiro precisa durar mais.
             </p>
           </details>

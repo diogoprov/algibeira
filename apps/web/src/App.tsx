@@ -1,10 +1,12 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { type Address, fromHash, toHash } from "./address";
 import { BackupNotice } from "./BackupNotice";
+import { hasFailedCards, LoadError, useOffline } from "./connection";
 import { Debts } from "./Debts";
-import { addMonths, formatBRL, MONTH_ABBR, projectionYears, today } from "@finapp/core";
+import { addMonths, MONTH_ABBR, projectionYears, today } from "@finapp/core";
 import { Categories } from "./Categories";
 import { CellEditor } from "./CellEditor";
+import { formatBRL, list } from "./format";
 import { buildGrid } from "./grid";
 import { Empty } from "./Empty";
 import { type Goto, Home } from "./Home";
@@ -20,7 +22,7 @@ import { Statements } from "./Statements";
 import { defaultMonth, monthSummaries } from "./summary";
 import { ThemeCard } from "./theme";
 import { Transactions } from "./Transactions";
-import { unsavedCards } from "./Unsaved";
+import { tellWindow, unsavedCards } from "./Unsaved";
 import { loadYear, type YearData } from "./yearData";
 
 const MONTHS = MONTH_ABBR;
@@ -32,6 +34,11 @@ const here = () => fromHash(location.hash, VIEWS, HOME, LAST_YEAR, OLD_VIEWS);
 // Telas que só abrem com os dados do ano. As de um ano só também têm os botões para trocá-lo.
 const BY_YEAR: View[] = ["planilha", "carteira", "rentabilidade", "ano", "mes", "ir"];
 const NEEDS_DATA: View[] = [...BY_YEAR, "inicio", "liquidez", "fundos", "aposentadoria", "objetivos", "ciclo"];
+
+tellWindow(); // ao recarregar, a janela esquece os nomes da página anterior
+window.addEventListener("beforeunload", (e) => {
+  if (unsavedCards().length > 0) e.preventDefault();
+});
 
 export function App() {
   const [initial] = useState(here);
@@ -76,7 +83,7 @@ export function App() {
         setFirstYear(next.firstYear);
         if (active) setData(next);
       },
-      () => active && setError("Não consegui falar com o servidor local. Ele está rodando?"),
+      () => active && setError("Não consegui ler os dados do ano."),
     );
     return () => {
       active = false;
@@ -141,6 +148,19 @@ export function App() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   });
+  // O servidor parou: um aviso só. Quando volta, os dados são relidos, e o que não abriu é montado de novo,
+  // a não ser que isso apague algo ainda não gravado.
+  const offline = useOffline();
+  const [attempt, setAttempt] = useState(0);
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (wasOffline.current && !offline) {
+      if (hasFailedCards() && unsavedCards().length === 0) setAttempt((n) => n + 1);
+      if (error) onChanged();
+      else refresh(); // sem passar por "sem dados", que desmontaria a tela
+    }
+    wasOffline.current = offline;
+  }, [offline, error, onChanged, refresh]);
   const years = Array.from({ length: LAST_YEAR - firstYear + 1 }, (_, i) => firstYear + i);
   const sections = data ? buildGrid(data.grid) : [];
   const cellId = (categoryId: string, m: number) => `${categoryId}|${m}`;
@@ -175,7 +195,7 @@ export function App() {
       </aside>
       {leaving && (
         <div className="leaving" role="alertdialog" aria-label="Mudanças não gravadas" aria-describedby="leaving-text" onKeyDown={(e) => e.key === "Escape" && setLeaving(null)}>
-          <p id="leaving-text"><strong>Há mudanças não gravadas</strong> em {new Intl.ListFormat("pt-BR").format(leaving.cards)}. Se você sair, elas se perdem.</p>
+          <p id="leaving-text"><strong>Há mudanças não gravadas</strong> em {list(leaving.cards)}. Se você sair, elas se perdem.</p>
           <div className="actions">
             <button autoFocus className="primary" onClick={() => setLeaving(null)}>Continuar aqui</button>
             <button onClick={() => { setLeaving(null); leaving.action(); }}>Sair sem gravar</button>
@@ -200,6 +220,13 @@ export function App() {
           ))}
         </nav>
       </header>
+      {offline && (
+        <div className="card notice" role="alert">
+          <span><strong>O servidor local não respondeu.</strong> O que está na tela pode estar desatualizado, e nada pode ser gravado.</span>
+          <button onClick={refresh}>Tentar de novo</button>
+        </div>
+      )}
+      <Fragment key={attempt}>
       {view === "importar" && (
         <Import onImported={onChanged} />
       )}
@@ -209,7 +236,7 @@ export function App() {
       {group === "Patrimônio" && <Debts view={view} />}
       {ready && group === "Planejar" && <Plan view={view} onChanged={onChanged} onGo={follow} />}
       {ready && view === "extratos" && <Statements onChanged={onChanged} onGo={follow} />}
-      {(NEEDS_DATA.includes(view) || !ready) && error && <p role="alert">{error}</p>}
+      {(NEEDS_DATA.includes(view) || !ready) && error && <LoadError>{error}</LoadError>}
       {view === "inicio" && <BackupNotice />}
       {view === "inicio" && data && <Home year={year} month={month} data={data.expected} onMonth={setPicked} onGo={follow} firstUse={year === THIS_YEAR && firstYear === THIS_YEAR} />}
       {group === "Investimentos" && data && <Investments view={view} year={year} data={data.expected} onRates={refresh} onGo={follow} />}
@@ -304,6 +331,7 @@ export function App() {
           não realizado. Valores em R$.
         </footer>
       )}
+      </Fragment>
       </main>
     </div>
   );

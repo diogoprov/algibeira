@@ -1,3 +1,4 @@
+import { LoadError } from "./connection";
 import { useFresh } from "./WealthCards";
 
 // Aviso de cópia de segurança que falhou ao abrir o app (GET /backup).
@@ -9,6 +10,6 @@ const MESSAGE = {
 
 export function BackupNotice() {
   const { value, error } = useFresh<{ failed: (keyof typeof MESSAGE)[] }>("/backup");
-  if (error) return <p role="alert">Não consegui saber se a cópia de segurança de hoje foi feita.</p>;
+  if (error) return <LoadError>Não consegui saber se a cópia de segurança de hoje foi feita.</LoadError>;
   return value?.failed.map((place) => <p key={place} className="card notice" role="alert">{MESSAGE[place]} Para tentar de novo, feche e abra o app.</p>);
 }

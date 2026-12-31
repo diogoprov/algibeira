@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 // No Fim das Contas.app: liga o servidor local numa porta livre, mostra as telas numa janela e desliga ao fechar.
-final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate, WKScriptMessageHandler {
   private let server = Process()
   private let keepAlive = Pipe() // fecha junto com o app; o servidor percebe e sai
   private let output = Pipe()
@@ -10,11 +10,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   private var window: NSWindow!
   private var web: WKWebView!
   private var pageTitle: NSKeyValueObservation?
+  private var unsaved = "" // cartões com mudanças não gravadas, como a página avisou
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent() // nada de dado financeiro no cache do WebKit
     config.userContentController.add(self, name: "print") // botão de imprimir da tela Relatório
+    config.userContentController.add(self, name: "unsaved")
     web = WKWebView(frame: .zero, configuration: config)
     web.uiDelegate = self
     web.navigationDelegate = self
@@ -27,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
       if let title = web.title, !title.isEmpty { self?.window.title = title } // muda com a tela aberta
     }
     window.contentView = web
+    window.delegate = self
     window.minSize = NSSize(width: 400, height: 500)
     window.center()
     window.setFrameAutosaveName("principal")
@@ -60,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   }
 
   private func fail() {
+    unsaved = "" // sem o servidor não dá para gravar: não adianta perguntar
     let alert = NSAlert()
     alert.messageText = "O app não conseguiu abrir"
     alert.informativeText = "O servidor local parou. Seus dados não foram apagados. Feche o app e abra de novo; se continuar, reinstale o app."
@@ -69,11 +73,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   func applicationWillTerminate(_ notification: Notification) { server.terminationHandler = nil }
-  @objc func reload() { web.reload() }
+  @objc func reload() { if canLose("Recarregar") { web.reload() } }
+
+  // Fechar, encerrar e recarregar perdem o que só está na tela: pergunta antes.
+  func windowShouldClose(_ sender: NSWindow) -> Bool { canLose("Fechar") }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { canLose("Encerrar") ? .terminateNow : .terminateCancel }
+  private func canLose(_ action: String) -> Bool {
+    if unsaved.isEmpty { return true }
+    let alert = NSAlert()
+    alert.messageText = "Há mudanças não gravadas"
+    alert.informativeText = "Em \(unsaved). Se você continuar, elas se perdem."
+    alert.addButton(withTitle: "Voltar ao app")
+    alert.addButton(withTitle: "\(action) sem gravar")
+    guard alert.runModal() == .alertSecondButtonReturn else { return false }
+    unsaved = "" // já respondeu: fechar a janela também encerra o app
+    return true
+  }
   @objc func back() { web.goBack() }
   @objc func forward() { web.goForward() }
 
-  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { printPage() }
+  func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+    if message.name == "unsaved" { unsaved = message.body as? String ?? "" } else { printPage() }
+  }
   @objc func printPage() {
     let info = NSPrintInfo.shared.copy() as! NSPrintInfo
     info.horizontalPagination = .fit

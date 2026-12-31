@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { type Currency, formatBRL, MONTH_NAME } from "@finapp/core";
+import { type Currency, MONTH_NAME } from "@finapp/core";
 import { categoryById } from "./categoryList";
+import { reach } from "./connection";
+import { brl, formatBRL } from "./format";
 import { ImportError, type ImportProps, LeaveButton } from "./ImportLeave";
 import { formatDate } from "./transactionList";
 
@@ -44,7 +46,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
     if (confirm) q.set("confirmar", "1");
     if (confirm && accepted) q.set("aceito", "1");
     try {
-      const r = await fetch(`/api/import/invoice?${q}`, {
+      const r = await reach(`/api/import/invoice?${q}`, {
         method: "POST",
         headers: { "x-finapp": "1", "content-type": "application/octet-stream" },
         body: file,
@@ -84,7 +86,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
     <section className="card">
       <h2>{result.status === "imported" ? "Fatura gravada" : "Prévia da fatura: nada foi gravado ainda"}</h2>
       <p className="card-sub">
-        {result.account}, vencimento {formatDate(result.dueDate)} · total R$ {formatBRL(result.total)}
+        {result.account}, vencimento {formatDate(result.dueDate)} · total {brl(result.total)}
         {result.ignoredPayments > 0 && " · o pagamento da fatura anterior não conta como despesa"}
       </p>
       <p>
@@ -94,7 +96,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
       </p>
       {result.month.before !== result.month.after && (
         <p>
-          Despesa de {month}: R$ {formatBRL(result.month.before)} → <strong>R$ {formatBRL(result.month.after)}</strong>
+          Despesa de {month}: {brl(result.month.before)} → <strong>{brl(result.month.after)}</strong>
         </p>
       )}
       {risky && (
@@ -119,7 +121,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
               <ul>
                 {result.repeated.map((t, i) => (
                   <li key={i}>
-                    {formatDate(t.date)}, {t.description}, R$ {formatBRL(t.amount)}: já está na fatura de {formatDate(t.otherDueDate)}
+                    {formatDate(t.date)}, {t.description}, {brl(t.amount)}: já está na fatura de {formatDate(t.otherDueDate)}
                   </li>
                 ))}
               </ul>

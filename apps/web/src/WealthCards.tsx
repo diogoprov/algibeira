@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
-import { type Debt, formatBRL, MONTH_ABBR, MONTH_NAME, today } from "@finapp/core";
+import { type Debt, MONTH_ABBR, MONTH_NAME, today } from "@finapp/core";
 import { LineChart } from "./chart";
+import { LoadError, reach } from "./connection";
+import { brl, comma, formatBRL, inCurrency, list } from "./format";
 import { financialFreedom } from "./freedom";
 import type { BudgetResponse } from "./grid";
 import { againstGoal, type AccountBalance, type AccountPosition, type AccountReturn, assetsAndDebts, type AssetValue, type MonthRates, netWorth, type OpenInvoice, returnSeries } from "./netWorth";
 
-const comma = (v: string) => v.replace(".", ",");
 const percent = (v: string) => `${comma(v)}%`;
 const day = (iso: string) => iso.split("-").reverse().join("/");
 
 export async function read<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(`/api${path}`, init);
+  const r = await reach(`/api${path}`, init);
   const body = (await r.json()) as T & { error?: string };
   if (!r.ok) throw new Error(body.error ?? "erro no servidor local");
   return body;
@@ -71,12 +72,12 @@ export function NetWorthCard(props: { invested: string; year: number; month: num
         O que você tem menos o que deve, em {MONTH_NAME[month - 1]} de {year}.
         {owned?.assets.length === 0 && " Para contar carro ou imóvel, cadastre em Bens."}
       </p>
-      {error && <p role="alert">Não consegui ler as contas, os bens e as dívidas.</p>}
+      {error && <LoadError>Não consegui ler as contas, os bens e as dívidas.</LoadError>}
       {n && (
         <>
-          <div className={`stat-value${n.total === null ? " empty" : ""}`}>{n.total === null ? "—" : `R$ ${formatBRL(n.total)}`}</div>
+          <div className={`stat-value${n.total === null ? " empty" : ""}`}>{n.total === null ? "—" : `${brl(n.total)}`}</div>
           {n.total === null && (
-            <p className="card-sub">Falta o extrato do mês: {n.missing.length > 0 ? n.missing.join(", ") : "nenhuma conta importada"}.</p>
+            <p className="card-sub">Falta o extrato do mês: {n.missing.length > 0 ? list(n.missing) : "nenhuma conta importada"}.</p>
           )}
           <table className="mini">
             <tbody>
@@ -88,7 +89,7 @@ export function NetWorthCard(props: { invested: string; year: number; month: num
               ))}
             </tbody>
           </table>
-          {asOf.length > 0 && <p className="card-sub">Contas em {asOf.join(" e ")}, pelos extratos. Dívidas pelo custo de quitar em {day(on)}, e as faturas de cartão ainda não pagas.</p>}
+          {asOf.length > 0 && <p className="card-sub">Contas em {list(asOf)}, pelos extratos. Dívidas pelo custo de quitar em {day(on)}, e as faturas de cartão ainda não pagas.</p>}
         </>
       )}
     </section>
@@ -108,7 +109,7 @@ export function PositionsCard({ version }: { version: unknown }) {
     }, () => setError(true));
   }, [version]);
 
-  if (error) return <p role="alert">Não consegui ler os ativos.</p>;
+  if (error) return <LoadError>Não consegui ler os ativos.</LoadError>;
   if (positions.length === 0) return null;
   return (
     <section className="card">
@@ -117,12 +118,12 @@ export function PositionsCard({ version }: { version: unknown }) {
       {positions.map((p) => (
         <div key={p.account}>
           <h3 className="row-title">
-            {p.account}: {SYMBOL[p.currency]} {formatBRL(p.total)}
+            {p.account}: {inCurrency(SYMBOL[p.currency], p.total)}
           </h3>
           <p className="card-sub">
             Em {day(p.asOf)}.{" "}
             {p.currency === "USD" &&
-              (p.brl === null ? "Atualize o dólar para ver em reais." : `R$ ${formatBRL(p.brl)} pelo dólar do Banco Central no fim do mês.`)}
+              (p.brl === null ? "Atualize o dólar para ver em reais." : `${brl(p.brl)} pelo dólar do Banco Central no fim do mês.`)}
           </p>
           <div className="scroll-x">
             <table className="mini assets">
@@ -168,9 +169,9 @@ export function FreedomCard({ data }: { data: BudgetResponse }) {
   }, [data]);
 
   const { months, total } = financialFreedom(data, today().slice(0, 7), returns, previous);
-  if (error) return <p role="alert">Não consegui ler a rentabilidade.</p>;
+  if (error) return <LoadError>Não consegui ler a rentabilidade.</LoadError>;
   if (total === null) return null;
-  const accounts = returns.map((r) => r.account).join(" e ");
+  const accounts = list(returns.map((r) => r.account));
   return (
     <section className="card">
       <h2>Liberdade financeira</h2>
@@ -180,7 +181,7 @@ export function FreedomCard({ data }: { data: BudgetResponse }) {
         <span style={{ width: `${Math.min(100, Number(total.degree))}%` }} />
       </div>
       <p className="card-sub">
-        De {MONTH_NAME[total.from - 1]} a {MONTH_NAME[total.to - 1]} de {data.year}: R$ {formatBRL(total.income)} de renda para R$ {formatBRL(total.fixed)} de
+        De {MONTH_NAME[total.from - 1]} a {MONTH_NAME[total.to - 1]} de {data.year}: {brl(total.income)} de renda para {brl(total.fixed)} de
         despesas fixas.
       </p>
       <LineChart
@@ -192,10 +193,13 @@ export function FreedomCard({ data }: { data: BudgetResponse }) {
         label={`Grau de independência financeira em ${data.year}, em %`}
         format={percent}
       />
-      <p className="card-sub">
-        Índice da planilha do Cerbasi. Renda = saldo do mês anterior × rentabilidade do mês ({accounts}); as outras contas não têm rentabilidade medida. Mês com
-        perda vale 0% no mês, mas é descontado no ano.{total.from > 1 && " Mês sem saldo anterior, rentabilidade ou despesa completa fica vazio."}
-      </p>
+      <details>
+        <summary>Como ler</summary>
+        <p className="card-sub">
+          Índice da planilha do Cerbasi. Renda = saldo do mês anterior × rentabilidade do mês ({accounts}); as outras contas não têm rentabilidade medida. Mês com
+          perda vale 0% no mês, mas é descontado no ano.{total.from > 1 && " Mês sem saldo anterior, rentabilidade ou despesa completa fica vazio."}
+        </p>
+      </details>
       <details>
         <summary>Ver como tabela</summary>
         <div className="scroll-x">
@@ -294,7 +298,7 @@ export function RatesCard({ year, version, onRefresh }: { year: number; version:
       {usd.some((v) => v !== null) && (
         <>
           <h3 className="row-title">Dólar no fim do mês</h3>
-          <LineChart series={[{ name: "Dólar", points: usd }]} year={year} label={`Dólar no fim de cada mês de ${year}, em reais`} format={(v) => `R$ ${formatBRL(v)}`} />
+          <LineChart series={[{ name: "Dólar", points: usd }]} year={year} label={`Dólar no fim de cada mês de ${year}, em reais`} format={brl} />
         </>
       )}
       <p className="card-sub">
@@ -338,7 +342,7 @@ export function RatesCard({ year, version, onRefresh }: { year: number; version:
           </div>
         </details>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <LoadError>{error}</LoadError>}
       <div className="actions">
         <button disabled={busy} onClick={() => void refresh()}>
           {busy ? "Atualizando…" : "Atualizar do Banco Central"}

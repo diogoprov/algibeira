@@ -26,7 +26,7 @@ investimentos e dívidas em um só lugar, no seu computador.
 
 As imagens usam **dados fictícios**.
 
-**Início:** sobra do mês, arquivos esperando revisão e o que falta importar para fechar o mês.
+**Início:** arquivos esperando revisão e, separados por período, o mês escolhido, o que vem de hoje em diante e a previsão.
 
 ![Tela Início](assets/telas/inicio.png)
 
@@ -65,7 +65,7 @@ para o outro, mais larga ela fica.
 | No menu | Telas | Para quê |
 |---|---|---|
 | Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
-| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
+| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
 | | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
 | Entrada de dados | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
 | | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento |

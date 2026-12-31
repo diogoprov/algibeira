@@ -1,7 +1,8 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { formatBRL, MONTH_ABBR, today } from "@finapp/core";
+import { MONTH_ABBR, today } from "@finapp/core";
 import { send, useSave } from "./api";
-import { brl } from "./figures";
+import { LoadError } from "./connection";
+import { brl, comma, formatBRL, list } from "./format";
 import type { BudgetResponse } from "./grid";
 import { bandOf, type LiquidityRow, termText, WITHIN_MONTH } from "./liquidity";
 import { monthlySpending, type Reserve, type ReserveSource, reserveStatus, sameSource } from "./reserve";
@@ -9,7 +10,7 @@ import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 const label = (s: ReserveSource) => (s.asset === null ? s.account : `${s.asset} (${s.account})`);
-const monthsText = (n: string) => `${n.replace(".", ",")} ${Number(n) >= 2 ? "meses" : "mês"}`;
+const monthsText = (n: string) => `${comma(n)} ${Number(n) >= 2 ? "meses" : "mês"}`;
 const short = (key: string) => `${MONTH_ABBR[Number(key.slice(5)) - 1]}/${key.slice(0, 4)}`;
 
 export function ReserveCard({ options, years, version }: { options: LiquidityRow[]; years: BudgetResponse[]; version: unknown }) {
@@ -26,7 +27,7 @@ export function ReserveCard({ options, years, version }: { options: LiquidityRow
   useEffect(() => {
     read<Reserve>("/reserve").then(show, () => setError("Não consegui ler a reserva de emergência."));
   }, [version]);
-  if (!sources) return error ? <p role="alert">{error}</p> : null;
+  if (!sources) return error ? <LoadError>{error}</LoadError> : null;
 
   const spending = monthlySpending(years, today().slice(0, 7));
   const goal = /^\d{1,3}$/.test(months.trim()) ? Number(months) : null;
@@ -58,7 +59,7 @@ export function ReserveCard({ options, years, version }: { options: LiquidityRow
         <>
           <div className="stat-value">{s.covers === null ? brl(s.saved.toFixed(2)) : monthsText(s.covers)}</div>
           {s.target && (
-            <div className="freedom" role="img" aria-label={`${s.covers!.replace(".", ",")} de ${goal} meses da meta`}>
+            <div className="freedom" role="img" aria-label={`${comma(s.covers!)} de ${goal} meses da meta`}>
               <span style={{ width: `${Math.max(0, Math.min(100, s.saved.div(s.target).times(100).toNumber()))}%` }} />
             </div>
           )}
@@ -71,8 +72,8 @@ export function ReserveCard({ options, years, version }: { options: LiquidityRow
           {sources.length > 0 && s.coversFixed !== null && ` Só com os custos fixos, de ${brl(spending.fixed.toFixed(2))}, a reserva dura ${monthsText(s.coversFixed)}.`}
         </p>
       ) : <p className="card-sub">Ainda não há um mês fechado, com todas as despesas realizadas, para comparar.</p>}
-      {slow.length > 0 && <p><strong>{brl(slow.reduce((sum, o) => sum.plus(o.value), slow[0]!.value.times(0)).toFixed(2))} da reserva {slow.length === 1 ? "não chega" : "não chegam"} em até um mês, ou {slow.length === 1 ? "está" : "estão"} sem prazo:</strong> {slow.map(label).join(", ")}.</p>}
-      {s.missing.length > 0 && <p role="alert">Não está mais nos seus saldos e não conta: {s.missing.map(label).join(", ")}. Ao gravar, sai da lista.</p>}
+      {slow.length > 0 && <p><strong>{brl(slow.reduce((sum, o) => sum.plus(o.value), slow[0]!.value.times(0)).toFixed(2))} da reserva {slow.length === 1 ? "não chega" : "não chegam"} em até um mês, ou {slow.length === 1 ? "está" : "estão"} sem prazo:</strong> {list(slow.map(label))}.</p>}
+      {s.missing.length > 0 && <p role="alert">Não está mais nos seus saldos e não conta: {list(s.missing.map(label))}. Ao gravar, sai da lista.</p>}
       <form onSubmit={submit}>
         <details>
           <summary>O que conta como reserva ({sources.length - s.missing.length})</summary>

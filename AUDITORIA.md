@@ -18,9 +18,9 @@ Os dois estão corrigidos: o app avisa o que falta gravar, pergunta antes de tro
 5. **O botão Voltar não volta à tela anterior.** As trocas de tela não entram no histórico. (Corrigido.)
 6. **Exemplo e valor medido têm a mesma cara.** Em Quanto dá para retirar, o "05/1980" cinza é só exemplo, e o "1.200,00" cinza é um valor que o app usa na conta.
 7. **Botões apagados sem motivo.** Em Extratos, "Já no orçamento" e "Falta lançar" ficam desativados até escolher a categoria, e nada diz isso. A explicação dos três botões está no fim da página.
-8. **O Início mistura períodos.** O topo fala do mês escolhido, os vencimentos falam dos próximos 30 dias, e há aviso de outro mês. Os avisos de meta aparecem depois de uma tabela longa, e "Ajustar metas" se repete três vezes.
+8. (Corrigido.) **O Início mistura períodos.** O topo fala do mês escolhido, os vencimentos falam dos próximos 30 dias, e há aviso de outro mês. Os avisos de meta aparecem depois de uma tabela longa, e "Ajustar metas" se repete três vezes.
 9. (Corrigido: só as telas de um ano só mostram os anos.) **Os anos não mudam tudo em Investimentos.** Com 2027 escolhido, retirada, objetivos, liquidez e reserva continuam mostrando a situação de hoje.
-10. **Sem o servidor, Investimentos mostra oito erros iguais.** Um aviso só, com "Tentar de novo", bastaria.
+10. (Corrigido.) **Sem o servidor, Investimentos mostra oito erros iguais.** Um aviso só, com "Tentar de novo", bastaria.
 
 ## Botões, campos e menus suspensos
 
@@ -32,23 +32,23 @@ Corrigidos, menos o item 17: botões, campos e listas têm 32 px de altura (44 p
 14. **Borda dos campos quase invisível:** contraste de 1,3 para 1 com o fundo. A WCAG pede 3 para 1 para reconhecer um campo.
 15. **Quase nada muda ao passar o mouse.** Botões comuns, links e listas não respondem; só menu, blocos e células da Planilha.
 16. **Rótulo ao lado do campo, em linhas que quebram.** Nos formulários longos, os campos não se alinham. Rótulo em cima, em colunas, resolve.
-17. **A lista de categorias tem mais de 60 opções**, repetida em cada lançamento, sem busca própria.
+17. (Corrigido.) **A lista de categorias tem mais de 60 opções**, repetida em cada lançamento, sem busca própria.
 18. **"Gravar", "Acrescentar" e "Remover" sem hierarquia:** há cartões com dois botões de salvar em sequência.
 
 ## Aparência
 
-19. **Cabeçalho de coluna de texto centralizado** sobre conteúdo à esquerda, em quase todas as tabelas.
-20. **Tabelas estreitas em cartões largos** deixam metade da tela vazia. Patrimônio e Carteira ficam lado a lado com alturas diferentes.
-21. **Texto de 16 px fora do padrão** no meio de cartões de 13 e 14 px, como em "Sua meta, em meses de despesa".
-22. **Texto explicativo demais, em letra de 12 px.** Boa parte pode ir para um "Como ler".
-23. **Dois sinais de menos** na mesma tabela: "− 110,38" e "-177,53". E "R$ -659,63" em vez de "−R$ 659,63".
-24. **Tipos diferentes de seta** para abrir blocos: o triângulo do navegador e o "›" do app.
-25. **"—" da Planilha com contraste de 1,3 para 1.** Célula vazia é informação e precisa ser legível.
-26. **Rótulo de gráfico cortado** 14 px além da borda, em Investimentos, em janela estreita.
+19. (Corrigido.) **Cabeçalho de coluna de texto centralizado** sobre conteúdo à esquerda, em quase todas as tabelas.
+20. (Corrigido.) **Tabelas estreitas em cartões largos** deixam metade da tela vazia. Patrimônio e Carteira ficam lado a lado com alturas diferentes.
+21. (Corrigido.) **Texto de 16 px fora do padrão** no meio de cartões de 13 e 14 px, como em "Sua meta, em meses de despesa".
+22. (Corrigido.) **Texto explicativo demais, em letra de 12 px.** Boa parte pode ir para um "Como ler".
+23. (Corrigido.) **Dois sinais de menos** na mesma tabela: "− 110,38" e "-177,53". E "R$ -659,63" em vez de "−R$ 659,63".
+24. (Corrigido.) **Tipos diferentes de seta** para abrir blocos: o triângulo do navegador e o "›" do app.
+25. (Corrigido.) **"—" da Planilha com contraste de 1,3 para 1.** Célula vazia é informação e precisa ser legível.
+26. (Corrigido.) **Rótulo de gráfico cortado** 14 px além da borda, em Investimentos, em janela estreita.
 
 ## Texto e acesso
 
-27. **Listas mal escritas:** "preencha o nascimento, a idade de parar, até que idade…" (falta o "e") e "A e B e C" em Liberdade financeira.
+27. (Corrigido.) **Listas mal escritas:** "preencha o nascimento, a idade de parar, até que idade…" (falta o "e") e "A e B e C" em Liberdade financeira.
 28. **O título da janela não muda** com a tela. (Corrigido.)
 29. **Treze toques no Tab até chegar ao conteúdo.** Falta um atalho para pular o menu, e o foco fica no menu depois da troca de tela. (Corrigido.)
 
@@ -78,6 +78,8 @@ Implementado como proposto. O item 8, a mistura de períodos no Início, continu
 São 23 telas em vez de 10. Para não alongar o menu, só o grupo aberto mostra os itens.
 
 ## Ordem sugerida
+
+As cinco etapas estão feitas.
 
 1. Itens 1 e 2, porque perdem dados. (P)
 2. Item 3 e controles sem estilo, item 11. (P)

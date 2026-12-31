@@ -49,6 +49,7 @@ sealed partial class MainWindow : Form
     private readonly WebView2 web = new() { Dock = DockStyle.Fill };
     private Process? server; // a entrada padrão dele fecha junto com o app; o servidor percebe e sai
     private bool closing;
+    private string unsaved = ""; // cartões com mudanças não gravadas, como a página avisou
 
     public MainWindow()
     {
@@ -61,7 +62,13 @@ sealed partial class MainWindow : Form
         MinimumSize = LogicalToDeviceUnits(new Size(400, 500));
         StartPosition = FormStartPosition.CenterScreen;
         Controls.Add(web);
-        FormClosing += (_, _) => closing = true;
+        FormClosing += (_, e) =>
+        {
+            // Recarregar já pergunta na própria página; fechar a janela, não.
+            if (!closing && unsaved != "" && e.CloseReason == CloseReason.UserClosing)
+                e.Cancel = MessageBox.Show(this, $"Em {unsaved}. Se você fechar, elas se perdem. Fechar sem gravar?", "Há mudanças não gravadas", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.No;
+            if (!e.Cancel) closing = true;
+        };
         FormClosed += (_, _) => server?.StandardInput.Close();
         Load += async (_, _) =>
         {
@@ -99,6 +106,7 @@ sealed partial class MainWindow : Form
         // A janela só mostra o próprio app.
         core.NavigationStarting += (_, e) => e.Cancel = !Uri.TryCreate(e.Uri, UriKind.Absolute, out var to) || to.Host != "127.0.0.1";
         core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle != "") Text = core.DocumentTitle; }; // muda com a tela aberta
+        core.WebMessageReceived += (_, e) => unsaved = e.TryGetWebMessageAsString();
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.ProcessFailed += (_, e) =>
         {

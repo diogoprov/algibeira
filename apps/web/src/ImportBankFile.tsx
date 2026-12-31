@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { formatBRL } from "@finapp/core";
+import { reach } from "./connection";
+import { inCurrency } from "./format";
 import { ImportInvoice } from "./ImportInvoice";
 import { ImportError, type ImportProps, LeaveButton } from "./ImportLeave";
 import { formatDate } from "./transactionList";
@@ -25,7 +26,7 @@ export function ImportBankFile({ file, more, onImported, onReset }: ImportProps)
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(`/api/import/statement${confirm ? "?confirmar=1" : ""}`, {
+      const r = await reach(`/api/import/statement${confirm ? "?confirmar=1" : ""}`, {
         method: "POST",
         headers: { "x-finapp": "1", "content-type": "application/octet-stream" },
         body: file,
@@ -67,7 +68,7 @@ export function ImportBankFile({ file, more, onImported, onReset }: ImportProps)
               {result.account}, de {formatMonth(result.from)} a {formatMonth(result.to)} · os totais conferem
             </p>
             <p>
-              Saldo em {formatDate(result.asOf)}: {result.currency === "USD" ? "US$" : "R$"} {formatBRL(result.balance)}. {result.changed}{" "}
+              Saldo em {formatDate(result.asOf)}: {inCurrency(result.currency === "USD" ? "US$" : "R$", result.balance)}. {result.changed}{" "}
               {result.changed === 1 ? "mês novo ou alterado" : "meses novos ou alterados"}, {result.unchanged} já no app.
             </p>
             <p className="muted small">Estes saldos valem no lugar dos que vieram da planilha. Os digitados por você não mudam.</p>

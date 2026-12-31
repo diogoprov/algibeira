@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { addMonths, type Debt, debtBalance, formatBRL, impliedRate, payoffRate, payoffValue, simulatePrepayment, today } from "@finapp/core";
+import { addMonths, type Debt, debtBalance, impliedRate, payoffRate, payoffValue, simulatePrepayment, today } from "@finapp/core";
 import { Assets } from "./Assets";
+import { LoadError } from "./connection";
 import { DeleteDebt, NewDebtForm, PaymentForm, QuoteForm } from "./DebtForms";
 import { Fold } from "./Fold";
+import { brl, comma, formatBRL, list } from "./format";
 import type { View } from "./menu";
 import { accumulated, type AccountReturn, assetTotal, type AssetValue, type MonthRates, nextInstalment } from "./netWorth";
 import { read } from "./WealthCards";
 
-const brl = (v: string | Decimal) => `R$ ${formatBRL(v)}`;
-export const comma = (v: string) => v.replace(".", ",");
 const day = (iso: string) => iso.split("-").reverse().join("/");
 // Texto digitado ("6.000,00", "14,5", "14.5") → decimal; null se não for um valor positivo. O ponto
 // separa milhar só em grupos de três; fora disso, é decimal.
@@ -106,7 +106,7 @@ function Simulator({ debt, on, cdi, own }: { debt: Debt; on: string; cdi: { perc
           </div>
           <table className="mini">
             <tbody>
-              <tr><th scope="row">Parcelas pagas</th><td className="num">{s.numbers.join(", ")}</td></tr>
+              <tr><th scope="row">Parcelas pagas</th><td className="num">{list(s.numbers.map(String))}</td></tr>
               <tr><th scope="row">Custo hoje</th><td className="num">{formatBRL(s.cost)}</td></tr>
               <tr><th scope="row">Desconto ao amortizar</th><td className="num">{formatBRL(s.saved)}</td></tr>
               <tr><th scope="row">Rendimento líquido ao investir</th><td className="num">{formatBRL(s.earned)}</td></tr>
@@ -239,7 +239,7 @@ export function Debts({ view }: { view: View }) {
     );
   }, []);
   const on = today();
-  if (error) return <p role="alert">Não consegui ler as dívidas e os bens.</p>;
+  if (error) return <LoadError>Não consegui ler as dívidas e os bens.</LoadError>;
   if (!loaded) return null;
   const onChange = (debts: Debt[]) => setLoaded({ ...loaded, debts });
   const next = nextInstalment(loaded.debts, on);

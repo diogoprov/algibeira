@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import {
-  addMonths, type BudgetCell, categorySpending, compareInstalments, formatBRL, itemizedMonths, MONTH_ABBR, project, type ProjectedMonth, projectionBand, type RecurringRule, repeatedCharges, reviewSpending, splitParts, today, unusualMonths, variableTotals,
-} from "@finapp/core";
+import { addMonths, type BudgetCell, categorySpending, compareInstalments, itemizedMonths, MONTH_ABBR, project, type ProjectedMonth, projectionBand, type RecurringRule, repeatedCharges, reviewSpending, splitParts, today, unusualMonths, variableTotals } from "@finapp/core";
 import { type ExpectedInflation, inflationByYear } from "./annualReport";
 import { send, useSave } from "./api";
 import { LineChart } from "./chart";
-import { comma, typed, yearlyCdi } from "./Debts";
+import { LoadError } from "./connection";
+import { typed, yearlyCdi } from "./Debts";
 import { Empty, type Go } from "./Empty";
 import { Expected } from "./Expected";
 import { Fold } from "./Fold";
+import { brl, comma, formatBRL, list, withSymbol } from "./format";
 import { GoalsForm } from "./GoalsForm";
 import type { View } from "./menu";
 import { MonthSelect } from "./MonthSelect";
@@ -21,8 +21,7 @@ import { read } from "./WealthCards";
 const EXTRA_KEY = "finapp-renda-extra"; // o último valor digitado, só neste computador
 const day = (iso: string) => iso.split("-").reverse().join("/");
 const label = (month: string) => `${MONTH_ABBR[Number(month.slice(5)) - 1]}/${month.slice(0, 4)}`;
-const brl = (v: string | Decimal) => `R$ ${formatBRL(v)}`;
-const thousands = (v: string) => `${new Decimal(v).div(1000).toDecimalPlaces(1).toString().replace(".", ",")} mil`;
+const thousands = (v: string) => `${comma(new Decimal(v).div(1000).toDecimalPlaces(1).toString())} mil`;
 const percentTyped = (text: string) => {
   const v = typed(text);
   return v && new Decimal(v).lte(100) ? v : null;
@@ -85,16 +84,16 @@ function Projection({ view, cells, rules, txns, expected, onInflation }: {
         <div className="stat-value">{brl(shown.at(-1)!.accumulated)}</div>
         <p className="card-sub">
           Até dezembro de {YEARS.at(-1)}{active ? `, no cenário. Na base: ${brl(base.at(-1)!.accumulated)}.` : ", sem contar rendimentos."}{" "}
-          {negative.length === 0 ? "Nenhum mês fica no vermelho." : `${negative.length} ${negative.length === 1 ? "mês gasta" : "meses gastam"} mais do que recebem: ${negative.map((r) => label(r.month)).join(", ")}.`}{" "}
+          {negative.length === 0 ? "Nenhum mês fica no vermelho." : `${negative.length} ${negative.length === 1 ? "mês gasta" : "meses gastam"} mais do que recebem: ${list(negative.map((r) => label(r.month)))}.`}{" "}
           {new Decimal(lowest.accumulated).lt(0) && `O pior ponto é ${label(lowest.month)}, com ${brl(lowest.accumulated)}: sai das reservas.`}
         </p>
         {lastRule < TO && (
           <p role="alert">Os valores esperados terminam em {label(lastRule)}. Depois disso, a projeção só conta o que já está na Planilha: estenda o período em Renda e gastos esperados.</p>
         )}
-        {missing.length > 0 && <p role="alert">Sem inflação esperada para {missing.join(" e ")}: a projeção está contando zero. Digite ou busque no Banco Central, em Cenários.</p>}
+        {missing.length > 0 && <p role="alert">Sem inflação esperada para {list(missing)}: a projeção está contando zero. Digite ou busque no Banco Central, em Cenários.</p>}
         {band ? (
           <p>
-            Faixa provável: de <strong>R$ {thousands(band.low.at(-1)!)}</strong> a <strong>R$ {thousands(band.high.at(-1)!)}</strong>.
+            Faixa provável: de <strong>{withSymbol("R$", thousands(band.low.at(-1)!))}</strong> a <strong>{withSymbol("R$", thousands(band.high.at(-1)!))}</strong>.
           </p>
         ) : (
           <p className="card-sub">Sem faixa de incerteza: são precisos três meses fechados com compras lançadas uma a uma.</p>
@@ -256,7 +255,7 @@ export function Plan({ view, onChanged, onGo }: { view: View; onChanged: () => v
       () => setError(true),
     );
   }, []);
-  if (error) return <p role="alert">Não consegui ler os dados da projeção.</p>;
+  if (error) return <LoadError>Não consegui ler os dados da projeção.</LoadError>;
   if (!loaded) return null;
   return (
     <>

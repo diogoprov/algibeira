@@ -67,6 +67,7 @@ export function seriesColor(series: readonly Series[], shown: string): string {
   return COLOR[name] ?? ACCOUNT_COLORS[accounts.indexOf(name) % ACCOUNT_COLORS.length]!;
 }
 const LABEL_GAP = 15;
+const CHAR = 7; // largura de uma letra do nome na ponta, com folga
 
 // Linhas mês a mês, com o nome e o último valor na ponta. Mês sem dado quebra a linha.
 // `band`: faixa em volta da série de mesmo nome. `axis`: um ponto por posição, com os nomes dados aqui, em vez de meses.
@@ -78,7 +79,10 @@ export function LineChart({ series, year, label, format, band: range, axis }: {
   const values = [...series.flatMap((s) => s.points.flatMap((p) => (p === null ? [] : Number(p)))), ...[...(range?.low ?? []), ...(range?.high ?? [])].map(Number)]; // só para pixel
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const [lo, hi] = [ticks[0]!, ticks.at(-1)!];
-  const plotW = width - PAD.left - 140; // espaço dos nomes à direita
+  // Espaço dos nomes à direita, pelo mais comprido. Em gráfico estreito com várias séries, eles vão para uma legenda embaixo.
+  const below = series.length > 1 && width < 480;
+  const labels = series.map((s) => `${series.length > 1 ? `${s.name} ` : ""}${format(s.points.findLast((p) => p !== null) ?? "0")}`);
+  const plotW = width - PAD.left - 16 - (below ? 0 : CHAR * Math.max(...labels.map((t) => t.length)));
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const n = Math.max(axis ? 1 : 12, ...series.map((s) => s.points.length)); // 12 meses por ano, a partir de janeiro de `year`
   const band = plotW / n;
@@ -87,9 +91,9 @@ export function LineChart({ series, year, label, format, band: range, axis }: {
 
   // Nomes na ponta, de cima para baixo, sem se sobrepor.
   const ends = series
-    .map((s) => {
+    .map((s, k) => {
       const i = s.points.findLastIndex((p) => p !== null);
-      return { name: s.name, i, value: s.points[i]!, top: y(s.points[i]!) };
+      return { name: s.name, i, value: s.points[i]!, top: y(s.points[i]!), text: labels[k]! };
     })
     .sort((a, b) => a.top - b.top);
   for (let k = 1; k < ends.length; k++) ends[k]!.top = Math.max(ends[k]!.top, ends[k - 1]!.top + LABEL_GAP);
@@ -141,10 +145,7 @@ export function LineChart({ series, year, label, format, band: range, axis }: {
         {ends.map((e) => (
           <g key={e.name}>
             <circle cx={x(e.i)} cy={y(e.value)} r={4} className="dot-series" style={{ color: `var(--series-${seriesColor(series, e.name)})` }} />
-            <text x={x(e.i) + 10} y={e.top} className="end-label" dominantBaseline="middle">
-              {series.length > 1 ? `${e.name} ` : ""}
-              {format(e.value)}
-            </text>
+            {!below && <text x={x(e.i) + 10} y={e.top} className="end-label" dominantBaseline="middle">{e.text}</text>}
           </g>
         ))}
         {Array.from({ length: n }, (_, i) => axis ? axis.title(i) : `${MONTH_NAME[i % 12]} de ${year + Math.floor(i / 12)}`).map((m, i) => {
@@ -166,6 +167,11 @@ export function LineChart({ series, year, label, format, band: range, axis }: {
           );
         })}
       </svg>
+      {below && (
+        <div className="legend line-legend">
+          {series.map((s, k) => <span key={s.name}><i className={s.goalOf ? "is-goal" : undefined} style={{ color: `var(--series-${seriesColor(series, s.name)})` }} />{labels[k]}</span>)}
+        </div>
+      )}
       <Tooltip tip={tip} width={width} />
     </div>
   );

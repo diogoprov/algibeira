@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { formatBRL, MONTH_NAME, reviewSpending, today } from "@finapp/core";
+import { MONTH_NAME, reviewSpending, today } from "@finapp/core";
+import { LoadError } from "./connection";
 import { Empty, Welcome } from "./Empty";
-import { brl, Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
+import { Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
+import { brl, comma, formatBRL, list } from "./format";
 import { gaugePoint, gaugeTone, goalLabel, type GoalStatus, goalStatus, NEAR_GOAL, type SpendingGoal } from "./goals";
 import type { BudgetResponse } from "./grid";
 import { useWidth } from "./chart";
@@ -268,7 +270,7 @@ function ClosingCard({ list, month, onImport }: { list: ClosingItem[]; month: nu
 
 function NetWorthTile({ onOpen, ...props }: { invested: string; year: number; month: number; version: unknown; onOpen: () => void }) {
   const { n, error } = useNetWorth(props);
-  if (error) return <p role="alert">Não consegui ler o patrimônio.</p>;
+  if (error) return <LoadError>Não consegui ler o patrimônio.</LoadError>;
   if (!n) return null;
   const { owned, owed } = ownedAndOwed(n.parts);
   return (
@@ -276,7 +278,7 @@ function NetWorthTile({ onOpen, ...props }: { invested: string; year: number; mo
       <span className="stat-label">Patrimônio em {MONTH_NAME[props.month - 1]}</span>
       <span className={`stat-value${n.total === null ? " empty" : ""}`}>{brl(n.total)}</span>
       <span className="stat-sub">
-        {n.total !== null ? `Tem ${brl(owned)}, deve ${brl(owed)}` : `Falta o extrato do mês: ${n.missing.join(", ") || "nenhuma conta importada"}`}
+        {n.total !== null ? `Tem ${brl(owned)}, deve ${brl(owed)}` : `Falta o extrato do mês: ${list(n.missing) || "nenhuma conta importada"}`}
       </span>
     </button>
   );
@@ -326,13 +328,10 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   const summaries = monthSummaries(data);
   const s = summaries[month - 1]!;
   const alert = expenseAlerts(data, summaries).find((a) => a.month === month);
-  // Além do mês na tela, o mês corrente: ainda dá tempo de segurar o gasto.
+  // O cartão das metas mostra o mês na tela. No mês corrente ainda dá tempo de segurar o gasto: se for outro, um aviso.
   const now = today().slice(0, 7);
-  const watched = [...new Set([month, ...(now.startsWith(`${year}-`) ? [Number(now.slice(5))] : [])])];
-  const overGoal = watched.flatMap((m) => {
-    const over = goalStatus(data, goals ?? [], m).filter((g) => g.over !== null);
-    return over.length === 0 ? [] : [{ month: m, over }];
-  });
+  const current = now.startsWith(`${year}-`) ? Number(now.slice(5)) : month;
+  const overNow = current === month ? [] : goalStatus(data, goals ?? [], current).filter((g) => g.over !== null);
   const latest = lastBalanceMonth(summaries, 12);
   const ytd = yearSummary(summaries);
   const columns = summaries.map((m) => ({
@@ -346,85 +345,94 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   }));
   return (
     <>
-      {error && <p role="alert">Não consegui ler os lançamentos, as metas, a projeção ou o que falta no mês.</p>}
-      <Result s={s} prior={summaries[month - 2]} done={{ income: doneInMonth(data, month, "income"), expense: doneInMonth(data, month, "expense") }} />
+      {error && <LoadError>Não consegui ler os lançamentos, as metas, a projeção ou o que falta no mês.</LoadError>}
       {inboxCount > 0 && (
         <button className="card notice" onClick={() => onGo("importar")}>
           <span>{inboxCount} {inboxCount === 1 ? "arquivo" : "arquivos"} na pasta de entrada para revisar</span>
           <span className="go">Revisar</span>
         </button>
       )}
-      {ended && closing?.period === period && <ClosingCard list={closing.list} month={month} onImport={() => onGo("importar")} />}
       {pending > 0 && (
         <button className="card notice" onClick={() => onGo("revisar")}>
           <span>{pending} {pending === 1 ? "lançamento" : "lançamentos"} para revisar</span>
           <span className="go">Revisar</span>
         </button>
       )}
-      <UpcomingCard version={data} />
-      {rises.length > 0 && (
-        <button className="card notice" onClick={() => onGo("metas")}>
-          <span>
-            <strong>{rises.length === 1 ? "Uma assinatura subiu" : `${rises.length} assinaturas subiram`} de preço.</strong>{" "}
-            {rises.map(({ name, rise }) => `${name}: de ${brl(rise.before)} para ${brl(rise.after)} desde ${formatDate(rise.date)}`).join("; ")}.
-          </span>
-          <span className="go">Ver em Metas e cortes</span>
-        </button>
-      )}
-      {overGoal.map(({ month: m, over }) => (
-        <button key={m} className="card notice" onClick={() => onGo("metas")}>
-          <span>
-            <strong>Gastos de {MONTH_NAME[m - 1]} {over.some((g) => g.over === "passou") ? "acima da meta" : "devem passar da meta"}.</strong> {over.map((g) => `${goalLabel(g.target)}: ${g.over} em ${brl(g.excess)}`).join("; ")}.
-          </span>
-          <span className="go">Ajustar metas</span>
-        </button>
-      ))}
-      {alert && (
-        <button className="card notice" onClick={() => onGo("ano")}>
-          <span>
-            Mês fora do normal: a despesa foi {alert.ratio.replace(".", ",")}× a de um mês típico. Maior item: {alert.topItem.name} ({brl(alert.topItem.amount)}).
-          </span>
-          <span className="go">Ver relatório</span>
-        </button>
-      )}
-      {goals && <GoalsCard list={goalStatus(data, goals, month)} month={month} onEdit={() => onGo("metas")} />}
-      <div className="cards-2">
-        <Card title="Onde foi o dinheiro" sub={`Despesas de ${MONTH_NAME[month - 1]}. Quanto maior o bloco, maior o gasto. Clique para ver os itens.`}>
-          <Groups key={`${year}-${month}`} data={data} groups={parts(data, "expense", "group", month)} month={month} />
-        </Card>
-        <Card
-          title="Sobra em cada mês"
-          sub={
-            (ytd.months.length > 0 ? `Nos meses fechados de ${year}: ${brl(ytd.net)}${ytd.savingsRate === null ? "" : `, ${ytd.savingsRate.replace(".", ",")}% da renda`}. ` : "") +
-            `Clique em um mês para abrir.${columns.some((c) => c.projected) ? " Mais claro = previsão." : ""}`
-          }
-        >
-          <ColumnChart columns={columns} year={year} label={`Receita menos despesa por mês em ${year}`} selected={month} onSelect={onMonth} />
-        </Card>
-      </div>
-      {plan?.monthly && <SurplusCard m={plan.monthly} />}
-      <div className="stats">
-        {latest && `${year}-01-01` <= today() && (
-          <NetWorthTile invested={latest.balance.amount!} year={year} month={latest.month} version={data} onOpen={() => onGo("carteira")} />
-        )}
-        {latest && (
-          <button className="card tile" onClick={() => onGo("carteira")}>
-            <span className="stat-label">Investido em {MONTH_NAME[latest.month - 1]}</span>
-            <span className="stat-value">{brl(latest.balance.amount)}</span>
-            <span className="stat-sub">Soma de todas as contas de investimento</span>
-          </button>
-        )}
-        {plan && (
-          <button className="card tile" onClick={() => onGo("projecao")}>
-            <span className="stat-label">Sobra prevista até dez/{TO.slice(0, 4)}</span>
-            <span className="stat-value">{brl(plan.surplus)}</span>
-            <span className="stat-sub">
-              {plan.low !== null && plan.high !== null ? `Provável: de ${thousands(plan.low)} a ${thousands(plan.high)} mil` : "Sem contar rendimentos"}
-              {plan.missing.length > 0 && `. Sem inflação esperada para ${plan.missing.join(" e ")}`}
+      <section className="when-group">
+        <h2 className="when">{MONTH_NAME[month - 1]} de {year}</h2>
+        <Result s={s} prior={summaries[month - 2]} done={{ income: doneInMonth(data, month, "income"), expense: doneInMonth(data, month, "expense") }} />
+        {goals && <GoalsCard list={goalStatus(data, goals, month)} month={month} onEdit={() => onGo("metas")} />}
+        {alert && (
+          <button className="card notice" onClick={() => onGo("ano")}>
+            <span>
+              Mês fora do normal: a despesa foi {comma(alert.ratio)}× a de um mês típico. Maior item: {alert.topItem.name} ({brl(alert.topItem.amount)}).
             </span>
+            <span className="go">Ver relatório</span>
           </button>
         )}
-      </div>
+        {ended && closing?.period === period && <ClosingCard list={closing.list} month={month} onImport={() => onGo("importar")} />}
+        <div className="cards-2">
+          <Card title="Onde foi o dinheiro" sub={`Despesas de ${MONTH_NAME[month - 1]}. Quanto maior o bloco, maior o gasto. Clique para ver os itens.`}>
+            <Groups key={`${year}-${month}`} data={data} groups={parts(data, "expense", "group", month)} month={month} />
+          </Card>
+          <Card
+            title="Sobra em cada mês"
+            sub={
+              (ytd.months.length > 0 ? `Nos meses fechados de ${year}: ${brl(ytd.net)}${ytd.savingsRate === null ? "" : `, ${comma(ytd.savingsRate)}% da renda`}. ` : "") +
+              `Clique em um mês para abrir.${columns.some((c) => c.projected) ? " Mais claro = previsão." : ""}`
+            }
+          >
+            <ColumnChart columns={columns} year={year} label={`Receita menos despesa por mês em ${year}`} selected={month} onSelect={onMonth} />
+          </Card>
+        </div>
+      </section>
+      <section className="when-group">
+        <h2 className="when">De hoje em diante</h2>
+        {overNow.length > 0 && (
+          <button className="card notice" onClick={() => onMonth(current)}>
+            <span>
+              <strong>Gastos de {MONTH_NAME[current - 1]} {overNow.some((g) => g.over === "passou") ? "acima da meta" : "devem passar da meta"}.</strong> {overNow.map((g) => `${goalLabel(g.target)}: ${g.over} em ${brl(g.excess)}`).join("; ")}.
+            </span>
+            <span className="go">Ver {MONTH_NAME[current - 1]}</span>
+          </button>
+        )}
+        {rises.length > 0 && (
+          <button className="card notice" onClick={() => onGo("metas")}>
+            <span>
+              <strong>{rises.length === 1 ? "Uma assinatura subiu" : `${rises.length} assinaturas subiram`} de preço.</strong>{" "}
+              {rises.map(({ name, rise }) => `${name}: de ${brl(rise.before)} para ${brl(rise.after)} desde ${formatDate(rise.date)}`).join("; ")}.
+            </span>
+            <span className="go">Ver em Metas e cortes</span>
+          </button>
+        )}
+        <UpcomingCard version={data} />
+      </section>
+      <section className="when-group">
+        <h2 className="when">Patrimônio e previsão</h2>
+        <div className="stats">
+          {latest && `${year}-01-01` <= today() && (
+            <NetWorthTile invested={latest.balance.amount!} year={year} month={latest.month} version={data} onOpen={() => onGo("carteira")} />
+          )}
+          {latest && (
+            <button className="card tile" onClick={() => onGo("carteira")}>
+              <span className="stat-label">Investido em {MONTH_NAME[latest.month - 1]}</span>
+              <span className="stat-value">{brl(latest.balance.amount)}</span>
+              <span className="stat-sub">Soma de todas as contas de investimento</span>
+            </button>
+          )}
+          {plan && (
+            <button className="card tile" onClick={() => onGo("projecao")}>
+              <span className="stat-label">Sobra prevista até dez/{TO.slice(0, 4)}</span>
+              <span className="stat-value">{brl(plan.surplus)}</span>
+              <span className="stat-sub">
+                {plan.low !== null && plan.high !== null ? `Provável: de ${thousands(plan.low)} a ${thousands(plan.high)} mil` : "Sem contar rendimentos"}
+                {plan.missing.length > 0 && `. Sem inflação esperada para ${list(plan.missing.map(String))}`}
+              </span>
+            </button>
+          )}
+        </div>
+        {plan?.monthly && <SurplusCard m={plan.monthly} />}
+      </section>
     </>
   );
 }

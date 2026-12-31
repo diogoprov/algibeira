@@ -13,10 +13,5 @@ export function groupedOptions(categories: readonly Category[], kind: CategoryKi
   const shown = categories.filter((c) => c.kind === kind && (!c.hidden || c.id === keep));
   return [...new Set(shown.map((c) => c.group))].map((g) => [g, shown.filter((c) => c.group === g)]);
 }
-export function CategoryOptions({ kind, keep }: { kind: CategoryKind; keep?: string }) {
-  return groupedOptions(list, kind, keep).map(([group, categories]) => (
-    <optgroup key={group} label={group}>
-      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-    </optgroup>
-  ));
-}
+// As mesmas opções, da lista em uso.
+export const categoryGroups = (kind: CategoryKind, keep?: string) => groupedOptions(list, kind, keep);
