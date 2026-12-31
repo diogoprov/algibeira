@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { type Category, KIND_LABEL, TAX_LABEL, type TaxUse } from "@finapp/core";
 import { Accounts } from "./Accounts";
 import { allCategories, groupedOptions, setCategories } from "./categoryList";
+import type { View } from "./menu";
 
 // Tela Categorias: criar, renomear, trocar de grupo, esconder e escolher as regras. Nenhuma dessas ações muda um valor.
 
@@ -19,7 +20,7 @@ const ruleText = (c: Category, kind: Kind) =>
     c.tax && `IR: ${taxOptions(kind).find(([k]) => k === c.tax)?.[1].toLowerCase()}`,
   ].filter(Boolean).join(" · ");
 
-export function Categories({ onChanged }: { onChanged: () => void }) {
+export function Categories({ view, onChanged }: { view: View; onChanged: () => void }) {
   const [list, setList] = useState(allCategories);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,16 +101,16 @@ export function Categories({ onChanged }: { onChanged: () => void }) {
 
   return (
     <>
-    <Accounts onChanged={onChanged} />
-    <section className="card">
-      <h2>Categorias</h2>
+    <div hidden={view !== "contas"}><Accounts onChanged={onChanged} /></div>
+    <section className="card" hidden={view !== "categorias"}>
+      <h2>Lista de categorias</h2>
       <p className="card-sub">
         Mudar o nome ou o grupo vale para todos os anos e não altera nenhum valor. Uma categoria escondida sai das listas de escolha, mas o que já
         foi lançado nela continua nos totais.
       </p>
       <p className="card-sub">
-        Custo fixo entra na Liberdade financeira e nas metas. Sugestão de corte vale para o Planejar. O uso no IR escolhe onde a categoria aparece no
-        resumo do Relatório.
+        Custo fixo entra na Liberdade financeira e nas metas. Sugestão de corte vale para Metas e cortes. O uso no IR escolhe onde a categoria aparece no
+        resumo para o Imposto de Renda.
       </p>
       {draft?.id === null ? form : <div className="actions"><button onClick={() => open(EMPTY)}>Nova categoria</button></div>}
       <p aria-live="polite">{saved}</p>

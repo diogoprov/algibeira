@@ -26,14 +26,13 @@ testes novos; **G** = várias entregas.
 - Proteção para que outra página não abra o app dentro dela.
 - Canal privado para avisar falhas de segurança e alerta automático de bibliotecas com falha conhecida.
 - Lista de componentes e prazo de suporte em cada versão publicada.
-- Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita. Recarregar mantém a tela, o ano e o mês.
+- Visual novo: menu lateral em grupos, Voltar entre telas, Início, modo escuro, telas vazias e janela estreita. Recarregar mantém a tela, o ano e o mês.
 
 ## Auditoria e visual
 
-A auditoria está feita: 29 achados, do mais grave ao mais leve, em [AUDITORIA.md](AUDITORIA.md). Os dois que perdiam dados já foram corrigidos, e botões, campos e listas já seguem um padrão só. O resto, em ordem:
+A auditoria está feita: 29 achados, do mais grave ao mais leve, em [AUDITORIA.md](AUDITORIA.md). Os dois que perdiam dados já foram corrigidos, e botões, campos e listas já seguem um padrão só. O menu tem 23 telas em oito grupos, e os endereços antigos continuam funcionando. Falta:
 
-1. **Menu lateral desmembrado.** Dividir as telas que juntam assuntos demais. Investimentos, por exemplo, reúne carteira, liquidez e reserva, aposentadoria e ciclo de vida, e fundos imobiliários. Os endereços antigos continuam funcionando. (M)
-2. **Tabelas, textos e o resto da lista**, com a busca na lista de categorias. (M)
+1. **Tabelas, textos e o resto da lista**, com a busca na lista de categorias. (M)
 
 ## Para outras pessoas usarem
 

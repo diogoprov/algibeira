@@ -4,7 +4,6 @@ import { type BudgetCell, formatBRL, kindOf, MONTH_ABBR, type RecurringRule, tod
 import { send } from "./api";
 import { allCategories, categoryById, CategoryOptions } from "./categoryList";
 import { typed } from "./Debts";
-import { Fold } from "./Fold";
 import { MonthSelect } from "./MonthSelect";
 
 export type StoredRule = RecurringRule & { id: number; priceBase: string };
@@ -28,7 +27,6 @@ const label = (m: string) => `${MONTH_ABBR[Number(m.slice(5)) - 1]}/${m.slice(0,
 // Renda e gastos esperados por mês: a base da projeção.
 export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[]; rules: StoredRule[]; until: string; onChange: (rules: StoredRule[]) => void }) {
   const current = today().slice(0, 7);
-  const [empty] = useState(rules.length === 0); // aberto só se a tela começou vazia
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,7 +100,8 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
   );
 
   return (
-    <Fold card title="Renda e gastos esperados" hint={rules.length === 0 ? "comece por aqui" : rules.length === 1 ? "1 valor" : `${rules.length} valores`} open={empty}>
+    <section className="card">
+      <h2>{rules.length === 0 ? "Nenhum valor ainda" : rules.length === 1 ? "1 valor por mês" : `${rules.length} valores por mês`}</h2>
       <p className="card-sub">
         A projeção usa estes valores nos meses que ainda não aconteceram. Para algo de uma vez só, como o IPVA, escolha o mesmo mês no começo e no fim.
       </p>
@@ -132,6 +131,6 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
             </table>
           </div>
         )}
-    </Fold>
+    </section>
   );
 }

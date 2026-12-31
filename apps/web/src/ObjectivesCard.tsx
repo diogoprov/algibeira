@@ -17,8 +17,8 @@ const up = (v: Decimal) => formatBRL(v.toFixed(2, Decimal.ROUND_UP)); // com o v
 const monthText = (by: string) => by.split("-").reverse().join("/");
 
 // Viagem, reforma, faculdade: quanto falta, quanto guardar por mês e o que isso muda no longo prazo. É uma conta, não um conselho.
-export function ObjectivesCard({ plan, known, view, spending, invested, on, version, reserveVersion, busy, unsaved, saved, error, onEdit, onSave }: {
-  plan: RetirementPlan; known: Measured; view: RetirementView; spending: MonthlySpending | null; invested: readonly Part[]; on: string; version: unknown; reserveVersion: number; busy: boolean; unsaved: boolean; saved: boolean; error: string | null; onEdit: (objectives: Objective[]) => void; onSave: () => void;
+export function ObjectivesCard({ plan, known, view, spending, invested, on, version, busy, unsaved, saved, error, onEdit, onSave }: {
+  plan: RetirementPlan; known: Measured; view: RetirementView; spending: MonthlySpending | null; invested: readonly Part[]; on: string; version: unknown; busy: boolean; unsaved: boolean; saved: boolean; error: string | null; onEdit: (objectives: Objective[]) => void; onSave: () => void;
 }) {
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<number | null>(null); // posição do objetivo aberto no formulário
@@ -28,7 +28,7 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
   useEffect(() => {
     Promise.all([read<AccountBalance[]>("/accounts"), read<AccountPosition[]>("/positions"), read<Reserve>("/reserve")])
       .then(([accounts, positions, reserve]) => { setFunds({ accounts, positions, reserve }); setFailed(false); }, () => setFailed(true));
-  }, [version, reserveVersion]);
+  }, [version]);
 
   const { names, rows, total, saved: separated } = objectivesView(plan, known, on);
   const free = funds && outsideReserve(reserveOptions(funds.accounts, funds.positions, invested), funds.reserve);
@@ -110,10 +110,10 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
           <p>
             {withThem && without && ending(withThem) && ending(without)
               ? `No ciclo financeiro de vida, no rendimento médio: com os objetivos, ${ending(withThem)}; sem eles, ${ending(without)}.`
-              : "Para ver o efeito no ciclo financeiro de vida, complete os campos de Quanto dá para retirar."}
+              : "Para ver o efeito no ciclo financeiro de vida, complete os campos de Quanto dá para retirar, em Aposentadoria."}
           </p>
           <p className="card-sub">
-            Os rendimentos são os de Quanto dá para retirar, acima da inflação; baixo vazio é 0. Para um prazo curto, olhe o baixo: não há tempo para recuperar uma perda. A aplicação precisa subir com a inflação, e termina quando chega a data de cada um.
+            Os rendimentos são os de Aposentadoria, acima da inflação; baixo vazio é 0. Para um prazo curto, olhe o baixo: não há tempo para recuperar uma perda. A aplicação precisa subir com a inflação, e termina quando chega a data de cada um.
             {" "}O ciclo tira dos investimentos o custo inteiro no mês marcado e não muda a sua aplicação. Quanto dá para retirar não desconta os objetivos.
           </p>
         </>

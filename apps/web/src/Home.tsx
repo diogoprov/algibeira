@@ -7,6 +7,7 @@ import { gaugePoint, gaugeTone, goalLabel, type GoalStatus, goalStatus, NEAR_GOA
 import type { BudgetResponse } from "./grid";
 import { useWidth } from "./chart";
 import { useInbox } from "./inbox";
+import type { View } from "./menu";
 import { ownedAndOwed } from "./netWorth";
 import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
 import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
@@ -17,9 +18,10 @@ import { formatDate, reviewReason, type Txn } from "./transactionList";
 import { read, useNetWorth } from "./WealthCards";
 
 // Tela Início: quanto sobrou no mês, o que está pendente, para onde foi o dinheiro e como estão
-// o patrimônio e a projeção. Os detalhes ficam em Relatório, Investimentos e Planejar.
+// o patrimônio e a projeção. Os detalhes ficam nos Relatórios, em Investimentos e em Planejar.
 
-export type Goto = "revisar" | "relatorio" | "investimentos" | "planejar" | "metas" | "importar" | "ajustes" | "dividas" | "extratos";
+// Para onde um cartão manda: uma tela, ou a fila de revisão dos Lançamentos.
+export type Goto = View | "revisar";
 const thousands = (v: string) => new Decimal(v).div(1000).toFixed(0);
 
 function Result({ s, prior, done }: { s: MonthSummary; prior: MonthSummary | undefined; done: { income: string; expense: string } }) {
@@ -316,7 +318,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
 
   if (data.cells.length === 0) {
     return firstUse ? <Welcome onGo={onGo} /> : (
-      <Empty title={`Nada em ${year} ainda`} actions={[["Importar", () => onGo("importar")], ["Planejar", () => onGo("planejar")]]}>
+      <Empty title={`Nada em ${year} ainda`} actions={[["Importar", () => onGo("importar")], ["Preencher renda e gastos", () => onGo("esperados")]]}>
         Importe uma fatura ou um extrato, ou preencha o que espera receber e gastar.
       </Empty>
     );
@@ -361,12 +363,12 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
       )}
       <UpcomingCard version={data} />
       {rises.length > 0 && (
-        <button className="card notice" onClick={() => onGo("planejar")}>
+        <button className="card notice" onClick={() => onGo("metas")}>
           <span>
             <strong>{rises.length === 1 ? "Uma assinatura subiu" : `${rises.length} assinaturas subiram`} de preço.</strong>{" "}
             {rises.map(({ name, rise }) => `${name}: de ${brl(rise.before)} para ${brl(rise.after)} desde ${formatDate(rise.date)}`).join("; ")}.
           </span>
-          <span className="go">Ver no Planejar</span>
+          <span className="go">Ver em Metas e cortes</span>
         </button>
       )}
       {overGoal.map(({ month: m, over }) => (
@@ -378,7 +380,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
         </button>
       ))}
       {alert && (
-        <button className="card notice" onClick={() => onGo("relatorio")}>
+        <button className="card notice" onClick={() => onGo("ano")}>
           <span>
             Mês fora do normal: a despesa foi {alert.ratio.replace(".", ",")}× a de um mês típico. Maior item: {alert.topItem.name} ({brl(alert.topItem.amount)}).
           </span>
@@ -403,17 +405,17 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
       {plan?.monthly && <SurplusCard m={plan.monthly} />}
       <div className="stats">
         {latest && `${year}-01-01` <= today() && (
-          <NetWorthTile invested={latest.balance.amount!} year={year} month={latest.month} version={data} onOpen={() => onGo("investimentos")} />
+          <NetWorthTile invested={latest.balance.amount!} year={year} month={latest.month} version={data} onOpen={() => onGo("carteira")} />
         )}
         {latest && (
-          <button className="card tile" onClick={() => onGo("investimentos")}>
+          <button className="card tile" onClick={() => onGo("carteira")}>
             <span className="stat-label">Investido em {MONTH_NAME[latest.month - 1]}</span>
             <span className="stat-value">{brl(latest.balance.amount)}</span>
             <span className="stat-sub">Soma de todas as contas de investimento</span>
           </button>
         )}
         {plan && (
-          <button className="card tile" onClick={() => onGo("planejar")}>
+          <button className="card tile" onClick={() => onGo("projecao")}>
             <span className="stat-label">Sobra prevista até dez/{TO.slice(0, 4)}</span>
             <span className="stat-value">{brl(plan.surplus)}</span>
             <span className="stat-sub">

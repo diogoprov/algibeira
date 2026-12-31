@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { type Address, fromHash, toHash } from "./address";
 import { BackupNotice } from "./BackupNotice";
 import { Debts } from "./Debts";
@@ -8,15 +8,17 @@ import { CellEditor } from "./CellEditor";
 import { buildGrid } from "./grid";
 import { Empty } from "./Empty";
 import { type Goto, Home } from "./Home";
-import { Icon, type IconName } from "./icons";
+import { Icon } from "./icons";
 import { Import } from "./Import";
 import { Investments } from "./Investments";
+import { groupOf, OLD_VIEWS, SCREENS, titleOf, type View, VIEWS } from "./menu";
 import { MonthSelect } from "./MonthSelect";
 import { Plan } from "./Plan";
 import { Report } from "./Report";
+import { RetirementCard } from "./RetirementCard";
 import { Statements } from "./Statements";
 import { defaultMonth, monthSummaries } from "./summary";
-import { ThemeChoice } from "./theme";
+import { ThemeCard } from "./theme";
 import { Transactions } from "./Transactions";
 import { unsavedCards } from "./Unsaved";
 import { loadYear, type YearData } from "./yearData";
@@ -25,21 +27,18 @@ const MONTHS = MONTH_ABBR;
 const THIS_YEAR = Number(today().slice(0, 4));
 const LAST_YEAR = projectionYears(today().slice(0, 7))[1];
 
-// O menu, em grupos: o que se usa sempre primeiro.
-const MENU: [string, [IconName, string][]][] = [
-  ["Dia a dia", [["inicio", "Início"], ["lancamentos", "Lançamentos"], ["planilha", "Planilha"]]],
-  ["Futuro", [["planejar", "Planejar"], ["investimentos", "Investimentos"], ["dividas", "Dívidas e bens"]]],
-  ["Fechamento", [["relatorio", "Relatório"], ["extratos", "Extratos"], ["importar", "Importar"], ["ajustes", "Ajustes"]]],
-];
-const TITLE = Object.fromEntries(MENU.flatMap(([, items]) => items)) as Record<IconName, string>;
-
-const HOME: Address<IconName> = { view: "inicio", year: THIS_YEAR, month: null };
+const HOME: Address<View> = { view: "inicio", year: THIS_YEAR, month: null };
+const here = () => fromHash(location.hash, VIEWS, HOME, LAST_YEAR, OLD_VIEWS);
+// Telas que só abrem com os dados do ano. As de um ano só também têm os botões para trocá-lo.
+const BY_YEAR: View[] = ["planilha", "carteira", "rentabilidade", "ano", "mes", "ir"];
+const NEEDS_DATA: View[] = [...BY_YEAR, "inicio", "liquidez", "fundos", "aposentadoria", "objetivos", "ciclo"];
 
 export function App() {
-  const [initial] = useState(() => fromHash(location.hash, Object.keys(TITLE) as IconName[], HOME, LAST_YEAR));
+  const [initial] = useState(here);
   const [view, setView] = useState(initial.view);
-  const [target, setTarget] = useState<Goto | null>(null); // de onde o Início mandou: a fila de revisão ou as metas
+  const [target, setTarget] = useState<Goto | null>(null); // de onde o Início mandou: a fila de revisão
   const [menuOpen, setMenuOpen] = useState(false); // só em janela estreita
+  const [openGroup, setOpenGroup] = useState<string | null>(groupOf(initial.view));
   const [reload, setReload] = useState(0); // muda depois de gravar algo: recarrega os dados
   const onChanged = useCallback(() => setReload((n) => n + 1), []);
   const [year, setYear] = useState(initial.year);
@@ -51,7 +50,21 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<{ cards: string[]; action: () => void } | null>(null); // troca de tela à espera de resposta
 
-  useEffect(() => history.replaceState(null, "", toHash({ view, year, month: picked }, HOME) || location.pathname), [view, year, picked]);
+  // Cada tela é um passo no histórico, para o Voltar funcionar; trocar o ano ou o mês só corrige o endereço.
+  const recorded = useRef(view); // a tela que já está no histórico
+  useEffect(() => {
+    const url = toHash({ view, year, month: picked }, HOME) || location.pathname;
+    if (recorded.current === view) history.replaceState(null, "", url);
+    else history.pushState(null, "", url);
+    recorded.current = view;
+  }, [view, year, picked]);
+  const title = useRef<HTMLHeadingElement>(null);
+  const focused = useRef(initial.view); // a última tela que recebeu o foco
+  useEffect(() => {
+    document.title = `${titleOf(view)} · No Fim das Contas`;
+    if (focused.current !== view) title.current?.focus({ preventScroll: true }); // na troca de tela, o teclado segue do título, não do menu
+    focused.current = view;
+  }, [view]);
 
   useEffect(() => {
     let active = true; // resposta de um ano já trocado não pode aparecer sob o botão do outro
@@ -83,7 +96,8 @@ export function App() {
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
 
-  const byYear = view === "planilha" || view === "relatorio" || view === "investimentos"; // telas de um ano só
+  const byYear = BY_YEAR.includes(view);
+  const group = groupOf(view);
   const month = picked ?? (data ? defaultMonth(monthSummaries(data.expected)) : null) ?? 1;
   const period = `${year}-${String(month).padStart(2, "0")}`;
   const [first, last] = [`${firstYear}-01`, `${LAST_YEAR}-12`];
@@ -97,14 +111,36 @@ export function App() {
     if (cards.length > 0) setLeaving({ cards, action });
     else action();
   };
-  const go = (next: IconName, to: Goto | null = null) => (next === view ? show(next, to) : leave(() => show(next, to)));
-  const show = (next: IconName, to: Goto | null) => {
+  // Telas do mesmo grupo ficam montadas juntas: passar de uma para outra não perde nada.
+  const go = (next: View, to: Goto | null = null) => (groupOf(next) === group ? show(next, to) : leave(() => show(next, to)));
+  const show = (next: View, to: Goto | null) => {
     setView(next);
     setTarget(to);
+    setOpenGroup(groupOf(next));
     setMenuOpen(false);
     window.scrollTo(0, 0);
   };
-  const follow = (to: Goto) => go(to === "revisar" ? "lancamentos" : to === "metas" ? "planejar" : to, to);
+  const follow = (to: Goto) => (to === "revisar" ? go("lancamentos", to) : go(to));
+  // Voltar e Avançar. O navegador já trocou o endereço: para perguntar antes, o da tela aberta volta ao histórico.
+  const sure = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      const to = here();
+      const cards = groupOf(to.view) === group && to.year === year ? [] : unsavedCards();
+      if (cards.length > 0 && !sure.current) {
+        history.pushState(null, "", toHash({ view, year, month: picked }, HOME) || location.pathname);
+        return setLeaving({ cards, action: () => { sure.current = true; history.back(); } });
+      }
+      sure.current = false;
+      recorded.current = to.view;
+      setLeaving(null);
+      setYear(to.year);
+      setPicked(to.month);
+      if (to.view !== view) show(to.view, null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  });
   const years = Array.from({ length: LAST_YEAR - firstYear + 1 }, (_, i) => firstYear + i);
   const sections = data ? buildGrid(data.grid) : [];
   const cellId = (categoryId: string, m: number) => `${categoryId}|${m}`;
@@ -116,24 +152,26 @@ export function App() {
 
   return (
     <div className="app">
+      <a className="skip" href="#conteudo" onClick={(e) => { e.preventDefault(); title.current?.focus(); }}>Pular para o conteúdo</a>
       <aside className="sidebar">
         <div className="brand">
           No Fim das Contas
           <button className="menu-button" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>Menu</button>
         </div>
         <nav aria-label="Tela" className={menuOpen ? "menu is-open" : "menu"}>
-          {MENU.map(([group, items]) => (
-            <div key={group}>
-              <div className="menu-group">{group}</div>
-              {items.map(([v, label]) => (
-                <button key={v} aria-current={v === view ? "page" : undefined} onClick={() => go(v)}>
-                  <Icon name={v} /> {label}
-                </button>
-              ))}
+          {SCREENS.map(({ group: name, icon, screens }) => (
+            <div key={name}>
+              <button className={name === group ? "menu-group is-current" : "menu-group"} aria-expanded={name === openGroup} onClick={() => setOpenGroup(name === openGroup ? null : name)}>
+                <Icon name={icon} /> {name}
+              </button>
+              <div hidden={name !== openGroup}>
+                {screens.map(([v, label]) => (
+                  <button key={v} aria-current={v === view ? "page" : undefined} onClick={() => go(v)}>{label}</button>
+                ))}
+              </div>
             </div>
           ))}
         </nav>
-        <ThemeChoice />
       </aside>
       {leaving && (
         <div className="leaving" role="alertdialog" aria-label="Mudanças não gravadas" aria-describedby="leaving-text" onKeyDown={(e) => e.key === "Escape" && setLeaving(null)}>
@@ -146,7 +184,7 @@ export function App() {
       )}
       <main className={view === "planilha" ? "wide" : undefined}>
       <header>
-        <h1>{TITLE[view]}</h1>
+        <h1 ref={title} tabIndex={-1}>{titleOf(view)}</h1>
         {view === "inicio" && (data || picked !== null) && (
           <div className="period">
             <button aria-label="Mês anterior" disabled={period <= first} onClick={() => goMonth(addMonths(period, -1))}>‹</button>
@@ -165,16 +203,18 @@ export function App() {
       {view === "importar" && (
         <Import onImported={onChanged} />
       )}
-      {ready && view === "ajustes" && <Categories onChanged={onChanged} />}
+      {ready && (view === "contas" || view === "categorias") && <Categories view={view} onChanged={onChanged} />}
+      {view === "aparencia" && <ThemeCard />}
       {ready && view === "lancamentos" && <Transactions key={String(target)} onChanged={onChanged} review={target === "revisar"} onGo={follow} />}
-      {view === "dividas" && <Debts />}
-      {ready && view === "planejar" && <Plan onChanged={onChanged} toGoals={target === "metas"} />}
+      {group === "Patrimônio" && <Debts view={view} />}
+      {ready && group === "Planejar" && <Plan view={view} onChanged={onChanged} onGo={follow} />}
       {ready && view === "extratos" && <Statements onChanged={onChanged} onGo={follow} />}
-      {(byYear || view === "inicio" || !ready) && error && <p role="alert">{error}</p>}
+      {(NEEDS_DATA.includes(view) || !ready) && error && <p role="alert">{error}</p>}
       {view === "inicio" && <BackupNotice />}
       {view === "inicio" && data && <Home year={year} month={month} data={data.expected} onMonth={setPicked} onGo={follow} firstUse={year === THIS_YEAR && firstYear === THIS_YEAR} />}
-      {view === "investimentos" && data && <Investments year={year} data={data.expected} onRates={refresh} onGo={follow} />}
-      {view === "relatorio" && data && <Report data={data.grid} expected={data.expected} month={month} onMonth={setPicked} onGo={follow} />}
+      {group === "Investimentos" && data && <Investments view={view} year={year} data={data.expected} onRates={refresh} onGo={follow} />}
+      {group === "Vida" && data && <RetirementCard view={view} version={data} onGo={follow} />}
+      {group === "Relatórios" && data && <Report view={view} data={data.grid} expected={data.expected} month={month} onMonth={setPicked} onGo={follow} />}
       {view === "planilha" && data && sections.length === 0 && (
         <Empty title={`Nada em ${year} ainda`} actions={[["Importar", () => go("importar")]]}>
           A Planilha mostra cada categoria, mês a mês. Ela se preenche com as faturas e os extratos que você importar.

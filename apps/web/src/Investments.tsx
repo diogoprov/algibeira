@@ -6,14 +6,13 @@ import { FiiCard } from "./FiiCard";
 import { BalanceChart, brl, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
 import type { BudgetResponse } from "./grid";
 import { LiquidityAndReserve } from "./LiquidityCard";
+import type { View } from "./menu";
 import { lastBalanceMonth, monthSummaries, parts } from "./summary";
-import { RetirementCard } from "./RetirementCard";
 import { FreedomCard, NetWorthCard, PositionsCard, RatesCard } from "./WealthCards";
 
-// Tela Investimentos: carteira, patrimônio, rentabilidade e aplicações do ano.
-export function Investments({ year, data, onRates, onGo }: { year: number; data: BudgetResponse; onRates: () => void; onGo: Go }) {
+// As telas de Investimentos ficam montadas juntas: a classe escolhida na Carteira muda o prazo padrão da Liquidez.
+export function Investments({ view, year, data, onRates, onGo }: { view: View; year: number; data: BudgetResponse; onRates: () => void; onGo: Go }) {
   const [classesVersion, setClassesVersion] = useState(0); // a classe muda o prazo padrão da liquidez
-  const [reserveVersion, setReserveVersion] = useState(0); // os objetivos conferem o que já está na reserva
   const summaries = monthSummaries(data);
   // A carteira é uma foto: mostra o último saldo do ano.
   const latest = lastBalanceMonth(summaries, 12);
@@ -28,6 +27,7 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
   });
   return (
     <>
+      <div hidden={view !== "carteira"}>
       {latest && (
         <div className="cards-2">
           <NetWorthCard invested={latest.balance.amount!} year={year} month={latest.month} version={data} />
@@ -37,7 +37,6 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
         </div>
       )}
       <AllocationCard version={data} onSaved={() => setClassesVersion((n) => n + 1)} balances={latest ? parts(data, "investBalance", "name", latest.month) : []} />
-      <LiquidityAndReserve version={data} classesVersion={classesVersion} onReserve={() => setReserveVersion((n) => n + 1)} />
       {summaries.some((m) => m.balance.amount !== null) ? (
         <Card
           title="Saldo investido"
@@ -67,15 +66,11 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
           )}
         </Card>
       ) : (
-        <Empty title={`Nenhum saldo de investimento em ${year}`} actions={[["Digitar saldo", () => onGo("ajustes")], ["Importar extrato", () => onGo("importar")]]}>
-          Digite o saldo do mês de cada conta, em Ajustes, ou importe o extrato da corretora.
+        <Empty title={`Nenhum saldo de investimento em ${year}`} actions={[["Digitar saldo", () => onGo("contas")], ["Importar extrato", () => onGo("importar")]]}>
+          Digite o saldo do mês de cada conta, em Contas, ou importe o extrato da corretora.
         </Empty>
       )}
-      <RatesCard year={year} version={data} onRefresh={onRates} />
-      <FreedomCard data={data} />
-      <RetirementCard version={data} reserveVersion={reserveVersion} />
       <PositionsCard version={data} />
-      <FiiCard version={data} />
       {contributions.length > 0 && (
         <div className="cards-2">
           <Card title="Aplicações por mês" sub={`Aporte (+) ou resgate (−) líquido, ${year}`}>
@@ -86,6 +81,13 @@ export function Investments({ year, data, onRates, onGo }: { year: number; data:
           </Card>
         </div>
       )}
+      </div>
+      <div hidden={view !== "rentabilidade"}>
+        <RatesCard year={year} version={data} onRefresh={onRates} />
+        <FreedomCard data={data} />
+      </div>
+      <div hidden={view !== "liquidez"}><LiquidityAndReserve version={data} classesVersion={classesVersion} onGo={onGo} /></div>
+      <div hidden={view !== "fundos"}><FiiCard version={data} /></div>
     </>
   );
 }

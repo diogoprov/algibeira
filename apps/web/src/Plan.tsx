@@ -7,9 +7,11 @@ import { type ExpectedInflation, inflationByYear } from "./annualReport";
 import { send, useSave } from "./api";
 import { LineChart } from "./chart";
 import { comma, typed, yearlyCdi } from "./Debts";
+import { Empty, type Go } from "./Empty";
 import { Expected } from "./Expected";
 import { Fold } from "./Fold";
 import { GoalsForm } from "./GoalsForm";
+import type { View } from "./menu";
 import { MonthSelect } from "./MonthSelect";
 import type { MonthRates } from "./netWorth";
 import { FROM, loadPlan, type PlanData, type SplitTransaction, TO, YEARS } from "./projection";
@@ -26,8 +28,8 @@ const percentTyped = (text: string) => {
   return v && new Decimal(v).lte(100) ? v : null;
 };
 
-function Projection({ cells, rules, txns, expected, onInflation }: {
-  cells: BudgetCell[]; rules: RecurringRule[]; txns: SplitTransaction[]; expected: ExpectedInflation[]; onInflation: (list: ExpectedInflation[]) => void;
+function Projection({ view, cells, rules, txns, expected, onInflation }: {
+  view: View; cells: BudgetCell[]; rules: RecurringRule[]; txns: SplitTransaction[]; expected: ExpectedInflation[]; onInflation: (list: ExpectedInflation[]) => void;
 }) {
   const current = today().slice(0, 7);
   const start = FROM > current ? FROM : addMonths(current, 1); // primeiro mês em que um cenário ainda muda algo
@@ -77,6 +79,7 @@ function Projection({ cells, rules, txns, expected, onInflation }: {
 
   return (
     <>
+      <div hidden={view !== "projecao"}>
       <section className="card">
         <h2>Sobra acumulada, {YEARS[0]} a {YEARS.at(-1)}</h2>
         <div className="stat-value">{brl(shown.at(-1)!.accumulated)}</div>
@@ -156,7 +159,7 @@ function Projection({ cells, rules, txns, expected, onInflation }: {
       </section>
       <Fold card title="Cenários" hint="gastar menos, renda extra, inflação">
         <p className="card-sub">Ligue para comparar com a base. Nada aqui é gravado.</p>
-        <p aria-live="polite">{active ? <>Neste cenário, a sobra até {label(TO)} é <strong>{brl(shown.at(-1)!.accumulated)}</strong>. Na base, {brl(base.at(-1)!.accumulated)}.</> : "Nenhum cenário ligado."}</p>
+        <p aria-live="polite">{active ? <>Neste cenário, a sobra até {label(TO)} é <strong>{brl(shown.at(-1)!.accumulated)}</strong>. Na base, {brl(base.at(-1)!.accumulated)}.{drops.length > 0 && " Inclui o que você marcou em Metas e cortes."}</> : "Nenhum cenário ligado."}</p>
         <div className="scenario">
           <label><input type="checkbox" checked={cutOn} onChange={(e) => setCutOn(e.target.checked)} /> Reduzir gastos variáveis</label>
           <span>em <input aria-label="Redução em %" inputMode="decimal" size={4} value={cut} onChange={(e) => setCut(e.target.value)} />%</span>
@@ -183,6 +186,8 @@ function Projection({ cells, rules, txns, expected, onInflation }: {
         </p>
         {((cutOn && !cutValue) || (extraOn && !extraValue) || percents.some(([, p]) => p === null)) && <p role="alert">Use números como 10 e 5.168,25.</p>}
       </Fold>
+      </div>
+      <div hidden={view !== "metas"}>
       <Spending
         review={reviewSpending(txns, today())}
         unusual={unusualMonths(txns.flatMap(splitParts), cells, months)}
@@ -195,6 +200,7 @@ function Projection({ cells, rules, txns, expected, onInflation }: {
         until={TO}
         onChange={setDrops}
       />
+      </div>
     </>
   );
 }
@@ -240,27 +246,32 @@ function Instalments({ cdi }: { cdi: { percent: string; months: number } | null 
   );
 }
 
-// Resultado primeiro. No primeiro uso não há resultado: os valores esperados vêm antes, abertos, e ficam ali até a
-// tela ser aberta de novo, para não mudarem de lugar no meio do preenchimento.
-export function Plan({ onChanged, toGoals }: { onChanged: () => void; toGoals: boolean }) {
-  const [loaded, setLoaded] = useState<(PlanData & { rates: MonthRates[]; firstUse: boolean }) | null>(null);
+// As três telas ficam montadas juntas: um corte marcado em Metas e cortes muda também a Projeção.
+export function Plan({ view, onChanged, onGo }: { view: View; onChanged: () => void; onGo: Go }) {
+  const [loaded, setLoaded] = useState<(PlanData & { rates: MonthRates[] }) | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     Promise.all([loadPlan(), read<MonthRates[]>("/rates")]).then(
-      ([plan, rates]) => setLoaded({ ...plan, rates, firstUse: plan.rules.length === 0 }),
+      ([plan, rates]) => setLoaded({ ...plan, rates }),
       () => setError(true),
     );
   }, []);
   if (error) return <p role="alert">Não consegui ler os dados da projeção.</p>;
   if (!loaded) return null;
-  const expected = <Expected cells={loaded.cells} rules={loaded.rules} until={TO} onChange={(rules) => { setLoaded({ ...loaded, rules }); onChanged(); }} />;
   return (
     <>
-      {loaded.firstUse && expected}
-      {loaded.rules.length > 0 && <Projection cells={loaded.cells} rules={loaded.rules} txns={loaded.txns} expected={loaded.inflation} onInflation={(inflation) => { setLoaded({ ...loaded, inflation }); onChanged(); }} />}
-      <GoalsForm cells={loaded.cells} open={toGoals} />
-      {!loaded.firstUse && expected}
-      <Instalments cdi={yearlyCdi(loaded.rates, today())} />
+      <div hidden={view !== "metas"}><GoalsForm cells={loaded.cells} /></div>
+      {loaded.rules.length > 0 ? (
+        <Projection view={view} cells={loaded.cells} rules={loaded.rules} txns={loaded.txns} expected={loaded.inflation} onInflation={(inflation) => { setLoaded({ ...loaded, inflation }); onChanged(); }} />
+      ) : view !== "esperados" && (
+        <Empty title="Ainda não dá para projetar" actions={[["Preencher renda e gastos", () => onGo("esperados")]]}>
+          Diga quanto espera receber e gastar por mês. Com isso, o app calcula a sobra dos próximos dois anos e mostra onde dá para cortar.
+        </Empty>
+      )}
+      <div hidden={view !== "projecao"}><Instalments cdi={yearlyCdi(loaded.rates, today())} /></div>
+      <div hidden={view !== "esperados"}>
+        <Expected cells={loaded.cells} rules={loaded.rules} until={TO} onChange={(rules) => { setLoaded({ ...loaded, rules }); onChanged(); }} />
+      </div>
     </>
   );
 }

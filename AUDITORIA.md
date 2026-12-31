@@ -14,12 +14,12 @@ Os dois estão corrigidos: o app avisa o que falta gravar, pergunta antes de tro
 ## Médio: atrapalha o uso
 
 3. **O cabeçalho da Planilha não acompanha a rolagem.** Depois de algumas linhas não dá para saber de que mês é cada coluna.
-4. **Investimentos junta 15 cartões em 5.000 px de altura** (6.900 px em janela estreita). Carteira, reserva, aposentadoria e fundos imobiliários ficam na mesma página, sem índice.
-5. **O botão Voltar não volta à tela anterior.** As trocas de tela não entram no histórico.
+4. (Corrigido.) **Investimentos junta 15 cartões em 5.000 px de altura** (6.900 px em janela estreita). Carteira, reserva, aposentadoria e fundos imobiliários ficam na mesma página, sem índice.
+5. **O botão Voltar não volta à tela anterior.** As trocas de tela não entram no histórico. (Corrigido.)
 6. **Exemplo e valor medido têm a mesma cara.** Em Quanto dá para retirar, o "05/1980" cinza é só exemplo, e o "1.200,00" cinza é um valor que o app usa na conta.
 7. **Botões apagados sem motivo.** Em Extratos, "Já no orçamento" e "Falta lançar" ficam desativados até escolher a categoria, e nada diz isso. A explicação dos três botões está no fim da página.
 8. **O Início mistura períodos.** O topo fala do mês escolhido, os vencimentos falam dos próximos 30 dias, e há aviso de outro mês. Os avisos de meta aparecem depois de uma tabela longa, e "Ajustar metas" se repete três vezes.
-9. **Os anos não mudam tudo em Investimentos.** Com 2027 escolhido, retirada, objetivos, liquidez e reserva continuam mostrando a situação de hoje.
+9. (Corrigido: só as telas de um ano só mostram os anos.) **Os anos não mudam tudo em Investimentos.** Com 2027 escolhido, retirada, objetivos, liquidez e reserva continuam mostrando a situação de hoje.
 10. **Sem o servidor, Investimentos mostra oito erros iguais.** Um aviso só, com "Tentar de novo", bastaria.
 
 ## Botões, campos e menus suspensos
@@ -49,8 +49,8 @@ Corrigidos, menos o item 17: botões, campos e listas têm 32 px de altura (44 p
 ## Texto e acesso
 
 27. **Listas mal escritas:** "preencha o nascimento, a idade de parar, até que idade…" (falta o "e") e "A e B e C" em Liberdade financeira.
-28. **O título da janela não muda** com a tela.
-29. **Treze toques no Tab até chegar ao conteúdo.** Falta um atalho para pular o menu, e o foco fica no menu depois da troca de tela.
+28. **O título da janela não muda** com a tela. (Corrigido.)
+29. **Treze toques no Tab até chegar ao conteúdo.** Falta um atalho para pular o menu, e o foco fica no menu depois da troca de tela. (Corrigido.)
 
 ## O que está bem
 
@@ -60,7 +60,9 @@ Corrigidos, menos o item 17: botões, campos e listas têm 32 px de altura (44 p
 - Trocar uma categoria oferece desfazer.
 - Nenhuma tela rola de lado em 390 px e nenhum erro no console.
 
-## Menu proposto
+## Menu
+
+Implementado como proposto. O item 8, a mistura de períodos no Início, continua aberto.
 
 | Grupo | Telas |
 | --- | --- |
@@ -80,5 +82,5 @@ São 23 telas em vez de 10. Para não alongar o menu, só o grupo aberto mostra 
 1. Itens 1 e 2, porque perdem dados. (P)
 2. Item 3 e controles sem estilo, item 11. (P)
 3. Padrão único de botões, campos e listas: itens 6, 7 e 12 a 18. (M)
-4. Menu desmembrado: itens 4, 5, 8, 9, 28 e 29. (M)
-5. Tabelas, textos e o resto: itens 10 e 19 a 27. (M)
+4. Menu desmembrado: itens 4, 5, 9, 28 e 29. (M)
+5. Tabelas, textos e o resto: itens 8, 10 e 19 a 27. (M)

@@ -69,7 +69,7 @@ export function NetWorthCard(props: { invested: string; year: number; month: num
       <h2>Patrimônio</h2>
       <p className="card-sub">
         O que você tem menos o que deve, em {MONTH_NAME[month - 1]} de {year}.
-        {owned?.assets.length === 0 && " Para contar carro ou imóvel, cadastre em Dívidas e bens."}
+        {owned?.assets.length === 0 && " Para contar carro ou imóvel, cadastre em Bens."}
       </p>
       {error && <p role="alert">Não consegui ler as contas, os bens e as dívidas.</p>}
       {n && (

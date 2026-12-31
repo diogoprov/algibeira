@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { createElement } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, vi } from "vitest";
 import { findCategory, money, newDebt } from "@finapp/core";
 import {
@@ -109,4 +109,11 @@ export async function card(title: string | RegExp, ...texts: string[]): Promise<
   }, WAIT);
 }
 export const shows = (text: string) => waitFor(() => expect(screen.getByRole("main").textContent).toContain(text), WAIT);
+// Vai a uma tela pelo menu: abre o grupo dela, se estiver fechado, e clica.
+export function goTo(screenName: string) {
+  const item = within(screen.getByRole("navigation", { name: "Tela" })).getByRole("button", { name: screenName, hidden: true });
+  const group = item.parentElement!.previousElementSibling!;
+  if (group.getAttribute("aria-expanded") === "false") fireEvent.click(group);
+  fireEvent.click(within(item.parentElement!).getByRole("button", { name: screenName }));
+}
 export const click = (name: string | RegExp, role = "button") => fireEvent.click(screen.getByRole(role, { name }));

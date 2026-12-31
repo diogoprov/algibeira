@@ -20,7 +20,7 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
   const [width, setWidth] = useState(600);
   useLayoutEffect(() => {
     if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setWidth(e!.contentRect.width));
+    const ro = new ResizeObserver(([e]) => e!.contentRect.width > 0 && setWidth(e!.contentRect.width)); // 0 = tela escondida: fica a última largura
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);

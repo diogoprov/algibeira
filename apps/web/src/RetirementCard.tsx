@@ -3,12 +3,14 @@ import { formatBRL, type LifeChange, lifeOutlook, type Objective, type Retiremen
 import { Decimal } from "decimal.js";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
+import { Empty, type Go } from "./Empty";
 import { brl } from "./figures";
 import type { BudgetResponse } from "./grid";
 import type { AccountReturn, MonthRates } from "./netWorth";
 import { monthlySpending } from "./reserve";
 import { ageText, measured, retirementView, savingsNeeded, SCENARIOS, type Scenario, typedMonth } from "./retirement";
 import { latestInvested } from "./summary";
+import type { View } from "./menu";
 import { LifeCycleCard } from "./LifeCycleCard";
 import { ObjectivesCard } from "./ObjectivesCard";
 import { Unsaved } from "./Unsaved";
@@ -33,8 +35,9 @@ const planOf = (d: Draft): RetirementPlan => ({
   monthly: amount(d.monthly), spending: amount(d.spending), income: amount(d.income), pension: amount(d.pension), rates: d.rates.map((r) => orNull(r, (t) => t.replace(",", "."))), excluded: d.excluded, changes: d.changes, objectives: d.objectives,
 });
 
+// As três telas de Vida: elas gravam o mesmo plano e ficam montadas juntas.
 // Quanto dá para retirar por mês a partir de uma idade, e com que idade dá para viver de renda. É uma conta, não um conselho.
-export function RetirementCard({ version, reserveVersion }: { version: unknown; reserveVersion: number }) {
+export function RetirementCard({ view: screen, version, onGo }: { view: View; version: unknown; onGo: Go }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [stored, setStored] = useState<Draft | null>(null); // o que está no banco, para saber o que falta gravar
@@ -54,7 +57,13 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
   }, []);
   if (!loaded || !draft || !stored) return error ? <p role="alert">{error}</p> : null;
   const invested = latestInvested(loaded.years);
-  if (invested.length === 0) return null;
+  if (invested.length === 0) {
+    return (
+      <Empty title="Nenhum saldo de investimento ainda" actions={[["Digitar saldo", () => onGo("contas")], ["Importar extrato", () => onGo("importar")]]}>
+        As contas de aposentadoria, objetivos e ciclo de vida partem do que você já tem investido.
+      </Empty>
+    );
+  }
 
   const plan = planOf(draft);
   const typical = monthlySpending(loaded.years, on.slice(0, 7));
@@ -112,7 +121,7 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
 
   return (
     <>
-    <section className="card">
+    <section className="card" hidden={screen !== "aposentadoria"}>
       <h2>Quanto dá para retirar</h2>
       <p className="card-sub">Quanto os investimentos pagam por mês a partir de uma idade, em dinheiro de hoje. É uma conta, não uma recomendação.</p>
       {view.status === "missing" && <p>Para calcular, preencha {view.fields.join(", ")}.</p>}
@@ -219,11 +228,15 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
         {saved && from === "retirement" && <p role="status">Retirada gravada.</p>}
       </form>
     </section>
+      <div hidden={screen !== "objetivos"}>
       <ObjectivesCard
-        plan={plan} known={known} view={view} spending={spending} invested={invested} on={on} version={version} reserveVersion={reserveVersion}
+        plan={plan} known={known} view={view} spending={spending} invested={invested} on={on} version={version}
         busy={busy} unsaved={unsaved.objectives} saved={saved && from === "objectives"} error={from === "objectives" ? error : null} onEdit={(objectives) => edit({ objectives })} onSave={() => submit("objectives")}
       />
+      </div>
+      <div hidden={screen !== "ciclo"}>
       <LifeCycleCard plan={plan} view={view} spending={spending} on={on} busy={busy} unsaved={unsaved.changes} saved={saved && from === "changes"} error={from === "changes" ? error : null} onEdit={(changes) => edit({ changes })} onSave={() => submit("changes")} />
+      </div>
     </>
   );
 }

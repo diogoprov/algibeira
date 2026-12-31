@@ -20,7 +20,7 @@ export async function loadTheme(): Promise<void> {
   apply();
 }
 
-export function ThemeChoice() {
+export function ThemeCard() {
   const [theme, setTheme] = useState(chosen);
   const { error, save } = useSave();
   const choose = (next: Theme) => {
@@ -30,11 +30,15 @@ export function ThemeChoice() {
     void save(async () => void (await send("/theme", { theme: next })));
   };
   return (
-    <div className="theme" role="group" aria-label="Aparência">
+    <section className="card">
+      <h2>Cores</h2>
+      <p className="card-sub">Auto segue o modo claro ou escuro do sistema. Na impressão, as cores são sempre as claras.</p>
+      <div className="actions" role="group" aria-label="Cores">
       {CHOICES.map(([value, label]) => (
-        <button key={value} aria-pressed={value === theme} title={value === "auto" ? "Segue o sistema" : undefined} onClick={() => choose(value)}>{label}</button>
+        <button key={value} aria-pressed={value === theme} onClick={() => choose(value)}>{label}</button>
       ))}
+      </div>
       {error && <p role="alert">{error}</p>}
-    </div>
+    </section>
   );
 }
