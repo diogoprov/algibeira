@@ -11,6 +11,7 @@ import { ageText, measured, retirementView, savingsNeeded, SCENARIOS, type Scena
 import { latestInvested } from "./summary";
 import { LifeCycleCard } from "./LifeCycleCard";
 import { ObjectivesCard } from "./ObjectivesCard";
+import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 interface Loaded { years: BudgetResponse[]; returns: AccountReturn[]; rates: MonthRates[] }
@@ -36,10 +37,12 @@ const planOf = (d: Draft): RetirementPlan => ({
 export function RetirementCard({ version, reserveVersion }: { version: unknown; reserveVersion: number }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [stored, setStored] = useState<Draft | null>(null); // o que está no banco, para saber o que falta gravar
   const [saved, setSaved] = useState(false);
   const [from, setFrom] = useState<"retirement" | "objectives" | "changes">("retirement"); // o cartão em que se gravou: a resposta aparece nele
   const { busy, error, setError, save } = useSave();
   const on = today();
+  const load = (p: RetirementPlan) => { setDraft(show(p)); setStored(show(p)); };
   useEffect(() => {
     const year = Number(today().slice(0, 4));
     Promise.all([
@@ -47,9 +50,9 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
     ]).then(([before, current, old, returns, rates]) => setLoaded({ years: [before, current], returns: [...old, ...returns], rates }), () => setError("Não consegui ler os dados da retirada."));
   }, [version]);
   useEffect(() => {
-    read<RetirementPlan>("/retirement").then((p) => setDraft(show(p)), () => setError("Não consegui ler os dados da retirada."));
+    read<RetirementPlan>("/retirement").then(load, () => setError("Não consegui ler os dados da retirada."));
   }, []);
-  if (!loaded || !draft) return error ? <p role="alert">{error}</p> : null;
+  if (!loaded || !draft || !stored) return error ? <p role="alert">{error}</p> : null;
   const invested = latestInvested(loaded.years);
   if (invested.length === 0) return null;
 
@@ -64,12 +67,18 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
     setError(null);
     setDraft({ ...draft, ...change });
   };
+  const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+  const unsaved = {
+    retirement: differs({ ...draft, objectives: [], changes: [] }, { ...stored, objectives: [], changes: [] }),
+    objectives: differs(draft.objectives, stored.objectives),
+    changes: differs(draft.changes, stored.changes),
+  };
   // Os três cartões gravam o mesmo plano.
   const submit = (card: typeof from) => {
     setFrom(card);
     setSaved(false);
     void save(async () => {
-      setDraft(show((await send("/retirement", plan)) as RetirementPlan));
+      load((await send("/retirement", plan)) as RetirementPlan);
       setSaved(true);
     });
   };
@@ -205,16 +214,16 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
             <p key={p.name}><label><input type="checkbox" checked={!draft.excluded.includes(p.name)} onChange={(e) => edit({ excluded: e.target.checked ? draft.excluded.filter((a) => a !== p.name) : [...draft.excluded, p.name] })} /> {p.name}: {brl(p.amount)}</label></p>
           ))}
         </details>
-        <div className="actions"><button className="primary" disabled={busy}>Gravar retirada</button></div>
+        <div className="actions"><button className="primary" disabled={busy}>Gravar retirada</button><Unsaved card="Quanto dá para retirar" when={unsaved.retirement} /></div>
         {error && from === "retirement" && <p role="alert">{error}</p>}
         {saved && from === "retirement" && <p role="status">Retirada gravada.</p>}
       </form>
     </section>
       <ObjectivesCard
         plan={plan} known={known} view={view} spending={spending} invested={invested} on={on} version={version} reserveVersion={reserveVersion}
-        busy={busy} saved={saved && from === "objectives"} error={from === "objectives" ? error : null} onEdit={(objectives) => edit({ objectives })} onSave={() => submit("objectives")}
+        busy={busy} unsaved={unsaved.objectives} saved={saved && from === "objectives"} error={from === "objectives" ? error : null} onEdit={(objectives) => edit({ objectives })} onSave={() => submit("objectives")}
       />
-      <LifeCycleCard plan={plan} view={view} spending={spending} on={on} busy={busy} saved={saved && from === "changes"} error={from === "changes" ? error : null} onEdit={(changes) => edit({ changes })} onSave={() => submit("changes")} />
+      <LifeCycleCard plan={plan} view={view} spending={spending} on={on} busy={busy} unsaved={unsaved.changes} saved={saved && from === "changes"} error={from === "changes" ? error : null} onEdit={(changes) => edit({ changes })} onSave={() => submit("changes")} />
     </>
   );
 }

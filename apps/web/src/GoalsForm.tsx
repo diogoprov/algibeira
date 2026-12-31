@@ -6,15 +6,20 @@ import { allCategories } from "./categoryList";
 import { typed } from "./Debts";
 import { Fold } from "./Fold";
 import { fixedGroups, goalLabel, type SpendingGoal, typicalMonth } from "./goals";
+import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 // Metas mensais de custos fixos: do total e de cada grupo. Campo vazio = sem meta.
 // `open`: veio do botão do Início; abre e rola até aqui.
 export function GoalsForm({ cells, open }: { cells: BudgetCell[]; open: boolean }) {
   const [values, setValues] = useState<Record<string, string> | null>(null);
+  const [edited, setEdited] = useState(false);
   const [saved, setSaved] = useState(false);
   const { busy, error, setError, save } = useSave();
-  const show = (goals: SpendingGoal[]) => setValues(Object.fromEntries(goals.map((g) => [g.target, formatBRL(g.amount)])));
+  const show = (goals: SpendingGoal[]) => {
+    setEdited(false);
+    setValues(Object.fromEntries(goals.map((g) => [g.target, formatBRL(g.amount)])));
+  };
   useEffect(() => {
     read<SpendingGoal[]>("/goals").then(show, () => setError("Não consegui ler as metas."));
   }, []);
@@ -28,6 +33,7 @@ export function GoalsForm({ cells, open }: { cells: BudgetCell[]; open: boolean 
   const count = targets.filter((t) => (values[t] ?? "").trim() !== "").length;
   const change = (target: string, text: string) => {
     setSaved(false);
+    setEdited(true);
     setValues({ ...values, [target]: text });
   };
   const submit = (e: FormEvent) => {
@@ -68,7 +74,7 @@ export function GoalsForm({ cells, open }: { cells: BudgetCell[]; open: boolean 
         <p className="card-sub">Mês típico = metade dos últimos meses fechados (até 12) ficou abaixo deste valor.</p>
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">Metas gravadas.</p>}
-        <div className="actions"><button className="primary" disabled={busy}>Gravar metas</button></div>
+        <div className="actions"><button className="primary" disabled={busy}>Gravar metas</button><Unsaved card="Metas de custos fixos" when={edited} /></div>
       </form>
     </Fold>
   );

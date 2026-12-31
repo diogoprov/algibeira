@@ -7,6 +7,7 @@ import { typed } from "./Debts";
 import { brl, NegativeNote, Pie } from "./figures";
 import type { AccountPosition } from "./netWorth";
 import type { Part } from "./summary";
+import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 const comma = (v: string) => v.replace(".", ",");
@@ -19,10 +20,12 @@ export function AllocationCard({ version, balances, onSaved }: { version: unknow
   const [goals, setGoals] = useState<Record<string, string>>({}); // texto digitado, por classe
   const [added, setAdded] = useState<string[]>([]);
   const [fresh, setFresh] = useState("");
+  const [edited, setEdited] = useState(false);
   const [saved, setSaved] = useState(false);
   const { busy, error, setError, save } = useSave();
   const show = (a: Allocation) => {
     setClasses(a.classes);
+    setEdited(false);
     setGoals(Object.fromEntries(a.goals.map((g) => [g.className, comma(g.percent)])));
   };
   useEffect(() => {
@@ -52,6 +55,7 @@ export function AllocationCard({ version, balances, onSaved }: { version: unknow
   const dates = [...new Set(positions.filter((p) => p.brl !== null).map((p) => p.asOf))].sort().map(day);
 
   const edit = (change: () => void) => {
+    setEdited(true);
     setSaved(false);
     setError(null);
     change();
@@ -151,8 +155,8 @@ export function AllocationCard({ version, balances, onSaved }: { version: unknow
           <button type="button" onClick={addClass}>Adicionar classe</button>
         </div>
         {error && <p role="alert">{error}</p>}
-        {saved && <p role="status">Divisão gravada.</p>}
-        <div className="actions"><button className="primary" disabled={busy}>Gravar divisão</button></div>
+        {saved && fresh.trim() === "" && <p role="status">Divisão gravada.</p>}
+        <div className="actions"><button className="primary" disabled={busy}>Gravar divisão</button><Unsaved card="Divisão por classe" when={edited || fresh.trim() !== ""} /></div>
       </form>
       <p className="card-sub">
         Última posição importada de cada conta ({new Intl.ListFormat("pt-BR").format(dates)}). Saldo digitado depois disso não entra, porque não diz o valor de cada ativo.
