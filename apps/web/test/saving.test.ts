@@ -588,7 +588,7 @@ describe("Investimentos", () => {
 
   it("acompanha um fundo imobiliário e deixa de acompanhar", async () => {
     await open("#fundos/2026");
-    const box = await card("Método 2 em 1", "TEST11");
+    const box = await card("Renda e preço dos fundos", "TEST11");
     const before = everything();
     type(/^Acompanhar outro fundo/, "errado", box);
     press(box, "Acompanhar");
@@ -596,9 +596,25 @@ describe("Investimentos", () => {
     expect(everything()).toBe(before);
     type(/^Acompanhar outro fundo/, "DEMO11", box);
     press(box, "Acompanhar");
-    await card("Método 2 em 1", "DEMO11 acompanhando");
+    await card("Renda e preço dos fundos", "DEMO11 acompanhando");
     press(box, "Deixar de acompanhar DEMO11");
     await until(() => expect(everything()).toBe(before));
+  });
+
+  it("fundos comparados com os pares e com os juros; os avisos ficam junto do fundo", async () => {
+    // ⚠️ DADOS FICTÍCIOS: 1% de CDI e 0,5% de IPCA por mês dão 12,68% e juro real de 6,14%.
+    for (let m = 0; m < 12; m++) for (const [series, value] of [["cdi", "1"], ["ipca", "0.5"]]) db.prepare("INSERT INTO rate (series, month, value) VALUES (?, ?, ?)").run(series!, m === 0 ? "2025-12" : `2026-${String(m).padStart(2, "0")}`, value!);
+    const base = { name: "FUNDO FICTICIO", priceDate: "2026-12-14", price: "100.00", priceYearAgo: "125.00", navs: [{ month: "2025-12", value: "125.00" }, { month: "2026-11", value: "125.00" }] };
+    const paid = (amount: string) => Array.from({ length: 12 }, (_, i) => ({ id: i + 1, date: i === 0 ? "2025-12-20" : `2026-${String(i).padStart(2, "0")}-20`, amount }));
+    const put = (ticker: string, amount: string, market: object) => db.prepare("INSERT INTO setting (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").run(`fii-data/${ticker}`, JSON.stringify({ ticker, ...base, payments: paid(amount), market }));
+    put("TEST11", "1.00", { kind: "brick", peers: { count: 9, pvp: "0.90", income: "8.00" }, debt: "12.5", vacancy: { percent: "4.0", month: "2026-09", reversed: false }, paidOut: null });
+    for (const t of ["PAPL11", "NADA11"]) db.prepare("INSERT INTO setting (name, value) VALUES (?, '1')").run(`fii-follow/${t}`);
+    put("PAPL11", "0.50", { kind: "paper", peers: { count: 7, pvp: "0.80", income: "4.80" }, debt: "0.0", vacancy: { percent: "95.0", month: "2026-09", reversed: true }, paidOut: null });
+    put("NADA11", "1.00", { kind: null, peers: null, debt: null, vacancy: null, paidOut: null });
+    await open("#fundos/2026");
+    await card("Renda e preço dos fundos",
+      "9,60%pares 8,00%0,80pares 0,90há um ano 1,0012,00%+5,86juro real 6,14%", "Comparado a 9 do mesmo tipo (imóveis): rende mais e custa menos, sobre o patrimônio. Dívida: 12,5% do que tem. Área vaga: 4,0% (09/2026).",
+      "6,00%−6,68CDI 12,68%", "Comparado a 7 do mesmo tipo (papel): rende parecido e custa parecido, sobre o patrimônio. Não informa dívida", "parece ser a ocupação", "fica sem pares");
   });
 });
 

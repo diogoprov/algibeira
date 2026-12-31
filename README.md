@@ -75,7 +75,7 @@ para o outro, mais larga ela fica.
 | Investimentos | Carteira | Patrimônio, saldo por instituição, distância até a divisão por classe que você definir, ativos e aplicações do ano |
 | | Rentabilidade | Rendimento ao lado do CDI, do IPCA e da sua meta; liberdade financeira |
 | | Liquidez e reserva | Em quanto tempo cada investimento vira dinheiro; reserva de emergência |
-| | Fundos imobiliários | Método 2 em 1 (dividend yield e P/VP) |
+| | Fundos imobiliários | Quanto cada fundo paga e quanto custa sobre o patrimônio, ao lado dos fundos do mesmo tipo e dos juros; dívida, vacância e avisos |
 | Vida | Aposentadoria | Quanto dá para retirar por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer |
 | | Objetivos | Viagem, reforma, faculdade: quanto guardar por mês até a data |
 | | Ciclo de vida | Renda, despesa e patrimônio por idade |
@@ -206,7 +206,7 @@ git push origin v1.2.3
 - O servidor só aceita conexões do próprio computador (`127.0.0.1`).
 - O app só usa a internet em dois casos, e só quando você clica:
   - **Banco Central:** CDI, IPCA, dólar e inflação esperada (Focus). Nenhum dado seu é enviado.
-  - **B3 e CVM:** preço, valor patrimonial e rendimentos dos fundos imobiliários. Quantidades e valores não são enviados, mas os avisos de rendimento são pedidos fundo a fundo, então a B3 pode saber quais fundos você consultou.
+  - **B3 e CVM:** preço, valor patrimonial, rendimentos, tipo, dívida e vacância dos fundos imobiliários. Quantidades e valores não são enviados, mas os avisos de rendimento são pedidos fundo a fundo, então a B3 pode saber quais fundos você consultou.
 - Opcional: o botão "Procurar serviços parecidos" (Metas e cortes) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
 - Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
@@ -253,7 +253,7 @@ Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos 
 
 ## De onde vêm os métodos
 
-O que a pesquisa apoia, o que ela contraria e o que é só regra prática em cada conta do app, inclusive no método 2 em 1 dos fundos imobiliários: [REFERENCIAS.md](REFERENCIAS.md).
+O que a pesquisa apoia, o que ela contraria e o que é só regra prática em cada conta do app, inclusive na comparação dos fundos imobiliários: [REFERENCIAS.md](REFERENCIAS.md).
 
 ## Regras dos valores
 

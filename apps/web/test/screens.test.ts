@@ -87,7 +87,7 @@ describe("cada tela abre com os valores certos", () => {
     await card(/^Rentabilidade,/, "11,57%"); // 1,01 elevado a 11
     await card("Liberdade financeira", "Fev110,002.600,004,2%"); // 11.000 × 1% ÷ 2.600
     goTo("Fundos imobiliários");
-    await card("Método 2 em 1", "TEST11 na carteira100,000,0%12,00%0,80Renda + desconto"); // 12 × 1,00 ÷ 100 e 100 ÷ 125
+    await card("Renda e preço dos fundos", "TEST11 na carteira100,000,0% em 12 meses9,60%0,8012,00%—", "Clique em “Atualizar da B3 e da CVM”"); // 12 × 1,00 ÷ 125; 100 ÷ 125; 12 × 1,00 ÷ 100
   });
 
   it("Vida: retirada, objetivos e ciclo", async () => {

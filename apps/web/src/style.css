@@ -377,6 +377,10 @@ nav[hidden] { display: none; }
 .skip-box input:not([type="checkbox"]) { display: block; width: 100%; max-width: 480px; margin-top: 4px; }
 
 .fii-notes { white-space: normal; font-size: 12px; color: var(--muted); }
+.mini td small { display: block; color: var(--muted); }
+/* O texto acompanha a tela quando a tabela rola para o lado. */
+.fii-table { container-type: inline-size; }
+.fii-notes > div { position: sticky; left: 10px; max-width: calc(100cqw - 20px); }
 .filters.fii-follow { margin-top: 14px; }
 
 /* Demonstrativo do mês */

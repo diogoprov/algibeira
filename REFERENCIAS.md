@@ -17,7 +17,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 | Amortizar ou investir | Apoio direto |
 | Divisão por classe | Diversificar tem apoio; os percentuais são seus |
 | Grau de liberdade financeira | Índice popular; não achamos teste |
-| Fundos imobiliários, método 2 em 1 | Cada critério tem apoio parcial e misto; **as faixas de corte não têm teste que tenhamos achado** |
+| Fundos imobiliários, renda e preço | Cada leitura tem apoio parcial e misto; **não achamos teste das três juntas** |
 | Mês típico, compra atípica, faixa da projeção | Estatística padrão, com limites escolhidos por nós |
 
 ## Ciclo financeiro de vida
@@ -91,16 +91,20 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - **Valores acima da inflação:** as pessoas confundem ganho nominal com ganho real ([Shafir, Diamond e Tversky 1997](https://doi.org/10.1162/003355397555208)). Por isso a retirada e o ciclo de vida usam dinheiro de hoje.
 - **Grau de liberdade financeira** (renda dos investimentos ÷ custos fixos): índice da planilha de Gustavo Cerbasi. Não achamos teste dele. Ele não desconta a inflação do rendimento, então 100% não quer dizer que dá para parar.
 
-## Fundos imobiliários pelo método 2 em 1
+## Fundos imobiliários: renda e preço sobre o patrimônio
 
-**O app faz:** olha juntos o dividend yield de 12 meses e o P/VP, e põe o fundo numa faixa: 9% ou mais com P/VP até 1,00; 8,5% ou mais com P/VP até 1,05; P/VP acima de 1,15.
+**O app faz:** mostra dois números que não repetem um ao outro, cada um ao lado do valor do meio dos fundos do mesmo tipo, e um terceiro contra os juros.
 
-**Origem:** o método é divulgado pelo canal Geração Dividendos ([vídeo de 13/08/2024](https://www.youtube.com/watch?v=pzzM12PcD7E)), que diz tê-lo adaptado da "fórmula mágica" de Joel Greenblatt para ações.
+- **Renda sobre o patrimônio:** rendimentos de 12 meses ÷ valor patrimonial da cota.
+- **P/VP:** preço ÷ valor patrimonial da cota, também contra o do próprio fundo há um ano.
+- **Dividend yield menos o juro:** fundo de imóveis contra o juro real (CDI menos IPCA); os outros, contra o CDI.
+- **Avisos:** mês muito acima do comum, corte no último rendimento, rendimento maior que o resultado de caixa, queda forte do preço, dados velhos. Dívida e vacância aparecem como informadas à CVM.
 
-- **O vídeo não usa as faixas do app.** Ele ordena os fundos pelos dois números e aplica filtros. Para fundos de papel, com a Selic em 10,5%: P/VP de 0,90 a 1,05, yield acima de 7% e liquidez mínima.
-- No vídeo, os números são só o primeiro passo: depois vem a leitura do relatório do fundo.
-- As faixas do app são uma simplificação nossa.
-- A fórmula de Greenblatt também mede a qualidade da empresa. O 2 em 1 não mede a do fundo.
+**Por que mudou:** até a versão 0.9.0, o app usava o método 2 em 1, divulgado pelo canal Geração Dividendos ([vídeo de 13/08/2024](https://www.youtube.com/watch?v=pzzM12PcD7E)) e adaptado da "fórmula mágica" de Joel Greenblatt para ações. Ele junta yield alto e P/VP baixo, com faixas de corte que eram uma simplificação nossa. Mas o yield é a renda sobre o patrimônio dividida pelo P/VP: os dois critérios contam o mesmo desconto duas vezes. E faixas fixas não acompanham os juros nem separam fundo de papel de fundo de imóveis.
+
+**Escolhas nossas, sem teste que tenhamos achado:** dois terços do investido para definir o tipo; ao menos cinco pares, com R$ 100 mil negociados no último dia; 5% de diferença como "parecido"; 1,5 vez o mês comum, corte de 20% e 105% do resultado de caixa para avisar; vacância acima de 80% tratada como ocupação informada no lugar errado.
+
+**Limites dos dados:** a renda do fundo vem dos avisos à B3; a dos pares, do rendimento declarado à CVM em quatro trimestres. A dívida só conta compra de imóvel a prazo e securitização do próprio fundo: a de empresas e fundos que ele controla não aparece.
 
 **Apoia, em parte:**
 
@@ -111,13 +115,13 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 **Contraria ou limita:**
 
-- **Os dois números não são independentes.** Se o preço cai, o yield sobe e o P/VP desce, sem o fundo ter melhorado. Yield × P/VP é o que o fundo pagou sobre o patrimônio.
+- **Os dois números não são independentes.** Se o preço cai, o yield sobe e o P/VP desce, sem o fundo ter melhorado. Yield × P/VP é o que o fundo pagou sobre o patrimônio. Por isso o app mostra a renda sobre o patrimônio.
 - **No Brasil, o teste mais próximo é outro.** Em FIIs, funcionou a *variação* do yield, não o yield alto. E em 2016–2020 boa parte do ganho sobre o índice não foi significativa ([Greenhalgh e Campani 2023](https://doi.org/10.1590/1808-057x20221667.en)).
 - Yield alto pode anunciar dividendo menor ([Chiang 2008](https://doi.org/10.2139/ssrn.1107192), preprint).
 - O desconto pode ter motivo, como risco ou gestão ruim: REITs com P/VP maior tiveram depois patrimônio crescendo mais, embora parte do resultado perca força com controles ([Sahin 2025](https://doi.org/10.33423/jabe.v27i1.7527)). E pode durar muito, como nos fundos fechados ([Malkiel e Xu 2005](https://doi.org/10.2139/ssrn.686981), preprint).
 - **Corte fixo envelhece quando os juros mudam.** O juro real de longo prazo foi o que mais pesou no P/VP dos FIIs ([Marcondes e Pelegrina 2025](https://doi.org/10.14488/enegep2025_tn_wg_430_2113_50934), congresso). Nos Estados Unidos, os juros também mudam o preço dos REITs ([Anderson, Beracha e Propper 2022](https://doi.org/10.3905/joi.2022.1.222)).
 
-**Conclusão:** é um filtro para começar a olhar, não um sinal de compra ou venda. Não achamos estudo que teste as faixas de 9%, 8,5%, 1,00, 1,05 ou 1,15, nem trabalho revisado por pares com os dois critérios juntos em FIIs. Um preprint usa yield e P/VP para escolher em que fundo aportar ([Rossiter 2026](https://doi.org/10.2139/ssrn.6684078)).
+**Conclusão:** são critérios para começar a olhar, não um sinal de compra ou venda. Não achamos trabalho revisado por pares que teste estas leituras juntas em FIIs; tirá-las dos estudos acima é interpretação nossa. Um preprint usa yield e P/VP para escolher em que fundo aportar ([Rossiter 2026](https://doi.org/10.2139/ssrn.6684078)).
 
 ## Mês típico, compra atípica e faixa da projeção
 

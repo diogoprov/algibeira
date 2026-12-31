@@ -1,12 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 import { inflateRawSync } from "node:zlib";
-import { type FiiData, type FiiPayment, parseB3Prices, parseCvmNavs, parseFiiPayment, today } from "@finapp/core";
+import { type CvmReports, type FiiData, fiiMarket, type FiiPayment, parseB3Prices, parseCvmNavs, parseFiiPayment, today } from "@finapp/core";
 
 // Fundos imobiliários da carteira e os que o usuário acompanha. Só vai à internet quando ele clica.
 // Preço (B3) e valor patrimonial (CVM) vêm em arquivos com todos os fundos do mercado. Os avisos de
 // rendimento são pedidos fundo a fundo, pelo CNPJ: por eles, a B3 pode saber quais fundos foram consultados.
 const B3 = "https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_D";
 const CVM = "https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_";
+const CVM_QUARTER = "https://dados.cvm.gov.br/dados/FII/DOC/INF_TRIMESTRAL/DADOS/inf_trimestral_fii_";
 const FNET = "https://fnet.bmfbovespa.com.br/fnet/publico/";
 
 type Get = (url: string) => Promise<Response>;
@@ -114,9 +115,16 @@ export async function refreshFiis(db: DatabaseSync, get: Get = download, now = n
 
   // ISIN → CNPJ → valores patrimoniais, do ano passado e deste (que não existe nos primeiros meses).
   const navs = new Map<string, Map<string, FiiData["navs"]>>();
+  const reports: CvmReports = { general: [], complement: [], assets: [], results: [], properties: [] };
   for (const year of [yearAgo.slice(0, 4), on.slice(0, 4)]) {
-    const files = await readZip(get, `${CVM}${year}.zip`);
+    const [files, quarter] = await Promise.all([readZip(get, `${CVM}${year}.zip`), readZip(get, `${CVM_QUARTER}${year}.zip`)]);
+    const keep = (list: string[], text: string | undefined) => void (text !== undefined && list.push(text));
+    keep(reports.results, quarter?.get(`inf_trimestral_fii_resultado_contabil_financeiro_${year}.csv`));
+    keep(reports.properties, quarter?.get(`inf_trimestral_fii_imovel_${year}.csv`));
     if (!files) continue;
+    keep(reports.general, files.get(`inf_mensal_fii_geral_${year}.csv`));
+    keep(reports.complement, files.get(`inf_mensal_fii_complemento_${year}.csv`));
+    keep(reports.assets, files.get(`inf_mensal_fii_ativo_passivo_${year}.csv`));
     const file = (kind: string) => files.get(`inf_mensal_fii_${kind}_${year}.csv`) ?? "";
     for (const [isin, funds] of parseCvmNavs(file("geral"), file("complemento"), isins)) {
       const known = navs.get(isin) ?? new Map<string, FiiData["navs"]>();
@@ -124,6 +132,8 @@ export async function refreshFiis(db: DatabaseSync, get: Get = download, now = n
       navs.set(isin, known);
     }
   }
+
+  const market = fiiMarket(reports, prices);
 
   const found: FiiData[] = [];
   const missing: string[] = [];
@@ -133,7 +143,7 @@ export async function refreshFiis(db: DatabaseSync, get: Get = download, now = n
     if (!quote || !funds) return void missing.push(row.ticker);
     const options = [];
     for (const [cnpj, list] of funds) {
-      options.push({ navs: list, payments: await readPayments(get, cnpj, row.ticker, shiftDay(yearAgo, -45), row.data?.payments ?? []) });
+      options.push({ ...(market.has(cnpj) && { market: market.get(cnpj)! }), navs: list, payments: await readPayments(get, cnpj, row.ticker, shiftDay(yearAgo, -45), row.data?.payments ?? []) });
     }
     // Dois CNPJs com o mesmo ISIN: o certo é o que avisa rendimento com este código. Sem isso, não adivinha.
     const own = options.length === 1 ? options : options.filter((o) => o.payments.length > 0);
