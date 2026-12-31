@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { LoadError } from "./connection";
 import { ImportBankFile } from "./ImportBankFile";
 import { openInboxFile, useInbox } from "./inbox";
 import { add, EMPTY, type FileState, go, next, type Queue, saved, stateOf, waiting } from "./importQueue";
@@ -63,7 +64,7 @@ export function Import({ onImported }: { onImported: () => void }) {
         />
       </div>
 
-      {error && <p role="alert">Não consegui ler a pasta de entrada.</p>}
+      {error && <LoadError>Não consegui ler a pasta de entrada.</LoadError>}
       {failed && <p role="alert">{failed}</p>}
       {fresh.length > 0 && (
         <section className="card">

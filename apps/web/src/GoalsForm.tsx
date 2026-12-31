@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { type BudgetCell, formatBRL, today } from "@finapp/core";
+import { type BudgetCell, today } from "@finapp/core";
 import { send, useSave } from "./api";
 import { allCategories } from "./categoryList";
+import { LoadError } from "./connection";
 import { typed } from "./Debts";
 import { Fold } from "./Fold";
+import { formatBRL } from "./format";
 import { fixedGroups, goalLabel, type SpendingGoal, typicalMonth } from "./goals";
 import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
@@ -22,7 +24,7 @@ export function GoalsForm({ cells }: { cells: BudgetCell[] }) {
   useEffect(() => {
     read<SpendingGoal[]>("/goals").then(show, () => setError("Não consegui ler as metas."));
   }, []);
-  if (!values) return error ? <p role="alert">{error}</p> : null;
+  if (!values) return error ? <LoadError>{error}</LoadError> : null;
   const targets = ["", ...fixedGroups(allCategories())];
   const count = targets.filter((t) => (values[t] ?? "").trim() !== "").length;
   const change = (target: string, text: string) => {

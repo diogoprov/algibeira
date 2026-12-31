@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { reach } from "./connection";
 
 // Grava no servidor local e devolve a resposta; o erro traz a mensagem do servidor.
 export async function send(path: string, body?: unknown, method = "POST"): Promise<unknown> {
   let r: Response;
   try {
-    r = await fetch(`/api${path}`, { method, headers: { "x-finapp": "1", "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    r = await reach(`/api${path}`, { method, headers: { "x-finapp": "1", "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   } catch {
     throw new Error("Nada foi gravado. O servidor local está rodando?");
   }

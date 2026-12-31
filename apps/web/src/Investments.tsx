@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { formatBRL, MONTH_ABBR, MONTH_NAME } from "@finapp/core";
+import { MONTH_ABBR, MONTH_NAME } from "@finapp/core";
 import { Empty, type Go } from "./Empty";
 import { AllocationCard } from "./AllocationCard";
 import { FiiCard } from "./FiiCard";
-import { BalanceChart, brl, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
+import { BalanceChart, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
+import { brl, formatBRL, list } from "./format";
 import type { BudgetResponse } from "./grid";
 import { LiquidityAndReserve } from "./LiquidityCard";
 import type { View } from "./menu";
@@ -61,7 +62,7 @@ export function Investments({ view, year, data, onRates, onGo }: { view: View; y
           {summaries.some((m) => m.balanceMissing.length > 0) && (
             <p className="card-sub">
               Meses sem o saldo de todas as contas ficam vazios. Faltam:{" "}
-              {summaries.filter((m) => m.balanceMissing.length > 0).map((m) => `${MONTH_NAME[m.month - 1]} (${m.balanceMissing.join(", ")})`).join("; ")}.
+              {summaries.filter((m) => m.balanceMissing.length > 0).map((m) => `${MONTH_NAME[m.month - 1]} (${list(m.balanceMissing)})`).join("; ")}.
             </p>
           )}
         </Card>

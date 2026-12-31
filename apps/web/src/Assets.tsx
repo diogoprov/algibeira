@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
-import { formatBRL } from "@finapp/core";
 import { send, useSave } from "./api";
 import { typed } from "./Debts";
+import { formatBRL, typedBRL } from "./format";
 import type { AssetValue } from "./netWorth";
 
 const day = (iso: string) => iso.split("-").reverse().join("/");
@@ -24,7 +24,7 @@ export function Assets({ values, on, onChange }: { values: AssetValue[]; on: str
     if (amount === null) return setError("Use um valor como 120.000,00.");
     const same = names.find((n) => n.toLowerCase() === draft!.name.trim().toLowerCase());
     if (draft!.isNew && same) return setError(`"${same}" já está na lista: use Atualizar valor.`);
-    void store({ name: draft!.name, asOf: draft!.asOf, amount: formatBRL(amount) });
+    void store({ name: draft!.name, asOf: draft!.asOf, amount: typedBRL(amount) });
   };
   const open = (next: typeof draft) => {
     setDraft(next);

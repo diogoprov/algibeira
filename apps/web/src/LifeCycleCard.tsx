@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { formatBRL, type LifeChange, type RetirementPlan, retirementProblem } from "@finapp/core";
+import { type LifeChange, type RetirementPlan, retirementProblem } from "@finapp/core";
 import type { Decimal } from "decimal.js";
 import { LineChart } from "./chart";
 import { typed } from "./Debts";
-import { brl, compactBRL } from "./figures";
+import { compactBRL } from "./figures";
+import { brl, formatBRL } from "./format";
 import { lifeView } from "./lifeCycle";
 import type { MonthlySpending } from "./reserve";
 import { ageText, monthsOf, NO_PLAN, type RetirementView, type Scenario, typedMonth } from "./retirement";
@@ -69,10 +70,7 @@ export function LifeCycleCard({ plan, view, spending, on, busy, unsaved, saved, 
           <LineChart series={[series("Patrimônio", (p) => p.wealth), series("Teoria", (p) => p.theory, "Patrimônio")]} year={0} axis={axis} label={`Patrimônio por idade, até os ${end}`} format={compact} />
           <h3>Renda e despesa por mês (R$)</h3>
           <LineChart series={[series("Renda", (p) => p.income), series("Despesa", (p) => p.expense), series("Teoria", () => main.expense, "Despesa")]} year={0} axis={axis} label={`Renda e despesa por mês, por idade, até os ${end}`} format={compact} />
-          <p className="card-sub">
-            Tracejado: a hipótese do ciclo de vida, de Franco Modigliani. A pessoa gasta o mesmo valor todo mês, junta enquanto trabalha e usa tudo até a idade final.
-            {main.debt && " Abaixo de zero, a teoria supõe que dá para tomar emprestado ao mesmo juro, o que na prática não acontece."}
-          </p>
+          <p className="card-sub">Tracejado: a teoria do ciclo de vida.</p>
           <div className="scroll-x">
             <table className="mini">
               <thead><tr><th scope="col">Cenário</th>{life.scenarios.map((s) => <th key={s.name} scope="col" className="num">{s.name}</th>)}</tr></thead>
@@ -83,10 +81,17 @@ export function LifeCycleCard({ plan, view, spending, on, busy, unsaved, saved, 
               </tbody>
             </table>
           </div>
-          <p className="card-sub">
-            A despesa começa em {brl(point(spending.total))}{plan.spending === null && ", a de um mês típico,"} e só muda com o que você acrescentar abaixo. A renda do trabalho, de {brl(point(life.work))}, é essa despesa mais a aplicação por mês, e vai até {view.start === view.age ? "hoje" : `os ${ageText(view.start)}`}.
-            {" "}O rendimento dos investimentos entra no patrimônio, não na renda. Ele é igual todo mês nesta conta, e na vida real não é: perder dinheiro logo depois de parar pesa mais.
-          </p>
+          <details>
+            <summary>Como ler</summary>
+            <p className="card-sub">
+              A linha tracejada é a hipótese do ciclo de vida, de Franco Modigliani. A pessoa gasta o mesmo valor todo mês, junta enquanto trabalha e usa tudo até a idade final.
+              {main.debt && " Abaixo de zero, a teoria supõe que dá para tomar emprestado ao mesmo juro, o que na prática não acontece."}
+            </p>
+            <p className="card-sub">
+              A despesa começa em {brl(point(spending.total))}{plan.spending === null && ", a de um mês típico,"} e só muda com o que você acrescentar abaixo. A renda do trabalho, de {brl(point(life.work))}, é essa despesa mais a aplicação por mês, e vai até {view.start === view.age ? "hoje" : `os ${ageText(view.start)}`}.
+              {" "}O rendimento dos investimentos entra no patrimônio, não na renda. Ele é igual todo mês nesta conta, e na vida real não é: perder dinheiro logo depois de parar pesa mais.
+            </p>
+          </details>
           <details>
             <summary>Ver como tabela</summary>
             <div className="scroll-x">

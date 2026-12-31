@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Decimal } from "decimal.js";
-import { formatBRL, MONTH_ABBR, MONTH_NAME } from "@finapp/core";
+import { MONTH_ABBR, MONTH_NAME } from "@finapp/core";
 import { HEIGHT, niceTicks, PAD, type Tip, Tooltip, useWidth } from "./chart";
+import { brl, comma, formatBRL, list } from "./format";
 import { allProjected, type ItemDetail, type MonthSummary, type MonthTotal, type Part } from "./summary";
 
 // Gráficos e cartões das telas Início, Investimentos e Relatório. SVG próprio (sem biblioteca),
@@ -13,15 +14,15 @@ const MONTHS_LONG = MONTH_NAME;
 
 // Texto decimal → número, só para posição de pixel. Os valores exibidos vêm de formatBRL.
 export const px = (v: string) => Number(v);
-const compact = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+const compactNumber = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+const axisText = (v: number) => compactNumber.format(v).replace("-", "−");
 // Rótulo curto de valor ("312,5 mil") calculado em Decimal: valor exibido nunca passa por float.
 export function compactBRL(v: string): string {
   const d = new Decimal(v);
   if (d.abs().lt(1000)) return formatBRL(d);
   const [div, unit] = d.abs().gte(1_000_000) ? [1_000_000, "mi"] : [1000, "mil"];
-  return `${d.div(div).toFixed(1, Decimal.ROUND_HALF_UP).replace(".", ",")} ${unit}`;
+  return `${comma(d.div(div).toFixed(1, Decimal.ROUND_HALF_UP))} ${unit}`;
 }
-export const brl = (v: string | null) => (v === null ? "—" : `R$ ${formatBRL(v)}`);
 // "projetado" se todo o valor é projeção; "R$ x projetado" se só parte.
 export function projNote(t: MonthTotal): string {
   if (!t.projected || t.amount === null) return "";
@@ -90,7 +91,7 @@ export function FlowChart({ summaries, year, selected }: { summaries: MonthSumma
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="grid" />
             <text x={PAD.left - 6} y={y(t)} className="tick" textAnchor="end" dominantBaseline="middle">
-              {compact.format(t)}
+              {axisText(t)}
             </text>
           </g>
         ))}
@@ -168,7 +169,7 @@ export function BalanceChart({ summaries, year }: { summaries: MonthSummary[]; y
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="grid" />
             <text x={PAD.left - 6} y={y(t)} className="tick" textAnchor="end" dominantBaseline="middle">
-              {compact.format(t)}
+              {axisText(t)}
             </text>
           </g>
         ))}
@@ -251,14 +252,14 @@ export function RankedBars({ parts, label }: { parts: Part[]; label: string }) {
 }
 
 // Fatia do total com 1 casa ("31,4%"), em Decimal.
-export const share = (v: string, total: string) => `${new Decimal(v).div(total).times(100).toFixed(1).replace(".", ",")}%`;
+export const share = (v: string, total: string) => `${comma(new Decimal(v).div(total).times(100).toFixed(1))}%`;
 
 // Total negativo (reembolso maior que o gasto) não tem área nem fatia: vai escrito abaixo do gráfico.
 export function NegativeNote({ parts }: { parts: Part[] }) {
   const negative = parts.filter((p) => new Decimal(p.amount).isNeg());
   if (negative.length === 0) return null;
   return (
-    <p className="card-sub">Fora do gráfico, por ser negativo: {negative.map((p) => `${p.name} (${brl(p.amount)})`).join(", ")}.</p>
+    <p className="card-sub">Fora do gráfico, por ser negativo: {list(negative.map((p) => `${p.name} (${brl(p.amount)})`))}.</p>
   );
 }
 
@@ -408,7 +409,7 @@ export function ColumnChart({ columns, year, label, selected, onSelect }: {
           <g key={t}>
             <line x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} className="grid" />
             <text x={PAD.left - 6} y={y(t)} className="tick" textAnchor="end" dominantBaseline="middle">
-              {compact.format(t)}
+              {axisText(t)}
             </text>
           </g>
         ))}

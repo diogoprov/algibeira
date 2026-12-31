@@ -24,6 +24,11 @@ const row = (sql: string, ...args: string[]) => ({ ...db.prepare(sql).get(...arg
 const rows = (sql: string, ...args: string[]) => db.prepare(sql).all(...args).map((r) => ({ ...r }));
 const cell = (category: string, month: number) => row("SELECT amount, provenance FROM budget_cell WHERE category_id = ? AND year = 2026 AND month = ?", category, String(month));
 const type = (label: string | RegExp, value: string, box: HTMLElement = document.body) => fireEvent.change(within(box).getByLabelText(label), { target: { value } });
+const pick = (label: string | RegExp, id: string, box: HTMLElement = document.body) => {
+  const input = within(box).getByLabelText(label);
+  fireEvent.click(input);
+  fireEvent.click(input.closest(".picker")!.querySelector(`[data-value="${id}"]`)!);
+};
 const press = (box: HTMLElement, name: string | RegExp) => fireEvent.click(within(box).getByRole("button", { name }));
 const alerts = (text: string | RegExp) => waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent).join("\n")).toMatch(text), WAIT);
 const until = (check: () => void) => waitFor(check, WAIT);
@@ -76,11 +81,11 @@ describe("Lançamentos", () => {
   it("troca a categoria de uma compra, e Desfazer volta ao que era", async () => {
     await open("#lancamentos/2026");
     const before = row("SELECT category_id, user_category_id FROM txn WHERE id = ?", String(id()));
-    type("Categoria de Mercado Teste", E("Vestuário"), await first("Mercado Teste"));
+    pick("Categoria de Mercado Teste", E("Vestuário"), await first("Mercado Teste"));
     fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }, WAIT));
     await until(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
     expect(row("SELECT category_id, user_category_id FROM txn WHERE id = ?", String(id()))).toEqual(before);
-    type("Categoria de Mercado Teste", E("Vestuário"), await first("Mercado Teste"));
+    pick("Categoria de Mercado Teste", E("Vestuário"), await first("Mercado Teste"));
     await until(() => expect(row("SELECT user_category_id AS c FROM txn WHERE id = ?", String(id()))).toEqual({ c: E("Vestuário") }));
   });
 
@@ -89,7 +94,7 @@ describe("Lançamentos", () => {
     const before = everything();
     const item = await first("Mercado Teste");
     press(item, "Dividir Mercado Teste");
-    type("Categoria da parte 1", E("Vestuário"), item);
+    pick("Categoria da parte 1", E("Vestuário"), item);
     type("Valor da parte 1", "900,00", item);
     expect(within(item).getByRole<HTMLButtonElement>("button", { name: "Gravar divisão" }).disabled).toBe(true); // mais que a compra
     type("Valor da parte 1", "300,00", item);
@@ -111,7 +116,7 @@ describe("Lançamentos", () => {
     await open("#lancamentos/2026");
     fireEvent.click(await screen.findByRole("button", { name: "Para revisar (2)" }, WAIT));
     const before = everything();
-    type("Categoria para todos: Loja Repetida", E("Cursos"));
+    pick("Categoria para todos: Loja Repetida", E("Cursos"));
     expect(everything()).toBe(before); // escolher não grava; o botão, sim
     click("Aplicar aos 2");
     await shows("Para revisar (0)");
@@ -127,7 +132,7 @@ describe("Extratos", () => {
     const before = everything();
     press(await pix(), "Falta lançar"); // sem categoria, diz o que falta em vez de ficar apagado
     expect((await pix()).textContent).toContain("Escolha a categoria antes.");
-    type("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
+    pick("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
     expect((await pix()).textContent).not.toContain("Escolha a categoria antes.");
     expect(everything()).toBe(before);
     press(await pix(), "Falta lançar");
@@ -144,7 +149,7 @@ describe("Extratos", () => {
     await open("#extratos/2026");
     const before = cell("expense/Habitação/Energia", 12);
     expect(before).toMatchObject({ amount: expect.stringMatching(/^200/) });
-    type("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
+    pick("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
     press(await pix(), "Já no orçamento");
     await until(() => expect(rows("SELECT decision FROM statement_line WHERE decision IS NOT NULL")).toEqual([{ decision: "budgeted" }]));
     expect(cell("expense/Habitação/Energia", 12)).toEqual(before);
@@ -205,8 +210,7 @@ describe("Importar", () => {
     await open("#importar/2026");
     const before = everything();
     await drop(new File(["nada"], "estranho.pdf"), january());
-    await alerts(/./);
-    click("Próximo arquivo");
+    fireEvent.click(await screen.findByRole("button", { name: "Próximo arquivo" }, WAIT));
     await card(/^Prévia da fatura/);
     await card("Arquivos (2)", "estranho.pdfnão gravado", "Fatura2027-01-10.csvna tela");
     expect(everything()).toBe(before);
@@ -350,7 +354,7 @@ describe("Planejar", () => {
     press(box, "Gravar");
     await card(/^Sobra acumulada/, "R$ 62.400,00"); // 24 × 100 a menos
     press(box, "Novo gasto");
-    type(/^Gasto/, E("Cursos"), box);
+    pick(/^Gasto/, E("Cursos"), box);
     type(/^Valor por mês/, "1.000,00", box);
     type("De", "2027-03", box);
     type("até", "2027-03", box);
@@ -393,7 +397,7 @@ describe("Investimentos", () => {
 
   it("retirada: usa o que o app mediu, faz a conta na hora e só grava no botão", async () => {
     await open("#aposentadoria/2026");
-    const box = await card("Quanto dá para retirar", "Para calcular, preencha o nascimento, a idade de parar, até que idade o dinheiro precisa durar, o rendimento médio.", "em média R$ 900,00 por mês");
+    const box = await card("Quanto dá para retirar", "Para calcular, preencha o nascimento, a idade de parar, até que idade o dinheiro precisa durar e o rendimento médio.", "em média R$ 900,00 por mês");
     const before = everything();
     type("Nascimento (mês/ano)", "12/1986", box); // 40 anos
     expect(box.textContent).toContain("Até que idade vive quem nasceu em 1986");
@@ -645,7 +649,7 @@ describe("Ajustes, Início e Relatório", () => {
     press(box, "Editar Energia");
     type(/^Dia de Energia/, "18", box);
     press(box, "Gravar");
-    await card("Próximos vencimentos", "O menor saldo é R$ 5.450,00", "18/12Energia− 200,00");
+    await card("Próximos vencimentos", "O menor saldo é R$ 5.450,00", "18/12Energia−200,00");
     press(box, "Atualizar saldo de Conta Exemplo");
     type(/^Saldo de hoje/, "1.000,00", box);
     press(box, "Gravar");
@@ -793,5 +797,88 @@ describe("mudanças não gravadas", () => {
     await until(nothingPending);
     goTo("Planilha");
     expect(asks()).toBeNull();
+  });
+});
+
+describe("campo de categoria", () => {
+  const field = () => screen.findByRole<HTMLInputElement>("combobox", { name: "Categoria de Pix Desconhecido Teste" }, WAIT);
+  const options = () => screen.queryAllByRole("option").map((o) => o.textContent);
+
+  it("a busca ignora acento e acha pelo grupo; teclado escolhe e Esc desiste", async () => {
+    await open("#extratos/2026");
+    const input = await field();
+    fireEvent.change(input, { target: { value: "vestuario" } });
+    expect(options()).toEqual(["Vestuário"]);
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect([options(), input.value]).toEqual([[], ""]);
+    fireEvent.change(input, { target: { value: "habitação" } });
+    expect(options()).toContain("Aluguel");
+    fireEvent.change(input, { target: { value: "não existe" } });
+    await shows("Nenhuma categoria com “não existe”.");
+    fireEvent.keyDown(input, { key: "Enter" }); // nada para escolher: continua aberta
+    fireEvent.change(input, { target: { value: "energia" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect([options(), input.value]).toEqual([[], "Energia"]);
+    fireEvent.keyDown(input, { key: "ArrowDown" }); // abre na escolhida
+    const active = () => document.getElementById(input.getAttribute("aria-activedescendant")!)!.textContent;
+    expect(active()).toBe("Energia");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const next = active();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.value).toBe(next);
+  });
+
+  it("sair do campo sem escolher não muda nada", async () => {
+    await open("#lancamentos/2026");
+    const before = everything();
+    const [input] = await screen.findAllByRole<HTMLInputElement>("combobox", { name: "Categoria de Mercado Teste" }, WAIT);
+    fireEvent.change(input!, { target: { value: "energia" } });
+    fireEvent.blur(input!);
+    expect(input!.value).toBe("Supermercado");
+    expect(everything()).toBe(before);
+  });
+});
+
+describe("servidor parado e janela fechada", () => {
+  it("um aviso só; “Tentar de novo” traz a tela de volta", async () => {
+    const working = globalThis.fetch;
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
+    await open("#carteira/2026");
+    await alerts("O servidor local não respondeu.");
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(1), WAIT);
+    vi.stubGlobal("fetch", working);
+    click("Tentar de novo");
+    await card("Patrimônio", "R$ 67.650,00");
+    expect(screen.queryAllByRole("alert").map((a) => a.textContent)).not.toContain("O servidor local não respondeu.");
+  });
+
+  it("queda no meio de uma edição: o que foi digitado continua na tela quando ele volta", async () => {
+    const working = globalThis.fetch;
+    await open("#objetivos/2026");
+    const box = await card("Objetivos com valor e prazo");
+    type("Objetivo", "Viagem", box);
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
+    window.dispatchEvent(new Event("focus"));
+    await alerts("O servidor local não respondeu.");
+    vi.stubGlobal("fetch", working);
+    click("Tentar de novo");
+    await until(() => expect(screen.queryAllByRole("alert").some((a) => /não respondeu/.test(a.textContent))).toBe(false));
+    expect(screen.getByLabelText<HTMLInputElement>("Objetivo").value).toBe("Viagem");
+  });
+
+  it("fechar ou recarregar com mudança não gravada pergunta, e a janela do Mac e a do Windows sabem o que falta", async () => {
+    const mac = vi.fn(), windows = vi.fn();
+    vi.stubGlobal("webkit", { messageHandlers: { unsaved: { postMessage: mac } } });
+    vi.stubGlobal("chrome", { webview: { postMessage: windows } });
+    const asksToStay = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    await open("#objetivos/2026");
+    const box = await card("Objetivos com valor e prazo");
+    expect(asksToStay()).toBe(false);
+    type("Objetivo", "Viagem", box);
+    expect(asksToStay()).toBe(true);
+    for (const host of [mac, windows]) expect(host).toHaveBeenLastCalledWith("Objetivos com valor e prazo");
+    type("Objetivo", "", box);
+    expect(asksToStay()).toBe(false);
+    for (const host of [mac, windows]) expect(host).toHaveBeenLastCalledWith("");
   });
 });

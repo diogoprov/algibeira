@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
-import { type AccountStart, addMonths, type CalendarEvent, type DueDay, type Expected, formatBRL, type UpcomingInput, type UpcomingItem } from "@finapp/core";
+import { type AccountStart, addMonths, type CalendarEvent, type DueDay, type Expected, type UpcomingInput, type UpcomingItem } from "@finapp/core";
+import { brl } from "./format";
 import type { BudgetResponse } from "./grid";
 
 // Resposta de GET /upcoming.
@@ -42,7 +43,7 @@ export function calendarEvents(items: readonly UpcomingItem[], on: string, nameO
     // Pelo mês, e não pelo dia: quem muda o dia no app e exporta de novo move o evento.
     uid: `${i.kind}-${i.month}-${i.kind === "expected" ? i.categoryId : i.name}`,
     date: i.date!,
-    title: `Pagar ${nameOf(i)}: R$ ${formatBRL(i.amount.slice(1))}`,
+    title: `Pagar ${nameOf(i)}: ${brl(i.amount.slice(1))}`,
   }));
 }
 

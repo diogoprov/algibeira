@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { DatabaseSync } from "node:sqlite";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { setManualCell } from "@finapp/store";
@@ -11,14 +12,15 @@ const at = (title: string) => waitFor(() => expect(screen.getByRole("heading", {
 const press = async (name: RegExp | string) => fireEvent.click(await screen.findByRole("button", { name }, WAIT));
 
 describe("com dados", () => {
+  let db: DatabaseSync;
   beforeAll(async () => {
-    const { db } = await start();
+    ({ db } = await start());
     setManualCell(db, { category: E("Energia"), month: "2026-11", amount: "4000.00" }, true); // novembro: 6.400, acima da meta e do normal
   });
   afterAll(stop);
 
   it.each([
-    [/^Gastos de novembro acima da meta/, "Metas e cortes"],
+    ["Ajustar metas", "Metas e cortes"],
     [/^Mês fora do normal/, "Relatório do ano"],
     [/^Patrimônio em dezembro/, "Carteira"],
     [/^Investido em/, "Carteira"],
@@ -27,6 +29,18 @@ describe("com dados", () => {
     await open("#inicio/2026-11");
     await press(button);
     await at(title);
+  });
+
+  it("Início: a meta do mês na tela fica só no cartão; a do mês corrente vira aviso nos outros meses", async () => {
+    await open("#inicio/2026-11");
+    await card("Metas de custos fixos", "passou em R$ 3.400,00");
+    expect(screen.queryByRole("button", { name: /^Gastos de/ })).toBeNull();
+    cleanup();
+    db.prepare("UPDATE spending_goal SET amount = '2000.00'").run();
+    await open("#inicio/2026-10");
+    await press(/^Gastos de dezembro/);
+    await card("Metas de custos fixos", "Gasto de dezembro");
+    expect(screen.queryByRole("button", { name: /^Gastos de/ })).toBeNull();
   });
 
   it("Relatório do ano: o mês fora do normal abre o relatório daquele mês, e a lista troca de mês", async () => {

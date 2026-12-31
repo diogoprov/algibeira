@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { type Category, KIND_LABEL, TAX_LABEL, type TaxUse } from "@finapp/core";
 import { Accounts } from "./Accounts";
 import { allCategories, groupedOptions, setCategories } from "./categoryList";
+import { reach } from "./connection";
 import type { View } from "./menu";
 
 // Tela Categorias: criar, renomear, trocar de grupo, esconder e escolher as regras. Nenhuma dessas ações muda um valor.
@@ -40,7 +41,7 @@ export function Categories({ view, onChanged }: { view: View; onChanged: () => v
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch("/api/categories", {
+      const r = await reach("/api/categories", {
         method: "POST",
         headers: { "x-finapp": "1", "content-type": "application/json" },
         body: JSON.stringify(draft),

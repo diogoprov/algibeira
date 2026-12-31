@@ -1,9 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { calendarFile, type Debt, formatBRL, today, upcoming, type UpcomingItem } from "@finapp/core";
+import { calendarFile, type Debt, today, upcoming, type UpcomingItem } from "@finapp/core";
 import { send, useSave } from "./api";
 import { categoryById } from "./categoryList";
-import { brl, Card } from "./figures";
+import { LoadError } from "./connection";
+import { Card } from "./figures";
+import { brl, formatBRL, list, typedBRL } from "./format";
 import type { BudgetResponse } from "./grid";
 import { calendarEvents, DAYS, expectedOf, importReminder, typedBalance, type UpcomingData, upcomingYears } from "./upcomingData";
 import { read } from "./WealthCards";
@@ -11,7 +13,7 @@ import { loadYear } from "./yearData";
 
 const dayMonth = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 const nameOf = (i: UpcomingItem) => i.name ?? categoryById(i.categoryId ?? "")?.name ?? "Sem nome";
-const signed = (v: string) => (v.startsWith("-") ? `− ${formatBRL(v.slice(1))}` : `+ ${formatBRL(v)}`);
+const signed = (v: string) => `${v.startsWith("-") ? "" : "+"}${formatBRL(v)}`;
 
 function download(text: string, name: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/calendar" }));
@@ -23,7 +25,7 @@ function download(text: string, name: string) {
 }
 
 function BalanceForm({ balance, onSave, onClose }: { balance: UpcomingData["balances"][number]; onSave: (body: unknown) => Promise<void>; onClose: () => void }) {
-  const [text, setText] = useState(formatBRL(balance.amount));
+  const [text, setText] = useState(typedBRL(balance.amount));
   const { busy, error, setError, save } = useSave();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -96,7 +98,7 @@ export function UpcomingCard({ version }: { version: unknown }) {
       active = false;
     };
   }, [version]);
-  if (error) return <p role="alert">Não consegui ler os próximos vencimentos.</p>;
+  if (error) return <LoadError>Não consegui ler os próximos vencimentos.</LoadError>;
   if (!data) return null;
 
   const r = upcoming({ on: data.on, days: DAYS, balances: data.balances, invoices: data.invoices, debts, expected: expectedOf(years), due: data.due });
@@ -131,7 +133,7 @@ export function UpcomingCard({ version }: { version: unknown }) {
   const events = calendarEvents(r.items, data.on, nameOf);
   const loose = (out: boolean) => r.undated.filter((i) => i.amount.startsWith("-") === out).reduce((s, i) => s.plus(i.amount), new Decimal(0)).abs();
   const [owe, get] = [loose(true), loose(false)];
-  const parts = [...(get.isZero() ? [] : [`${brl(get.toString())} a receber`]), ...(owe.isZero() ? [] : [`${brl(owe.toString())} a pagar`])].join(" e ");
+  const parts = list([...(get.isZero() ? [] : [`${brl(get.toString())} a receber`]), ...(owe.isZero() ? [] : [`${brl(owe.toString())} a pagar`])]);
 
   return (
     <Card title="Próximos vencimentos" sub={`O que entra e sai até ${dayMonth(r.until)}, em ordem de data. O saldo soma as contas abaixo, sem os investimentos.`}>

@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { formatBRL, type SimilarServices } from "@finapp/core";
+import { type SimilarServices } from "@finapp/core";
+import { reach } from "./connection";
 import { Fold } from "./Fold";
+import { brl } from "./format";
 import { formatDate } from "./transactionList";
 
 type State = { step: "idle" | "asking" } | { step: "error"; message: string } | { step: "done"; compared: number; groups: SimilarServices[] };
@@ -11,7 +13,7 @@ export function SimilarServicesCheck() {
   async function ask() {
     setState({ step: "asking" });
     try {
-      const r = await fetch("/api/services/similar", { method: "POST", headers: { "x-finapp": "1" } });
+      const r = await reach("/api/services/similar", { method: "POST", headers: { "x-finapp": "1" } });
       const body = (await r.json()) as { error?: string; compared: number; groups: SimilarServices[] };
       setState(r.ok ? { step: "done", compared: body.compared, groups: body.groups } : { step: "error", message: body.error ?? "Não deu certo. Tente de novo." });
     } catch {
@@ -37,7 +39,7 @@ export function SimilarServicesCheck() {
             <p><strong>{g.reason}</strong></p>
             <ul>
               {g.services.map((s) => (
-                <li key={s.name}>{s.name}: {s.monthly ? `R$ ${formatBRL(s.amount)} por mês` : `R$ ${formatBRL(s.amount)}, última cobrança em ${formatDate(s.last)}`}</li>
+                <li key={s.name}>{s.name}: {s.monthly ? `${brl(s.amount)} por mês` : `${brl(s.amount)}, última cobrança em ${formatDate(s.last)}`}</li>
               ))}
             </ul>
             <p>{g.question}</p>

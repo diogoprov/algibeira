@@ -1,9 +1,11 @@
 import { type FormEvent, useState } from "react";
 import { Decimal } from "decimal.js";
-import { type BudgetCell, formatBRL, kindOf, MONTH_ABBR, type RecurringRule, today } from "@finapp/core";
+import { type BudgetCell, kindOf, MONTH_ABBR, type RecurringRule, today } from "@finapp/core";
 import { send } from "./api";
-import { allCategories, categoryById, CategoryOptions } from "./categoryList";
+import { allCategories, categoryById, categoryGroups } from "./categoryList";
+import { CategoryPicker } from "./CategoryPicker";
 import { typed } from "./Debts";
+import { brl, formatBRL, typedBRL } from "./format";
 import { MonthSelect } from "./MonthSelect";
 
 export type StoredRule = RecurringRule & { id: number; priceBase: string };
@@ -64,13 +66,7 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
   const average = draft && monthlyAverage(cells, draft.categoryId, current);
   const form = draft && kind && (
     <form className="filters wrap" onSubmit={save}>
-      <label>
-        {kind === "income" ? "Renda" : "Gasto"}{" "}
-        <select autoFocus required value={name === "" ? "" : draft.categoryId} onChange={(e) => set({ categoryId: e.target.value || `${kind}/` })}>
-          <option value="">Escolha a categoria</option>
-          <CategoryOptions kind={kind} keep={draft.categoryId} />
-        </select>
-      </label>
+      <CategoryPicker label={kind === "income" ? "Renda" : "Gasto"} autoFocus required value={name === "" ? "" : draft.categoryId} groups={() => categoryGroups(kind, draft.categoryId)} onChange={(categoryId) => set({ categoryId })} />
       <label>Valor por mês (R$) <input required inputMode="decimal" size={12} placeholder="ex.: 1.234,00" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
       <label>De <MonthSelect from={current} to={until} value={draft.from} onChange={(from) => set({ from })} /></label>
       <label>até <MonthSelect from={current} to={until} value={draft.to} onChange={(to) => set({ to })} /></label>
@@ -78,8 +74,8 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
       {kind === "expense" && <label><input type="checkbox" checked={draft.variable} onChange={(e) => set({ variable: e.target.checked })} /> Dá para reduzir</label>}
       {average && new Decimal(average.amount).gt(0) && (
         <span>
-          Média de {average.months} {average.months === 1 ? "mês fechado" : "meses fechados"}: R$ {formatBRL(average.amount)}.{" "}
-          <button type="button" onClick={() => set({ amount: formatBRL(average.amount) })}>Usar</button>
+          Média de {average.months} {average.months === 1 ? "mês fechado" : "meses fechados"}: {brl(average.amount)}.{" "}
+          <button type="button" onClick={() => set({ amount: typedBRL(average.amount) })}>Usar</button>
         </span>
       )}
       <div className="actions">
@@ -123,7 +119,7 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
                     <td className="num">{formatBRL(r.amount)}</td>
                     <td>{r.from === r.to ? label(r.from) : `${label(r.from)} a ${label(r.to)}`}</td>
                     <td>
-                      <button className="link" aria-label={`Editar ${categoryById(r.categoryId)?.name}, ${label(r.from)}`} onClick={() => edit({ ...r, amount: formatBRL(r.amount) })}>Editar</button>
+                      <button className="link" aria-label={`Editar ${categoryById(r.categoryId)?.name}, ${label(r.from)}`} onClick={() => edit({ ...r, amount: typedBRL(r.amount) })}>Editar</button>
                     </td>
                   </tr>
                 ))}

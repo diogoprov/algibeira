@@ -50,7 +50,7 @@ export interface Filter {
 }
 export const NO_FILTER: Filter = { search: "", month: "", account: "", categoryId: "", onlyReview: false };
 
-const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+export const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 export function filterTransactions(list: readonly Txn[], f: Filter): Txn[] {
   const search = normalize(f.search);

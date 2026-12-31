@@ -1,13 +1,13 @@
 import { type FormEvent, useState } from "react";
-import { addMonths, type Category, formatBRL, today } from "@finapp/core";
+import { addMonths, type Category, today } from "@finapp/core";
 import { send } from "./api";
 import { allCategories, setCategories } from "./categoryList";
+import { brl, comma } from "./format";
 import { MonthSelect } from "./MonthSelect";
 
 // Contas de investimento: criar, renomear, esconder, dizer as regras e digitar o saldo do mês.
 const accounts = (list: readonly Category[]) => list.filter((c) => c.kind === "investBalance");
 const monthLabel = (m: string) => m.split("-").reverse().join("/");
-const comma = (v: string) => v.replace(".", ",");
 const thisYear = Number(today().slice(0, 4));
 
 interface Draft { id: string | null; name: string; hidden: boolean; locked: boolean; goals: Record<string, string> }
@@ -132,7 +132,7 @@ export function Accounts({ onChanged }: { onChanged: () => void }) {
           </form>
           {current !== null && (
             <div role="alert">
-              <p>{monthLabel(balance.month)} já tem saldo de R$ {formatBRL(current)}. O valor digitado passa a valer sempre, mesmo que você importe um extrato depois.</p>
+              <p>{monthLabel(balance.month)} já tem saldo de {brl(current)}. O valor digitado passa a valer sempre, mesmo que você importe um extrato depois.</p>
               <div className="actions">
                 <button className="primary" disabled={busy} onClick={() => void saveBalance(true)}>Trocar pelo digitado</button>
                 <button onClick={() => setCurrent(null)}>Manter</button>

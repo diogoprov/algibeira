@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { type Debt, debtBalance, formatBRL, MONTH_ABBR, MONTH_NAME, today } from "@finapp/core";
+import { type Debt, debtBalance, MONTH_ABBR, MONTH_NAME, today } from "@finapp/core";
 import { send, useSave } from "./api";
+import { LoadError } from "./connection";
 import { Empty, type Go } from "./Empty";
 import { FlowChart, FlowLegend } from "./figures";
+import { brl, comma, formatBRL, list } from "./format";
 import type { BudgetResponse } from "./grid";
 import type { AccountPosition } from "./netWorth";
 import { annualReport, type CategoryTotal, taxSummary } from "./annualReport";
@@ -13,8 +15,7 @@ import { ALERT_FACTOR, expenseAlerts, lastBalanceMonth, type MonthSummary, month
 import { NetWorthCard, read } from "./WealthCards";
 
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const brl = (v: string) => `R$ ${formatBRL(v)}`;
-const names = (months: number[]) => months.map((m) => MONTH_NAME[m - 1]).join(", ");
+const names = (months: number[]) => list(months.map((m) => MONTH_NAME[m - 1]!));
 
 // No app do Mac quem imprime é a janela nativa; no navegador, a página.
 function print() {
@@ -35,7 +36,7 @@ function Totals({ title, rows, total }: { title: string; rows: CategoryTotal[]; 
               <tr key={r.id}>
                 <th scope="row"><span className="group">{r.group} › </span>{r.name}</th>
                 <td className="num">{formatBRL(r.amount)}</td>
-                <td className="num">{r.percent.replace(".", ",")}%</td>
+                <td className="num">{comma(r.percent)}%</td>
               </tr>
             ))}
           </tbody>
@@ -49,7 +50,7 @@ function Totals({ title, rows, total }: { title: string; rows: CategoryTotal[]; 
 function Realized({ data, summaries }: { data: BudgetResponse; summaries: MonthSummary[] }) {
   const y = yearSummary(summaries);
   if (y.months.length === 0) return null;
-  const stats = [["Receita", brl(y.income)], ["Despesa", brl(y.expense)], ["Receita menos despesa", brl(y.net)], ["Taxa de poupança", y.savingsRate === null ? "—" : `${y.savingsRate.replace(".", ",")}%`]];
+  const stats = [["Receita", brl(y.income)], ["Despesa", brl(y.expense)], ["Receita menos despesa", brl(y.net)], ["Taxa de poupança", y.savingsRate === null ? "—" : `${comma(y.savingsRate)}%`]];
   return (
     <section className="card">
       <h2>O que já aconteceu em {data.year}</h2>
@@ -68,12 +69,12 @@ function Unusual({ data, summaries, onMonth }: { data: BudgetResponse; summaries
     <section className="card alerts">
       <h2>Meses atípicos</h2>
       <p className="card-sub">
-        Despesa realizada acima de {String(ALERT_FACTOR).replace(".", ",")}× a mediana dos meses realizados em {data.year}. Meses projetados ficam de fora.
+        Despesa realizada acima de {comma(String(ALERT_FACTOR))}× a mediana dos meses realizados em {data.year}. Meses projetados ficam de fora.
       </p>
       <ul>
         {alerts.map((a) => (
           <li key={a.month}>
-            <button className="link" onClick={() => onMonth(a.month)}>{MONTH_NAME[a.month - 1]}</button>: despesa de {brl(a.expense)}, {a.ratio.replace(".", ",")}× a mediana ({brl(a.median)}). Maior item: {a.topItem.name} ({brl(a.topItem.amount)}).
+            <button className="link" onClick={() => onMonth(a.month)}>{MONTH_NAME[a.month - 1]}</button>: despesa de {brl(a.expense)}, {comma(a.ratio)}× a mediana ({brl(a.median)}). Maior item: {a.topItem.name} ({brl(a.topItem.amount)}).
           </li>
         ))}
       </ul>
@@ -122,7 +123,7 @@ function Incomplete({ year, months }: { year: number; months: number[] }) {
           {list(done, "desfazer", false)}
         </>
       )}
-      {failed && <p role="alert">Não consegui ler os meses já conferidos.</p>}
+      {failed && <LoadError>Não consegui ler os meses já conferidos.</LoadError>}
       {error && <p role="alert">{error}</p>}
     </div>
   );
@@ -141,7 +142,7 @@ function Annual({ data, onMonth }: { data: BudgetResponse; onMonth: (month: numb
         <h2>Relatório de {year}</h2>
         <div className="stat-value sentence">{r.net.startsWith("-") ? `${open ? "Devem faltar" : "Faltaram"} ${net}` : `${open ? "Devem sobrar" : "Sobraram"} ${net}`}</div>
         <p className="card-sub">
-          {open ? "Previsão do ano: receita de" : "Você recebeu"} {brl(r.income)} e {open ? "despesa de" : "gastou"} {brl(r.expense)}{r.savingsRate !== null && `. A sobra é ${r.savingsRate.replace(".", ",")}% do que entrou`}.
+          {open ? "Previsão do ano: receita de" : "Você recebeu"} {brl(r.income)} e {open ? "despesa de" : "gastou"} {brl(r.expense)}{r.savingsRate !== null && `. A sobra é ${comma(r.savingsRate)}% do que entrou`}.
           Os números somam a Planilha{data.cells.some((c) => c.provenance === "rule") && " e, nos meses ainda abertos, os valores esperados do Planejar"}, com empréstimos recebidos dentro da receita.
         </p>
         {r.projected.length > 0 && <p className="card-sub">Ainda com valores projetados: {names(r.projected)}.</p>}
@@ -227,7 +228,7 @@ function Tax({ data }: { data: BudgetResponse }) {
         </table>
         <p className="card-sub">Para ver cada pagamento, filtre a categoria em Lançamentos.</p>
       </section>
-      {error && <p role="alert">Não consegui ler os ativos e as dívidas.</p>}
+      {error && <LoadError>Não consegui ler os ativos e as dívidas.</LoadError>}
       <section className="card">
         <h2>O que você tinha</h2>
         <p className="card-sub">A Receita pede o custo de compra em 31/12, que está no informe da corretora. O valor de mercado abaixo só ajuda a ver se falta algum ativo.</p>
@@ -246,7 +247,7 @@ function Tax({ data }: { data: BudgetResponse }) {
                 <thead><tr><th scope="col">Ativo</th><th scope="col" className="num">Quantidade</th><th scope="col" className="num">Mercado ({p.currency === "USD" ? "US$" : "R$"})</th></tr></thead>
                 <tbody>
                   {p.assets.map((a) => (
-                    <tr key={a.name}><th scope="row">{a.name}</th><td className="num">{a.name === "Caixa" ? "" : (a.quantity?.replace(".", ",") ?? "—")}</td><td className="num">{formatBRL(a.value)}</td></tr>
+                    <tr key={a.name}><th scope="row">{a.name}</th><td className="num">{a.name === "Caixa" ? "" : (a.quantity === null ? "—" : comma(a.quantity))}</td><td className="num">{formatBRL(a.value)}</td></tr>
                   ))}
                 </tbody>
               </table>
