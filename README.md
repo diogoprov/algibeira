@@ -5,6 +5,7 @@
 [![CodeQL](https://github.com/diogoprov/algibeira/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/diogoprov/algibeira/actions/workflows/github-code-scanning/codeql)
 [![Cobertura dos testes](https://codecov.io/gh/diogoprov/algibeira/graph/badge.svg?branch=main)](https://app.codecov.io/gh/diogoprov/algibeira)
 [![Versão](https://img.shields.io/github/v/release/diogoprov/algibeira?label=vers%C3%A3o)](https://github.com/diogoprov/algibeira/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/diogoprov/algibeira/total?label=downloads)](https://github.com/diogoprov/algibeira/releases)
 [![Licença: MIT](https://img.shields.io/github/license/diogoprov/algibeira?label=licen%C3%A7a)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/19090/badge)](https://www.bestpractices.dev/projects/19090)
 
