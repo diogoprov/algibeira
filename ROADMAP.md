@@ -28,6 +28,15 @@ testes novos; **G** = várias entregas.
 - Lista de componentes e prazo de suporte em cada versão publicada.
 - Visual novo: menu lateral, Início, modo escuro, telas vazias e janela estreita. Recarregar mantém a tela, o ano e o mês.
 
+## Auditoria e visual
+
+Uma revisão do app inteiro, para ele ficar mais claro e com aparência mais profissional. Em ordem:
+
+1. **Auditoria.** Percorrer cada tela em janela larga e estreita, nos modos claro e escuro, só com o teclado e com dados fictícios. O resultado é uma lista de problemas de uso, erros e melhorias, do mais grave ao mais leve. (M)
+2. **Botões, campos e menus suspensos.** Um padrão só: o que é botão principal, secundário ou link, tamanho da área clicável, o que acontece ao passar o mouse, ao focar e ao desativar, e como o erro aparece. O que dá para clicar precisa parecer clicável. (M)
+3. **Menu lateral desmembrado.** Dividir as telas que juntam assuntos demais. Investimentos, por exemplo, reúne carteira, liquidez e reserva, aposentadoria e ciclo de vida, e fundos imobiliários. Os endereços antigos continuam funcionando. (M)
+4. **Correções da auditoria.** O que sobrar da lista, em entregas pequenas. (tamanho depois do passo 1)
+
 ## Para outras pessoas usarem
 
 O app já abre sem Node instalado e o instalador sai em Releases, por enquanto só para Apple Silicon. Falta testá-lo em outro Mac.
