@@ -140,6 +140,16 @@ describe("Extratos", () => {
     expect(everything()).toBe(before);
   });
 
+  it("Já no orçamento só liga: a categoria não muda", async () => {
+    await open("#extratos/2026");
+    const before = cell("expense/Habitação/Energia", 12);
+    expect(before).toMatchObject({ amount: expect.stringMatching(/^200/) });
+    type("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
+    press(await pix(), "Já no orçamento");
+    await until(() => expect(rows("SELECT decision FROM statement_line WHERE decision IS NOT NULL")).toEqual([{ decision: "budgeted" }]));
+    expect(cell("expense/Habitação/Energia", 12)).toEqual(before);
+  });
+
   it("corrige uma ligação que o app fez sozinho", async () => {
     await open("#extratos/2026");
     const salary = async () => (await screen.findByText("Salário Teste", {}, WAIT)).closest("tr")!;
@@ -249,6 +259,21 @@ describe("Dívidas e bens", () => {
     await shows("estimado com o desconto de");
     expect(screen.getByRole("main").textContent).not.toContain("Quanto devoR$ 1.800,00");
     expect(rows("SELECT * FROM debt").length).toBe(1);
+    const quoted = everything(); // com a cotação, aparece o simulador, que não grava
+    type(/^Valor extra/, "abc");
+    await alerts("Use números como 6.000,00 e 14,5.");
+    expect(everything()).toBe(quoted);
+  });
+
+  it("cancelar uma dívida nova não grava nada", async () => {
+    await open("#dividas/2026");
+    await shows("Quanto devoR$ 1.800,00");
+    const before = everything();
+    click("Nova dívida");
+    type("Nome", "Curso Teste");
+    click("Cancelar");
+    expect(screen.queryByLabelText("Nome")).toBeNull();
+    expect(everything()).toBe(before);
   });
 
   it("cria uma dívida, e só apaga depois de confirmar", async () => {
@@ -598,6 +623,9 @@ describe("Ajustes, Início e Relatório", () => {
     await open("#ajustes/2026");
     const box = await card("Contas de investimento");
     press(box, "Nova conta");
+    press(box, "Cancelar");
+    expect(within(box).queryByLabelText(/^Nome/)).toBeNull();
+    press(box, "Nova conta");
     type("Nome da conta", "Conta Nova Teste", box);
     press(box, "Gravar conta");
     await shows("Conta gravada: Conta Nova Teste.");
@@ -692,6 +720,11 @@ describe("mudanças não gravadas", () => {
   it("depois de gravar, ou de voltar ao que era, sai sem perguntar", async () => {
     await open("#investimentos/2026");
     const box = await card("Quanto dá para retirar");
+    // Exemplo e valor que entra na conta não podem parecer a mesma coisa.
+    const hint = (label: string) => within(box).getByLabelText<HTMLInputElement>(label).placeholder;
+    expect(hint("Nascimento (mês/ano)")).toBe("ex.: 05/1980");
+    expect(hint("Aplicação por mês até parar (R$)")).toBe("usa 900,00");
+    expect(hint("Despesa por mês (R$)")).toBe("usa 2.600,00");
     type("Nascimento (mês/ano)", "12/1986", box);
     type("Nascimento (mês/ano)", "", box);
     nothingPending();
