@@ -37,7 +37,7 @@ import {
   saveDueDay,
   saveTypedBalance,
   UpcomingError,
-  followFii, FiiError, loadFiis, refreshFiis,
+  followFii, FiiError, loadFiis, refreshFiis, followStock, StockError, loadStocks, refreshStocks,
   loadRates,
   loadReconciliation,
   loadReturns,
@@ -466,6 +466,26 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         try {
           const { missing } = await refreshFiis(db);
           return send(res, 200, { rows: loadFiis(db), missing });
+        } catch {
+          return send(res, 502, { error: "não consegui ler os dados da B3 e da CVM; os que já estavam gravados continuam valendo" });
+        }
+      }
+      if (req.method === "GET" && req.url === "/stocks") return send(res, 200, loadStocks(db));
+      if (req.method === "POST" && req.url === "/stocks") {
+        const { ticker, follow } = (await readJson(req)) as { ticker?: unknown; follow?: unknown };
+        if (typeof ticker !== "string" || typeof follow !== "boolean") return send(res, 400, { error: "ticker e follow são obrigatórios" });
+        try {
+          followStock(db, ticker.trim().toUpperCase(), follow);
+        } catch (e) {
+          if (e instanceof StockError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadStocks(db));
+      }
+      if (req.method === "POST" && req.url === "/stocks/refresh") {
+        try {
+          const { missing } = await refreshStocks(db);
+          return send(res, 200, { rows: loadStocks(db), missing });
         } catch {
           return send(res, 502, { error: "não consegui ler os dados da B3 e da CVM; os que já estavam gravados continuam valendo" });
         }

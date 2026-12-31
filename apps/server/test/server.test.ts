@@ -294,6 +294,16 @@ it("fundos imobiliários: acompanha e deixa de acompanhar, só pelo app e só co
   expect((await post({ ticker: "TEST11", follow: false })).json).toEqual([]);
 });
 
+it("ações: acompanha e deixa de acompanhar, só pelo app e só com código válido", async () => {
+  const post = (body: unknown, headers: Record<string, string> = APP) => call("127.0.0.1", "POST", "/stocks", body, headers);
+  expect((await post({ ticker: "TEST3", follow: true }, {})).status).toBe(403);
+  expect((await call("127.0.0.1", "POST", "/stocks/refresh")).status).toBe(403);
+  for (const bad of [{ ticker: "TEST11", follow: true }, { ticker: "TEST3" }]) expect((await post(bad)).status).toBe(400);
+  expect((await post({ ticker: " test3 ", follow: true })).json).toEqual([{ ticker: "TEST3", held: false, data: null }]);
+  expect((await call("127.0.0.1", "GET", "/stocks")).json).toEqual([{ ticker: "TEST3", held: false, data: null }]);
+  expect((await post({ ticker: "TEST3", follow: false })).json).toEqual([]);
+});
+
 describe("editar uma célula da Planilha", () => {
   // ⚠️ DADOS FICTÍCIOS (anos 2096 e 2020).
   const outros = findCategory("expense", "Outros").id;
@@ -535,13 +545,16 @@ describe("pedidos que dão errado", () => {
     expect(await post("/rates/refresh", undefined)).toMatchObject({ status: 502, json: { error: expect.stringMatching(/Banco Central/) } });
     expect(await post("/fiis/refresh", undefined)).toMatchObject({ status: 502, json: { error: expect.stringMatching(/B3 e da CVM/) } });
     expect([(await call("127.0.0.1", "GET", "/rates")).json, (await call("127.0.0.1", "GET", "/fiis")).json]).toEqual(before);
+    await post("/stocks", { ticker: "TEST3", follow: true });
+    expect(await post("/stocks/refresh", undefined)).toMatchObject({ status: 502, json: { error: expect.stringMatching(/B3 e da CVM/) } });
+    await post("/stocks", { ticker: "TEST3", follow: false });
     await post("/fiis", { ticker: "TEST11", follow: false });
   });
 
   it("sem fundo na lista, atualizar não busca nada na internet", async () => {
     const fetched = vi.fn();
     vi.stubGlobal("fetch", fetched);
-    expect(await post("/fiis/refresh", undefined)).toEqual({ status: 200, json: { rows: [], missing: [] } });
+    for (const path of ["/fiis/refresh", "/stocks/refresh"]) expect(await post(path, undefined)).toEqual({ status: 200, json: { rows: [], missing: [] } });
     expect(fetched).not.toHaveBeenCalled();
   });
 
