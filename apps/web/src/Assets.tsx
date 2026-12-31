@@ -51,7 +51,7 @@ export function Assets({ values, on, onChange }: { values: AssetValue[]; on: str
                       {removing === key ? (
                         <>
                           Remover?{" "}
-                          <button className="link" disabled={busy} onClick={() => void store({ name, asOf: v.asOf, amount: null })}>Sim</button>{" "}
+                          <button className="link danger" disabled={busy} onClick={() => void store({ name, asOf: v.asOf, amount: null })}>Sim</button>{" "}
                           <button className="link" onClick={() => setRemoving(null)}>Não</button>
                         </>
                       ) : (
@@ -70,9 +70,9 @@ export function Assets({ values, on, onChange }: { values: AssetValue[]; on: str
       )}
       {draft ? (
         <form className="filters wrap" onSubmit={submit}>
-          {draft.isNew ? <label>Nome <input autoFocus required maxLength={60} placeholder="Carro" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label> : <strong>{draft.name}</strong>}
+          {draft.isNew ? <label>Nome <input autoFocus required maxLength={60} placeholder="ex.: Carro" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label> : <strong>{draft.name}</strong>}
           <label>Data <input type="date" required max={on} value={draft.asOf} onChange={(e) => setDraft({ ...draft, asOf: e.target.value })} /></label>
-          <label>Valor (R$) <input autoFocus={!draft.isNew} required inputMode="decimal" size={12} placeholder="120.000,00" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
+          <label>Valor (R$) <input autoFocus={!draft.isNew} required inputMode="decimal" size={14} placeholder="ex.: 120.000,00" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
           <button className="primary" disabled={busy}>Gravar valor</button>
           <button type="button" onClick={() => open(null)}>Cancelar</button>
         </form>

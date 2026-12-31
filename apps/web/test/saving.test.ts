@@ -125,7 +125,10 @@ describe("Extratos", () => {
   it("Falta lançar soma na categoria do mês; desfazer tira", async () => {
     await open("#extratos/2026");
     const before = everything();
+    press(await pix(), "Falta lançar"); // sem categoria, diz o que falta em vez de ficar apagado
+    expect((await pix()).textContent).toContain("Escolha a categoria antes.");
     type("Categoria de Pix Desconhecido Teste", E("Energia"), await pix());
+    expect((await pix()).textContent).not.toContain("Escolha a categoria antes.");
     expect(everything()).toBe(before);
     press(await pix(), "Falta lançar");
     await until(async () => expect((await pix()).textContent).toContain("Lançado · Energia"));

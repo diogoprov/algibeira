@@ -39,7 +39,7 @@ export function CellEditor({ category, year, month, cell, onSaved, onClose }: {
         <>
           <label>
             {rest.isZero() ? "Valor (R$)" : "Parte da conta (R$)"}{" "}
-            <input autoFocus required inputMode="decimal" size={12} placeholder="1.234,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input autoFocus required inputMode="decimal" size={12} placeholder="ex.: 1.234,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           {!rest.isZero() && <span>+ R$ {formatBRL(rest)} de faturas e extratos, que continuam somando</span>}
           <button className="primary" disabled={busy}>Gravar</button>

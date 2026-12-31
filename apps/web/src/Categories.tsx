@@ -90,8 +90,10 @@ export function Categories({ onChanged }: { onChanged: () => void }) {
       {draft.id !== null && (
         <label><input type="checkbox" checked={draft.hidden} onChange={(e) => set({ hidden: e.target.checked })} /> Esconder das listas</label>
       )}
-      <button className="primary" disabled={busy}>Gravar</button>
-      <button type="button" onClick={() => open(null)}>Cancelar</button>
+      <div className="actions">
+        <button className="primary" disabled={busy}>Gravar</button>
+        <button type="button" onClick={() => open(null)}>Cancelar</button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </form>
   );

@@ -27,16 +27,20 @@ export function NewDebtForm({ on, onChange }: { on: string; onChange: (debts: De
     });
   };
   return (
-    <form className="filters wrap" onSubmit={submit}>
-      <label>Nome <input autoFocus maxLength={60} placeholder="Financiamento do carro" {...field("name")} /></label>
+    <form onSubmit={submit}>
+      <div className="fields">
+      <label>Nome <input autoFocus maxLength={60} placeholder="ex.: Financiamento do carro" {...field("name")} /></label>
       <label>Data do contrato <input type="date" max={on} {...field("start")} /></label>
       <label>Vencimento da 1ª parcela <input type="date" {...field("first")} /></label>
       <label>Número de parcelas <input inputMode="numeric" size={3} {...field("count")} /></label>
-      <label>Valor de cada parcela (R$) <input inputMode="decimal" size={10} placeholder="1.234,00" {...field("amount")} /></label>
+      <label>Valor de cada parcela (R$) <input inputMode="decimal" size={10} placeholder="ex.: 1.234,00" {...field("amount")} /></label>
       <label>Quantas já foram pagas <input inputMode="numeric" size={3} {...field("paid")} /></label>
-      <button className="primary" disabled={busy}>Gravar dívida</button>
-      <button type="button" onClick={() => { setDraft(null); setError(null); }}>Cancelar</button>
-      <span>Para parcelas iguais e mensais. As já pagas entram pagas no vencimento, pelo valor cheio; dá para mudar uma a uma depois.</span>
+      </div>
+      <p className="card-sub">Para parcelas iguais e mensais. As já pagas entram pagas no vencimento, pelo valor cheio; dá para mudar uma a uma depois.</p>
+      <div className="actions">
+        <button className="primary" disabled={busy}>Gravar dívida</button>
+        <button type="button" onClick={() => { setDraft(null); setError(null); }}>Cancelar</button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </form>
   );
@@ -111,7 +115,7 @@ export function DeleteDebt({ debt, onChange }: { debt: Debt; onChange: (debts: D
     <div role="alert">
       <p>Apagar "{debt.name}", com as {debt.installments.length} parcelas e os pagamentos? Não dá para desfazer. Dívida quitada pode ficar: ela já não conta no total.</p>
       <div className="actions">
-        <button disabled={busy} onClick={() => void save(async () => onChange((await send(`/debts/${debt.id}`, undefined, "DELETE")) as Debt[]))}>Apagar de vez</button>
+        <button className="danger" disabled={busy} onClick={() => void save(async () => onChange((await send(`/debts/${debt.id}`, undefined, "DELETE")) as Debt[]))}>Apagar de vez</button>
         <button onClick={() => setAsking(false)}>Manter</button>
       </div>
       {error && <p>{error}</p>}

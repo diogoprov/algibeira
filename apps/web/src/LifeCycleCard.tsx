@@ -111,16 +111,16 @@ export function LifeCycleCard({ plan, view, spending, on, busy, unsaved, saved, 
           ))}
         </ul>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <div className="filters wrap">
+      <form className="subform" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <div className="fields">
           <label>Nome <input size={20} maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
           <label>O que muda{" "}
             <select value={draft.what} onChange={(e) => setDraft({ ...draft, what: Number(e.target.value) })}>{WHAT.map(([label], i) => <option key={label} value={i}>{label}</option>)}</select>
           </label>
           <label>Valor (R$) <input inputMode="decimal" size={10} value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
-          <label>A partir de (mês/ano) <input size={8} value={draft.from} placeholder="05/2035" onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
-          <button>Acrescentar</button>
+          <label>A partir de (mês/ano) <input size={8} value={draft.from} placeholder="ex.: 05/2035" onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
         </div>
+        <div className="actions"><button>Acrescentar</button></div>
       </form>
       {problem && <p role="alert">{problem}</p>}
       <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onSave}>Gravar mudanças</button><Unsaved card="Ciclo financeiro de vida" when={unsaved || typing} /></div>

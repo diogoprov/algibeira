@@ -282,7 +282,7 @@ function SplitForm({ t, symbol, split, busy, onClose }: { t: Txn; symbol: string
             {isRefund(t) && <CategoryOptions kind="income" keep={p.categoryId} />}
             <CategoryOptions kind="expense" keep={p.categoryId} />
           </select>
-          <label>{symbol} <input required aria-label={`Valor da parte ${i + 1}`} inputMode="decimal" size={9} placeholder="12,34" value={p.amount} onChange={(e) => change(i, { amount: e.target.value.trim() })} /></label>
+          <label>{symbol} <input required aria-label={`Valor da parte ${i + 1}`} inputMode="decimal" size={10} placeholder="ex.: 12,34" value={p.amount} onChange={(e) => change(i, { amount: e.target.value.trim() })} /></label>
           {parts.length > 1 && <button type="button" onClick={() => setParts(parts.filter((_, j) => j !== i))}>tirar</button>}
         </span>
       ))}

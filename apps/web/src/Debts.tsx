@@ -75,7 +75,7 @@ function Simulator({ debt, on, cdi, own }: { debt: Debt; on: string; cdi: { perc
       <p className="card-sub">{debt.name}. O valor paga as parcelas mais distantes que couberem nele, onde o desconto é maior.</p>
       <div className="filters">
         <label>
-          Valor extra (R$) <input inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="6.000,00" size={12} />
+          Valor extra (R$) <input inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="ex.: 6.000,00" size={12} />
         </label>
         <label>
           Rendimento bruto da carteira (% ao ano) <input inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value)} size={6} />

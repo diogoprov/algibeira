@@ -118,13 +118,15 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
           </p>
         </>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <div className="filters wrap">
+      <form className="subform" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <div className="fields">
           {field("name", "Objetivo", 20, 60)}
           {field("reason", "Por que importa", 28, 200)}
           {field("cost", "Quanto custa hoje (R$)", 10)}
           {field("saved", "Já separado (R$)", 10)}
-          {field("by", "Para quando (mês/ano)", 8, 7, "05/2035")}
+          {field("by", "Para quando (mês/ano)", 8, 7, "ex.: 05/2035")}
+        </div>
+        <div className="actions">
           <button>{editing === null ? "Acrescentar objetivo" : "Trocar objetivo"}</button>
           {editing !== null && <button type="button" onClick={clear}>Cancelar</button>}
         </div>

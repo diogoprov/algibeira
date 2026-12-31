@@ -70,7 +70,7 @@ export function FiiCard({ version }: { version: unknown }) {
         </div>
       )}
       <form className="filters wrap fii-follow" onSubmit={(e: FormEvent) => { e.preventDefault(); void follow(ticker, true); }}>
-        <label>Acompanhar outro fundo <input required size={8} maxLength={8} placeholder="ABCD11" value={ticker} onChange={(e) => setTicker(e.target.value)} /></label>
+        <label>Acompanhar outro fundo <input required size={12} maxLength={8} placeholder="ex.: ABCD11" value={ticker} onChange={(e) => setTicker(e.target.value)} /></label>
         <button disabled={busy}>Acompanhar</button>
         {rows.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => void refresh()}>{busy ? "Buscando…" : "Atualizar da B3 e da CVM"}</button>}
       </form>

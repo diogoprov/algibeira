@@ -93,7 +93,7 @@ export function ReserveCard({ options, years, version, onSaved }: { options: Liq
             </table>
           </div>
         </details>
-        <div className="actions">
+        <div className="filters wrap reserve-goal">
           <label>Sua meta, em meses de despesa <input inputMode="numeric" size={3} maxLength={3} value={months} onChange={(e) => edit(() => setMonths(e.target.value))} /></label>
           <button className="primary" disabled={busy}>Gravar reserva</button>
           <Unsaved card="Reserva de emergência" when={edited} />

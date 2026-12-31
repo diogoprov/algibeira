@@ -30,11 +30,10 @@ testes novos; **G** = várias entregas.
 
 ## Auditoria e visual
 
-A auditoria está feita: 29 achados, do mais grave ao mais leve, em [AUDITORIA.md](AUDITORIA.md). Os dois que perdiam dados já foram corrigidos. O resto, em ordem:
+A auditoria está feita: 29 achados, do mais grave ao mais leve, em [AUDITORIA.md](AUDITORIA.md). Os dois que perdiam dados já foram corrigidos, e botões, campos e listas já seguem um padrão só. O resto, em ordem:
 
-1. **Botões, campos e menus suspensos.** Um padrão só: o que é botão principal, secundário ou link, tamanho da área clicável, o que acontece ao passar o mouse, ao focar e ao desativar, e como o erro aparece. O que dá para clicar precisa parecer clicável. (M)
-2. **Menu lateral desmembrado.** Dividir as telas que juntam assuntos demais. Investimentos, por exemplo, reúne carteira, liquidez e reserva, aposentadoria e ciclo de vida, e fundos imobiliários. Os endereços antigos continuam funcionando. (M)
-3. **Tabelas, textos e o resto da lista.** (M)
+1. **Menu lateral desmembrado.** Dividir as telas que juntam assuntos demais. Investimentos, por exemplo, reúne carteira, liquidez e reserva, aposentadoria e ciclo de vida, e fundos imobiliários. Os endereços antigos continuam funcionando. (M)
+2. **Tabelas, textos e o resto da lista**, com a busca na lista de categorias. (M)
 
 ## Para outras pessoas usarem
 

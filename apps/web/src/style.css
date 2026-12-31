@@ -3,6 +3,7 @@
   --ink: #2b2a27;
   --muted: #6b665b;
   --line: #e4e0d6;
+  --edge: #8c877b; /* borda de controle: 3 para 1 ou mais com o fundo */
   --paper: #f7f6f2;
   --accent: #0f7a66;
   --accent-soft: #e2f1ed;
@@ -10,6 +11,7 @@
   --expense: #f47230;
   --card: white;
   --fill: #0f7a66; /* botão cheio, com texto branco */
+  --fill-hover: #0b5f4f;
   --warn: #fffaf0;
   --warn-line: #e8c27a;
   --warn-ink: #b77a00;
@@ -25,6 +27,54 @@
   background: var(--paper);
 }
 body { margin: 0; }
+
+/* ── Controles ─────────────────────────────────────────────────────────────────────
+   Um padrão só para botão, campo e lista. :where() não pesa: o que tem desenho próprio (menu, link, bloco,
+   cartão) só diz o que muda. Três níveis de ação: button.primary, button e button.link. */
+:where(button, select, input:not([type="checkbox"], [type="file"])) { font: inherit; font-size: 14px; box-sizing: border-box; min-height: 32px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 6px; background-color: var(--card); color: var(--ink); }
+:where(button) { padding: 4px 14px; cursor: pointer; }
+:where(select) { appearance: none; padding-right: 26px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 14px center, right 9px center; background-size: 5px 5px; background-repeat: no-repeat; }
+:where(input[type="search"]) { appearance: none; }
+:where(input[type="checkbox"]) { width: 16px; height: 16px; margin: 0 4px 0 0; vertical-align: -3px; accent-color: var(--fill); }
+:where(label:has(input[type="checkbox"])) { cursor: pointer; }
+::placeholder { color: var(--muted); opacity: 1; }
+:where(button:not(:disabled):hover) { border-color: var(--accent); background-color: var(--accent-soft); }
+:where(select, input):not(:disabled):hover { border-color: var(--accent); }
+:where(button, select, input, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:where(button, select, input):disabled { opacity: 0.5; cursor: default; }
+:where(button[aria-pressed="true"], button[aria-pressed="true"]:hover) { background-color: var(--fill); border-color: var(--fill); color: white; }
+button.primary { background-color: var(--fill); border-color: var(--fill); color: white; }
+button.primary:not(:disabled):hover { background-color: var(--fill-hover); border-color: var(--fill-hover); }
+button.danger { color: var(--bad); }
+button.danger:not(.link) { border-color: var(--bad); }
+button.danger:not(:disabled):hover { background-color: var(--warn); }
+/* A folga aumenta a área clicável para 24 px ou mais sem afastar o texto em volta. */
+button.link { min-height: 0; padding: 5px 2px; margin: -5px -2px; border: 0; border-radius: 4px; font: inherit; color: var(--accent); background: none; text-decoration: underline; text-underline-offset: 3px; }
+button.link:not(:disabled):hover { background-color: var(--accent-soft); text-decoration-thickness: 2px; }
+button.link + button.link { margin-left: 8px; }
+:is(.menu, .theme) button, .year-grid td > button, button:is(.card, .block, .ranked-row) { min-height: 0; }
+@media (max-width: 800px) {
+  :where(button, select, input:not([type="checkbox"], [type="file"])) { min-height: 44px; }
+  .menu button { min-height: 44px; }
+}
+/* Rótulo em cima do campo. Caixa de marcar e texto solto ficam na altura dos campos. */
+.filters { display: flex; align-items: flex-end; gap: 12px 16px; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
+.filters.wrap { flex-wrap: wrap; }
+:is(.filters, .fields) label:has(> :is(select, input:not([type="checkbox"]))) { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 13px; }
+.filters > :is(span, strong), .filters > label:has(> input[type="checkbox"]) { padding: 6px 0; }
+@media (max-width: 800px) { .filters > :is(span, strong), .filters > label:has(> input[type="checkbox"]) { padding: 12px 0; } }
+.filters > p { flex-basis: 100%; margin: 0; }
+.filters > .actions { flex-basis: 100%; margin: 0; }
+:is(table, .scroll-x) + form.filters { margin-top: 14px; }
+.filters > .filters-title { flex-basis: 100%; margin-bottom: -4px; padding: 0; font-weight: 600; }
+/* Formulário longo: colunas alinhadas. */
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-items: end; gap: 12px 16px; margin-bottom: 16px; color: var(--muted); }
+.fields :is(select, input) { width: 100%; }
+/* Parte de um cartão que só acrescenta à lista: separada do botão que grava. */
+.subform { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.subform .fields { margin: 0; }
+.filters.reserve-goal { margin-top: 14px; }
+
 .app { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
 main { padding: 24px 32px 48px; max-width: 1180px; width: 100%; box-sizing: border-box; }
 main.wide { max-width: none; }
@@ -43,18 +93,13 @@ main.wide { max-width: none; }
   main { padding: 16px 16px 40px; }
   .sidebar { position: static; height: auto; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { display: flex; justify-content: space-between; align-items: center; padding: 0; }
-  .menu-button { display: block; font: inherit; font-size: 14px; font-weight: 400; padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; }
+  .menu-button { display: block; font-weight: 400; }
   .menu:not(.is-open), .menu:not(.is-open) + .theme { display: none; }
   .theme { margin: 12px 0 0; }
 }
 header { display: flex; align-items: baseline; gap: 24px; margin-bottom: 16px; }
 h1 { font-size: 22px; font-weight: 600; margin: 0; }
 nav:not(.menu) { display: flex; flex-wrap: wrap; gap: 4px; }
-nav:not(.menu) button {
-  font: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--line);
-  background: var(--card); border-radius: 6px; cursor: pointer; color: var(--ink);
-}
-nav:not(.menu) button[aria-pressed="true"] { background: var(--fill); border-color: var(--fill); color: white; }
 .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 table { border-collapse: collapse; font-size: 13px; width: 100%; }
 th, td { padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -66,7 +111,7 @@ tbody th[scope="row"] { text-align: left; font-weight: 400; }
 tr.section th { text-align: left; font-weight: 600; background: var(--paper); padding-top: 14px; }
 tr.total th, tr.total td { font-weight: 600; border-bottom: 2px solid var(--line); }
 footer { margin-top: 12px; font-size: 12px; color: var(--muted); }
-p[role="alert"] { color: var(--alert); }
+p[role="alert"] { padding: 6px 12px; border-left: 3px solid var(--alert); font-size: 14px; color: var(--alert); }
 .projected { font-style: italic; color: var(--muted); }
 .year-grid td > button { font: inherit; color: inherit; background: none; border: 0; border-radius: 4px; margin: -3px -6px; padding: 3px 6px; cursor: pointer; }
 .year-grid td > button:hover { background: var(--accent-soft); color: var(--accent); }
@@ -88,7 +133,7 @@ tr.section th span { position: sticky; left: 10px; }
 /* Modo escuro: data-theme vem de theme.tsx (escolha no menu ou sistema). Só na tela: no papel, as cores são sempre as claras. Séries validadas contra o cartão escuro. */
 @media screen {
   :root[data-theme="dark"] {
-    --ink: #ecebe6; --muted: #a8a39a; --line: #3b3a36; --paper: #191918; --card: #232321; --grid: #32312e;
+    --ink: #ecebe6; --muted: #a8a39a; --line: #3b3a36; --edge: #7f7b72; --paper: #191918; --card: #232321; --grid: #32312e;
     --accent: #45c3a6; --accent-soft: #1d3a33; --income: #1fa98d;
     --warn: #332a17; --warn-line: #6b5525; --warn-ink: #e0a93a; --alert: #ee8f80; --bad: #f08a5d; --near: #f2c230; --over: #e5484d;
     --rest: #8f8a80; --on-dark-slot: #111;
@@ -97,8 +142,6 @@ tr.section th span { position: sticky; left: 10px; }
   }
 }
 header { flex-wrap: wrap; }
-.filters { display: flex; gap: 16px; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
-.filters select { font: inherit; color: var(--ink); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .stat, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .stat { padding: 12px 14px; }
@@ -199,7 +242,6 @@ table.assets th:first-child { white-space: normal; text-align: left; }
 .alerts ul, .incomplete ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .alerts li, .incomplete li { margin: 3px 0; }
 .incomplete ul { margin-bottom: 10px; }
-button.link { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 
 /* Rosca */
 .donut { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
@@ -230,8 +272,6 @@ button.link { font: inherit; color: var(--accent); background: none; border: 0; 
 
 /* Início */
 .period { display: flex; align-items: center; gap: 4px; }
-.period button, .period select { font: inherit; font-size: 15px; color: var(--ink); padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; }
-.period button:disabled { opacity: 0.4; cursor: default; }
 .hero { padding: 20px 22px; }
 .hero h2 { font-weight: 400; color: var(--muted); }
 .hero p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; }
@@ -299,7 +339,6 @@ button.notice { font-size: 14px; }
 .gauge text { fill: var(--muted); font-size: 9px; }
 .gauge-value { font-size: 20px; font-weight: 600; }
 .goals input { text-align: right; }
-.goals input, .actions input { font: inherit; color: var(--ink); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; }
 .tick.is-selected { fill: var(--ink); font-weight: 600; }
 
 /* Importar */
@@ -313,18 +352,16 @@ button.notice { font-size: 14px; }
 .queue [aria-current] { font-weight: 600; }
 .small { font-size: 12px; }
 .file-name { font-size: 13px; }
-.actions { display: flex; gap: 8px; margin-top: 14px; }
+.actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 14px; }
+.actions > .ask { flex-basis: 100%; }
+.actions + .card-sub { margin-top: 10px; }
 .unsaved { align-self: center; font-size: 13px; color: var(--muted); }
 .leaving { position: fixed; bottom: 20px; right: 24px; z-index: 6; box-sizing: border-box; max-width: min(460px, calc(100vw - 48px)); padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: 12px; background: var(--warn); font-size: 14px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
 .leaving p { margin: 0; }
 main > .actions, main > form { margin: 0 0 16px; } /* fora de cartão: afasta do próximo */
-.actions button, .filters button { font: inherit; font-size: 14px; padding: 5px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; cursor: pointer; color: var(--ink); }
-button.primary { background: var(--fill); border-color: var(--fill); color: white; }
-button.primary:disabled { opacity: 0.5; cursor: default; }
-.filters input { font: inherit; color: var(--ink); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; }
 nav[hidden] { display: none; }
 .skip-box { margin-top: 12px; font-size: 13px; }
-.skip-box input:not([type="checkbox"]) { display: block; width: 100%; max-width: 480px; margin-top: 4px; font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.skip-box input:not([type="checkbox"]) { display: block; width: 100%; max-width: 480px; margin-top: 4px; }
 
 .fii-notes { white-space: normal; font-size: 12px; color: var(--muted); }
 .filters.fii-follow { margin-top: 14px; }
@@ -341,11 +378,11 @@ nav[hidden] { display: none; }
 
 /* Lançamentos */
 .tabs { margin-bottom: 12px; }
-.filters.wrap { flex-wrap: wrap; align-items: center; }
 .filters input[type="search"] { min-width: 240px; }
 .list-summary { font-size: 14px; margin: 0 0 8px; }
 .toast { position: fixed; bottom: 20px; right: 24px; z-index: 5; display: flex; gap: 14px; max-width: min(460px, calc(100vw - 80px)); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--card); font-size: 14px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
 .toast .link { color: var(--card); font-weight: 600; }
+.toast .link:not(:disabled):hover { background: none; }
 .day .num { white-space: nowrap; }
 .day { padding: 10px 16px; margin-bottom: 10px; }
 .day h2 { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
@@ -355,12 +392,13 @@ nav[hidden] { display: none; }
 .txn-details { display: block; font-size: 12px; color: var(--muted); }
 .txn-value { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .txn-category { display: flex; gap: 8px; align-items: center; }
-.txn select, .together select { font: inherit; color: var(--ink); min-width: 0; padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.txn select, .together select { min-width: 0; }
 .txn select { flex: 1; }
 /* Divisão de uma compra: abre sob a linha, na largura toda. */
 .txn .split { grid-column: 1 / -1; margin: 4px 0 6px; gap: 8px 14px; }
 .txn .split select { flex: none; max-width: 230px; }
 .split-part { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters .split-part label:has(> input) { flex-direction: row; align-items: center; }
 .split-rest { flex-basis: 100%; }
 .together { flex-wrap: wrap; margin: 8px 0; }
 /* Estreita: nome e valor na primeira linha, categoria embaixo. */
@@ -374,21 +412,17 @@ nav[hidden] { display: none; }
 .txns th.num { text-align: right; }
 .txns thead th:first-child { position: static; box-shadow: none; }
 .txns .desc { max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
-.txns select { font: inherit; color: var(--ink); max-width: 210px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
-.decide { display: flex; flex-wrap: wrap; gap: 6px; width: 350px; }
-.decide select { flex-basis: 100%; max-width: none; }
-.decide button { font: inherit; font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
-.decide button:disabled { opacity: 0.5; cursor: default; }
+.decide { display: flex; flex-wrap: wrap; gap: 6px; width: 390px; }
+.decide select { flex-basis: 100%; }
+.decide button { padding: 4px 10px; font-size: 13px; }
+.decide p { flex-basis: 100%; margin: 0; }
 
 .txns .keep, .incomplete .keep { margin-left: 8px; }
 
 /* Planejar */
 .scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; margin-top: 8px; }
-.scenario input:not([type="checkbox"]), .scenario select { font: inherit; color: var(--ink); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); max-width: 100%; box-sizing: border-box; }
 .stat-value.sentence { white-space: normal; }
 /* Relatório */
-.filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--card); }
-.filters button.primary, .actions button.primary { background: var(--fill); border-color: var(--fill); color: white; }
 table.wraps th, table.wraps td:not(.num) { white-space: normal; }
 @media (max-width: 600px) { table.wraps th, table.wraps td { padding-left: 4px; padding-right: 4px; } }
 /* Janela estreita: nomes quebram linha para os valores caberem; tabela que ainda assim não cabe rola de lado. */
@@ -396,10 +430,11 @@ table.wraps th, table.wraps td:not(.num) { white-space: normal; }
   .card { padding: 14px 12px; }
   .cards-2 { grid-template-columns: minmax(0, 1fr); }
   table.mini th, table.mini td { padding: 5px 6px; }
+  table.mini input:not([type="checkbox"]) { padding: 4px 6px; }
   table.mini th, table.mini td:not(.num), table.mini td.wrap { white-space: normal; }
   table.mini tbody th[scope="row"] { min-width: 90px; }
   table.mini .roomy { min-width: 230px; }
-  .filters { flex-wrap: wrap; gap: 8px 14px; }
+  .filters { flex-wrap: wrap; }
   /* Planilha: o grupo sobe para uma linha pequena, e os meses aparecem. */
   .year-grid th[scope="row"] { white-space: normal; min-width: 120px; max-width: 150px; }
   .year-grid .group { display: block; font-size: 11px; }
