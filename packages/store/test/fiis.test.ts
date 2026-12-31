@@ -59,6 +59,7 @@ describe("fundos imobiliários", () => {
     expect(cut.flatMap((p) => p.trimEnd().split("\n").slice(1))).toEqual(rows);
     expect(await pieces("n;t\n1;a")).toEqual(["n;t\n1;a"]);
     expect(await pieces("")).toEqual([""]);
+    await expect(csvPieces(zip({ "a.csv": "n;t" }), "b.csv").next()).rejects.toThrow(/fora do formato/);
   });
 
   it("junta as fontes: último pregão, o CNPJ que paga e só avisos em vigor do período", async () => {

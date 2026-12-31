@@ -123,6 +123,13 @@ describe("ações", () => {
     expect(get(...shifted, closing("Patrimônio Líquido", 1000), closing(NEXT, 100))).toMatchObject({ dividends: null });
   });
 
+  it("dividendos: outra coluna da mutação e outra linha da riqueza distribuída não entram na soma", () => {
+    const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat()] }));
+    const right = [payout("declared", [-100, -150, -50]), payout("added", [100, 150, 50])];
+    const other = [payout("declared", [-900, -900, -100], "Dividendos", "Reservas de Lucro"), payout("added", [900, 900, 100], "Lucros Retidos")];
+    expect(get(...right, ...other)).toMatchObject({ dividends: "200000.00" });
+  });
+
   it("dividendos: período sem a linha conta zero, e soma com o sinal trocado não vale", () => {
     const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat()] }));
     const zero = [payout("declared", [0, 0, 0]), payout("added", [0, 0, 0])];
