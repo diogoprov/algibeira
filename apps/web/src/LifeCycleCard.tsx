@@ -7,6 +7,7 @@ import { brl, compactBRL } from "./figures";
 import { lifeView } from "./lifeCycle";
 import type { MonthlySpending } from "./reserve";
 import { ageText, monthsOf, NO_PLAN, type RetirementView, type Scenario, typedMonth } from "./retirement";
+import { Unsaved } from "./Unsaved";
 
 const WHAT: readonly (readonly [string, LifeChange["kind"], "" | "-"])[] = [
   ["Despesa por mês diminui", "expense", "-"], ["Despesa por mês aumenta", "expense", ""], ["Outra renda por mês começa", "other", ""],
@@ -19,14 +20,15 @@ const compact = (v: string) => compactBRL(v).replace(/,00?$/, "").replace(/,0 /,
 
 // Renda, despesa e patrimônio por idade, ao lado da curva da hipótese do ciclo de vida. É uma conta, não um conselho.
 // Usa o que está preenchido na calculadora de retirada, mesmo antes de gravar.
-export function LifeCycleCard({ plan, view, spending, on, busy, saved, error, onEdit, onSave }: {
-  plan: RetirementPlan; view: RetirementView; spending: MonthlySpending | null; on: string; busy: boolean; saved: boolean; error: string | null; onEdit: (changes: LifeChange[]) => void; onSave: () => void;
+export function LifeCycleCard({ plan, view, spending, on, busy, unsaved, saved, error, onEdit, onSave }: {
+  plan: RetirementPlan; view: RetirementView; spending: MonthlySpending | null; on: string; busy: boolean; unsaved: boolean; saved: boolean; error: string | null; onEdit: (changes: LifeChange[]) => void; onSave: () => void;
 }) {
   const [draft, setDraft] = useState(EMPTY);
   const [problem, setProblem] = useState<string | null>(null);
   const [shown, setShown] = useState<Scenario["name"]>("Médio");
   const life = view.status === "ok" && spending ? lifeView(plan, view, spending, on) : null;
   const main = life?.status === "ok" ? (life.scenarios.find((s) => s.name === shown) ?? life.scenarios.find((s) => s.name === "Médio")!) : null;
+  const typing = [draft.name, draft.from, draft.amount].some((v) => v.trim() !== ""); // preenchido, mas ainda não acrescentado
   const add = () => {
     const [, kind, sign] = WHAT[draft.what]!;
     const change: LifeChange = { name: draft.name.trim(), from: typedMonth(draft.from), kind, amount: `${sign}${typed(draft.amount) ?? "?"}` };
@@ -121,9 +123,9 @@ export function LifeCycleCard({ plan, view, spending, on, busy, saved, error, on
         </div>
       </form>
       {problem && <p role="alert">{problem}</p>}
-      <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onSave}>Gravar mudanças</button></div>
+      <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onSave}>Gravar mudanças</button><Unsaved card="Ciclo financeiro de vida" when={unsaved || typing} /></div>
       {error && <p role="alert">{error}</p>}
-      {saved && <p role="status">Mudanças gravadas.</p>}
+      {saved && !typing && <p role="status">Mudanças gravadas.</p>}
     </section>
   );
 }

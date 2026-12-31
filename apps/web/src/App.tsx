@@ -18,6 +18,7 @@ import { Statements } from "./Statements";
 import { defaultMonth, monthSummaries } from "./summary";
 import { ThemeChoice } from "./theme";
 import { Transactions } from "./Transactions";
+import { unsavedCards } from "./Unsaved";
 import { loadYear, type YearData } from "./yearData";
 
 const MONTHS = MONTH_ABBR;
@@ -48,6 +49,7 @@ export function App() {
   const [editing, setEditing] = useState<{ year: number; categoryId: string; month: number } | null>(null); // célula aberta na Planilha
   const [ready, setReady] = useState(false); // as outras telas precisam da lista de categorias
   const [error, setError] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<{ cards: string[]; action: () => void } | null>(null); // troca de tela à espera de resposta
 
   useEffect(() => history.replaceState(null, "", toHash({ view, year, month: picked }, HOME) || location.pathname), [view, year, picked]);
 
@@ -89,7 +91,14 @@ export function App() {
     setYear(Number(m.slice(0, 4)));
     setPicked(Number(m.slice(5)));
   };
-  const go = (next: IconName, to: Goto | null = null) => {
+  // Pergunta antes de uma troca que perderia o que ainda não foi gravado.
+  const leave = (action: () => void) => {
+    const cards = unsavedCards();
+    if (cards.length > 0) setLeaving({ cards, action });
+    else action();
+  };
+  const go = (next: IconName, to: Goto | null = null) => (next === view ? show(next, to) : leave(() => show(next, to)));
+  const show = (next: IconName, to: Goto | null) => {
     setView(next);
     setTarget(to);
     setMenuOpen(false);
@@ -126,6 +135,15 @@ export function App() {
         </nav>
         <ThemeChoice />
       </aside>
+      {leaving && (
+        <div className="leaving" role="alertdialog" aria-label="Mudanças não gravadas" aria-describedby="leaving-text" onKeyDown={(e) => e.key === "Escape" && setLeaving(null)}>
+          <p id="leaving-text"><strong>Há mudanças não gravadas</strong> em {new Intl.ListFormat("pt-BR").format(leaving.cards)}. Se você sair, elas se perdem.</p>
+          <div className="actions">
+            <button autoFocus className="primary" onClick={() => setLeaving(null)}>Continuar aqui</button>
+            <button onClick={() => { setLeaving(null); leaving.action(); }}>Sair sem gravar</button>
+          </div>
+        </div>
+      )}
       <main className={view === "planilha" ? "wide" : undefined}>
       <header>
         <h1>{TITLE[view]}</h1>
@@ -138,7 +156,7 @@ export function App() {
         )}
         <nav aria-label="Ano" hidden={!byYear}>
           {years.map((y) => (
-            <button key={y} aria-pressed={y === year} onClick={() => { setYear(y); if (y !== year) setPicked(null); }}>
+            <button key={y} aria-pressed={y === year} onClick={() => y !== year && leave(() => { setYear(y); setPicked(null); })}>
               {y}
             </button>
           ))}

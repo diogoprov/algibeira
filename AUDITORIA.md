@@ -6,6 +6,8 @@ Feita em 30/12/2026, na versão de `main` depois do PR 64, com dados fictícios.
 
 ## Grave: perde trabalho ou dados
 
+Os dois estão corrigidos: o app avisa o que falta gravar, pergunta antes de trocar de tela ou de ano e pergunta antes de remover.
+
 1. **O que foi digitado some ao trocar de tela, sem aviso.** Acontece em Quanto dá para retirar e em Objetivos. Em Objetivos é pior: depois de "Acrescentar objetivo", ele aparece na tabela com as contas feitas e parece gravado, mas só "Gravar objetivos" grava. O Ciclo de vida usa o mesmo desenho.
 2. **"Remover", em Renda e gastos esperados, apaga na hora.** Não pergunta nem oferece desfazer. Bens e dívidas perguntam antes.
 

@@ -5,6 +5,7 @@ import { brl } from "./figures";
 import type { BudgetResponse } from "./grid";
 import { bandOf, type LiquidityRow, termText, WITHIN_MONTH } from "./liquidity";
 import { monthlySpending, type Reserve, type ReserveSource, reserveStatus, sameSource } from "./reserve";
+import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 const label = (s: ReserveSource) => (s.asset === null ? s.account : `${s.asset} (${s.account})`);
@@ -14,9 +15,11 @@ const short = (key: string) => `${MONTH_ABBR[Number(key.slice(5)) - 1]}/${key.sl
 export function ReserveCard({ options, years, version, onSaved }: { options: LiquidityRow[]; years: BudgetResponse[]; version: unknown; onSaved: () => void }) {
   const [sources, setSources] = useState<ReserveSource[] | null>(null);
   const [months, setMonths] = useState("");
+  const [edited, setEdited] = useState(false);
   const [saved, setSaved] = useState(false);
   const { busy, error, setError, save } = useSave();
   const show = (r: Reserve) => {
+    setEdited(false);
     setSources(r.sources);
     setMonths(r.months === null ? "" : String(r.months));
   };
@@ -31,6 +34,7 @@ export function ReserveCard({ options, years, version, onSaved }: { options: Liq
   const slow = options.filter((o) => bandOf(o.term) > WITHIN_MONTH && sources.some((x) => sameSource(x, o)));
   const reached = s.gap !== null && s.gap.lte(0);
   const edit = (change: () => void) => {
+    setEdited(true);
     setSaved(false);
     setError(null);
     change();
@@ -92,6 +96,7 @@ export function ReserveCard({ options, years, version, onSaved }: { options: Liq
         <div className="actions">
           <label>Sua meta, em meses de despesa <input inputMode="numeric" size={3} maxLength={3} value={months} onChange={(e) => edit(() => setMonths(e.target.value))} /></label>
           <button className="primary" disabled={busy}>Gravar reserva</button>
+          <Unsaved card="Reserva de emergência" when={edited} />
         </div>
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">Reserva gravada.</p>}

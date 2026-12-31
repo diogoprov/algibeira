@@ -9,6 +9,7 @@ import { objectivesView, outsideReserve } from "./objectives";
 import { type MonthlySpending, type Reserve, reserveOptions } from "./reserve";
 import { ageText, type Measured, NO_PLAN, type RetirementView, typedMonth } from "./retirement";
 import type { Part } from "./summary";
+import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 const EMPTY = { name: "", reason: "", cost: "", saved: "", by: "" };
@@ -16,8 +17,8 @@ const up = (v: Decimal) => formatBRL(v.toFixed(2, Decimal.ROUND_UP)); // com o v
 const monthText = (by: string) => by.split("-").reverse().join("/");
 
 // Viagem, reforma, faculdade: quanto falta, quanto guardar por mês e o que isso muda no longo prazo. É uma conta, não um conselho.
-export function ObjectivesCard({ plan, known, view, spending, invested, on, version, reserveVersion, busy, saved, error, onEdit, onSave }: {
-  plan: RetirementPlan; known: Measured; view: RetirementView; spending: MonthlySpending | null; invested: readonly Part[]; on: string; version: unknown; reserveVersion: number; busy: boolean; saved: boolean; error: string | null; onEdit: (objectives: Objective[]) => void; onSave: () => void;
+export function ObjectivesCard({ plan, known, view, spending, invested, on, version, reserveVersion, busy, unsaved, saved, error, onEdit, onSave }: {
+  plan: RetirementPlan; known: Measured; view: RetirementView; spending: MonthlySpending | null; invested: readonly Part[]; on: string; version: unknown; reserveVersion: number; busy: boolean; unsaved: boolean; saved: boolean; error: string | null; onEdit: (objectives: Objective[]) => void; onSave: () => void;
 }) {
   const [draft, setDraft] = useState(EMPTY);
   const [editing, setEditing] = useState<number | null>(null); // posição do objetivo aberto no formulário
@@ -41,6 +42,7 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
     const s = v.scenarios.find((x) => x.name === "Médio")!;
     return s.out === null ? `sobram ${brl(s.left.toFixed(2))} aos ${plan.untilAge} anos` : `o dinheiro acaba aos ${ageText(s.out)}`;
   };
+  const typing = Object.values(draft).some((v) => v.trim() !== ""); // preenchido, mas ainda não acrescentado
   const clear = () => { setDraft(EMPTY); setEditing(null); setProblem(null); };
   const add = () => {
     const value = (t: string) => typed(t) ?? (/^0*(,0+)?$/.test(t.trim()) ? "0" : "?"); // vazio = nada separado
@@ -128,9 +130,9 @@ export function ObjectivesCard({ plan, known, view, spending, invested, on, vers
         </div>
       </form>
       {problem && <p role="alert">{problem}</p>}
-      <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onSave}>Gravar objetivos</button></div>
+      <div className="actions"><button type="button" className="primary" disabled={busy} onClick={onSave}>Gravar objetivos</button><Unsaved card="Objetivos com valor e prazo" when={unsaved || typing} /></div>
       {error && <p role="alert">{error}</p>}
-      {saved && <p role="status">Objetivos gravados.</p>}
+      {saved && !typing && <p role="status">Objetivos gravados.</p>}
     </section>
   );
 }

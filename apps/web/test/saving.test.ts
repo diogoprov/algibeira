@@ -329,7 +329,17 @@ describe("Planejar", () => {
     press(box, "Gravar");
     await card(/^Sobra acumulada/, "R$ 61.400,00");
     press(box, "Editar Cursos, Mar/2027");
+    const kept = everything();
     press(box, "Remover");
+    expect(box.textContent).toContain("Remover Cursos da projeção? Não dá para desfazer.");
+    press(box, "Não");
+    press(box, "Remover");
+    press(box, "Cancelar"); // a pergunta não sobra para o próximo item aberto
+    press(box, "Editar Cursos, Mar/2027");
+    expect(within(box).queryByRole("button", { name: "Sim, remover" })).toBeNull();
+    expect(everything()).toBe(kept);
+    press(box, "Remover");
+    press(box, "Sim, remover");
     await card(/^Sobra acumulada/, "R$ 62.400,00");
   });
 });
@@ -639,4 +649,79 @@ it("servidor que cai na hora de gravar: a tela diz que nada foi gravado", async 
   await shows("Quanto devoR$ 1.800,00");
   expect(everything()).toBe(before);
   cleanup();
+});
+
+describe("mudanças não gravadas", () => {
+  const asks = () => screen.queryByRole("alertdialog");
+  const nothingPending = () => expect(document.body.textContent).not.toContain("ainda não gravadas");
+
+  it("trocar de tela pergunta antes; ficar mantém o que foi digitado, sair descarta", async () => {
+    await open("#investimentos/2026");
+    const box = await card("Objetivos com valor e prazo", "Nenhum objetivo ainda.");
+    const before = everything();
+    nothingPending();
+    for (const [label, value] of [["Objetivo", "Viagem"], ["Quanto custa hoje (R$)", "6.000,00"], ["Para quando (mês/ano)", "6/2027"]] as const) type(label, value, box);
+    expect(box.textContent).toContain("Há mudanças ainda não gravadas."); // preenchido, sem acrescentar
+    press(box, "Acrescentar objetivo");
+    expect(box.textContent).toContain("Há mudanças ainda não gravadas.");
+    type("Nascimento (mês/ano)", "12/1986", await card("Quanto dá para retirar"));
+    click("Planilha");
+    expect(asks()!.textContent).toContain("Há mudanças não gravadas em Objetivos com valor e prazo e Quanto dá para retirar.");
+    expect(location.hash).toBe("#investimentos/2026");
+    click("Continuar aqui");
+    expect(asks()).toBeNull();
+    expect(box.textContent).toContain("Viagem");
+    click("2027"); // trocar o ano também desmonta os cartões
+    fireEvent.keyDown(asks()!, { key: "Escape" });
+    expect(asks()).toBeNull();
+    click("Investimentos"); // a mesma tela não perde nada
+    click("2026");
+    expect(asks()).toBeNull();
+    click("Planilha");
+    click("Sair sem gravar");
+    await screen.findByRole("button", { name: "Energia, Nov: 200,00. Editar" }, WAIT);
+    expect(everything()).toBe(before);
+    click("Investimentos");
+    expect(asks()).toBeNull();
+    await card("Objetivos com valor e prazo", "Nenhum objetivo ainda.");
+  });
+
+  it("depois de gravar, ou de voltar ao que era, sai sem perguntar", async () => {
+    await open("#investimentos/2026");
+    const box = await card("Quanto dá para retirar");
+    type("Nascimento (mês/ano)", "12/1986", box);
+    type("Nascimento (mês/ano)", "", box);
+    nothingPending();
+    type("Nascimento (mês/ano)", "12/1986", box);
+    const cycle = await card("Ciclo financeiro de vida");
+    for (const [label, value] of [["Nome", "Carro"], ["Valor (R$)", "600,00"], ["A partir de (mês/ano)", "12/2027"]] as const) type(label, value, cycle);
+    press(cycle, "Acrescentar");
+    press(cycle, "Gravar mudanças"); // grava o plano inteiro
+    await until(nothingPending);
+    expect(cycle.textContent).toContain("Mudanças gravadas.");
+    type("Nome", "Obra", cycle); // começou outra: "gravadas" já não vale
+    expect(cycle.textContent).not.toContain("Mudanças gravadas.");
+    type("Nome", "", cycle);
+    click("2027");
+    expect(asks()).toBeNull();
+    await shows("Nenhum saldo de investimento em 2027");
+  });
+
+  it.each([
+    ["investimentos", "Divisão por classe", (box: HTMLElement) => type("Classe de Título Teste", "Renda Fixa", box), "Gravar divisão"],
+    ["investimentos", "Liquidez", (box: HTMLElement) => type("Prazo de Título Teste", "locked", box), "Gravar prazos"],
+    ["investimentos", "Reserva de emergência", (box: HTMLElement) => type(/^Sua meta/, "6", box), "Gravar reserva"],
+    ["planejar", "Metas de custos fixos", (box: HTMLElement) => type("Meta: Habitação", "2.000,00", box), "Gravar metas"],
+  ])("%s: %s avisa e, depois de gravar, não avisa mais", async (view, title, change, button) => {
+    await open(`#${view}/2026`);
+    const box = await card(title);
+    change(box);
+    click("Planilha");
+    expect(asks()!.textContent).toContain(`em ${title}.`);
+    click("Continuar aqui");
+    press(box, button);
+    await until(nothingPending);
+    click("Planilha");
+    expect(asks()).toBeNull();
+  });
 });

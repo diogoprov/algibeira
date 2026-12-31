@@ -32,10 +32,11 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false); // pergunta antes de apagar
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
+  const edit = (d: Draft | null) => { setRemoving(false); setMessage(null); setDraft(d); };
   const start = (kind: "income" | "expense") => {
-    setMessage(null);
-    setDraft({ id: null, categoryId: `${kind}/`, amount: "", from: current, to: until, variable: false, adjusts: kind === "expense" });
+    edit({ id: null, categoryId: `${kind}/`, amount: "", from: current, to: until, variable: false, adjusts: kind === "expense" });
   };
 
   async function run(action: () => Promise<unknown>, done: string) {
@@ -78,9 +79,15 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
       <label><input type="checkbox" checked={draft.adjusts} onChange={(e) => set({ adjusts: e.target.checked })} /> Sobe com a inflação</label>
       {kind === "expense" && <label><input type="checkbox" checked={draft.variable} onChange={(e) => set({ variable: e.target.checked })} /> Dá para reduzir</label>}
       <button className="primary" disabled={busy}>Gravar</button>
-      <button type="button" onClick={() => { setDraft(null); setMessage(null); }}>Cancelar</button>
+      <button type="button" onClick={() => edit(null)}>Cancelar</button>
       {draft.id !== null && (
-        <button type="button" disabled={busy} onClick={() => void run(() => send(`/rules/${draft.id}`, undefined, "DELETE"), `Removido: ${name}.`)}>Remover</button>
+        removing ? (
+          <span>
+            Remover {name} da projeção? Não dá para desfazer.{" "}
+            <button type="button" disabled={busy} onClick={() => void run(() => send(`/rules/${draft.id}`, undefined, "DELETE"), `Removido: ${name}.`)}>Sim, remover</button>{" "}
+            <button type="button" autoFocus onClick={() => setRemoving(false)}>Não</button>
+          </span>
+        ) : <button type="button" disabled={busy} onClick={() => setRemoving(true)}>Remover</button>
       )}
       {average && new Decimal(average.amount).gt(0) && (
         <span>
@@ -115,7 +122,7 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
                     <td className="num">{formatBRL(r.amount)}</td>
                     <td>{r.from === r.to ? label(r.from) : `${label(r.from)} a ${label(r.to)}`}</td>
                     <td>
-                      <button className="link" aria-label={`Editar ${categoryById(r.categoryId)?.name}, ${label(r.from)}`} onClick={() => { setMessage(null); setDraft({ ...r, amount: formatBRL(r.amount) }); }}>Editar</button>
+                      <button className="link" aria-label={`Editar ${categoryById(r.categoryId)?.name}, ${label(r.from)}`} onClick={() => edit({ ...r, amount: formatBRL(r.amount) })}>Editar</button>
                     </td>
                   </tr>
                 ))}

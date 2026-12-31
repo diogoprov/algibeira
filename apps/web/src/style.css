@@ -314,6 +314,9 @@ button.notice { font-size: 14px; }
 .small { font-size: 12px; }
 .file-name { font-size: 13px; }
 .actions { display: flex; gap: 8px; margin-top: 14px; }
+.unsaved { align-self: center; font-size: 13px; color: var(--muted); }
+.leaving { position: fixed; bottom: 20px; right: 24px; z-index: 6; box-sizing: border-box; max-width: min(460px, calc(100vw - 48px)); padding: 14px 18px; border: 1px solid var(--warn-line); border-radius: 12px; background: var(--warn); font-size: 14px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); }
+.leaving p { margin: 0; }
 main > .actions, main > form { margin: 0 0 16px; } /* fora de cartão: afasta do próximo */
 .actions button, .filters button { font: inherit; font-size: 14px; padding: 5px 14px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; cursor: pointer; color: var(--ink); }
 button.primary { background: var(--fill); border-color: var(--fill); color: white; }

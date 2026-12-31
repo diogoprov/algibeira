@@ -9,6 +9,7 @@ import type { AccountBalance, AccountPosition } from "./netWorth";
 import { type ReserveOption, reserveOptions } from "./reserve";
 import { ReserveCard } from "./ReserveCard";
 import { latestInvested } from "./summary";
+import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 interface Loaded { options: ReserveOption[]; classes: AssetClass[]; locked: string[]; years: BudgetResponse[] }
@@ -121,7 +122,7 @@ function LiquidityCard({ rows, terms, onSaved }: { rows: LiquidityRow[]; terms: 
               </tbody>
             </table>
           </div>
-          <div className="actions"><button className="primary" disabled={busy || Object.keys(drafts).length === 0}>Gravar prazos</button></div>
+          <div className="actions"><button className="primary" disabled={busy || Object.keys(drafts).length === 0}>Gravar prazos</button><Unsaved card="Liquidez" when={Object.keys(drafts).length > 0} /></div>
         </details>
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">Prazos gravados.</p>}
