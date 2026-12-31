@@ -396,6 +396,14 @@ describe("Investimentos", () => {
     await card("Reserva de emergência", "Reserva gravada.", "Faltam R$ 8.000,00 para 10 meses."); // 10 × 2.600 − 18.000
   });
 
+  it("reserva: avisa o que está nela sem prazo para receber", async () => {
+    await open("#liquidez/2026");
+    const reserve = await card("Reserva de emergência");
+    fireEvent.click(within(reserve).getByLabelText(/^Título Teste/));
+    press(reserve, "Gravar reserva");
+    await card("Reserva de emergência", "R$ 18.000,00 da reserva não chega em até um mês, ou está sem prazo: Título Teste");
+  });
+
   it("retirada: usa o que o app mediu, faz a conta na hora e só grava no botão", async () => {
     await open("#aposentadoria/2026");
     const box = await card("Quanto dá para retirar", "Para calcular, preencha o nascimento, a idade de parar, até que idade o dinheiro precisa durar e o rendimento médio.", "em média R$ 900,00 por mês");
@@ -497,6 +505,12 @@ describe("Investimentos", () => {
     press(box, "Alterar Viagem");
     press(box, "Cancelar");
     expect(within(box).getByLabelText<HTMLInputElement>("Objetivo").value).toBe("");
+    fill({ Objetivo: "Curso", "Quanto custa hoje (R$)": "600,00", "Para quando (mês/ano)": "12/2027" });
+    press(box, "Acrescentar objetivo");
+    press(box, "Alterar Curso"); // nada separado: o campo volta vazio, não "0,00"
+    expect(within(box).getByLabelText<HTMLInputElement>("Já separado (R$)").value).toBe("");
+    press(box, "Cancelar");
+    press(box, "Remover Curso");
     press(box, "Gravar objetivos");
     await card("Objetivos com valor e prazo", "Objetivos gravados.");
     goTo("Liquidez e reserva");
@@ -845,6 +859,7 @@ describe("campo de categoria", () => {
     expect(fireEvent.mouseDown(screen.getByRole("option", { name: "Aluguel" }))).toBe(false); // o foco não sai do campo
     fireEvent.keyDown(input, { key: "ArrowUp" });
     fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Tab" }); // tecla que não é da lista
     fireEvent.keyDown(input, { key: "Enter" });
     expect(input.value).toBe("Aluguel");
     fireEvent.click(input);
@@ -912,6 +927,16 @@ describe("servidor parado e janela fechada", () => {
     await alerts("O servidor local não respondeu.");
     await until(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
     expect(document.body.textContent).not.toContain(text);
+  });
+
+  it.each([
+    ["metas", "/api/goals", "Não consegui ler as metas."],
+    ["liquidez", "/api/reserve", "Não consegui ler a reserva de emergência."],
+  ])("%s: só %s falha, e o resto da tela continua", async (view, broken, text) => {
+    const working = globalThis.fetch;
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (path === broken ? Promise.resolve(new Response("{}", { status: 500 })) : working(path, init)));
+    await open(`#${view}/2026`);
+    await alerts(text);
   });
 
   it("serviços parecidos: mostra os grupos que o modelo achou, com o valor de cada um", async () => {

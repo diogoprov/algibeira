@@ -63,8 +63,9 @@ describe("com dados", () => {
 });
 
 describe("com avisos", () => {
+  let db: DatabaseSync;
   beforeAll(async () => {
-    const { db } = await start();
+    ({ db } = await start());
     // Assinatura que subiu, meses futuros no vermelho e um mês com estorno maior que o gasto.
     putTransactions(db, ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) => ({
       account: "Cartão Exemplo", date: `${m}-01`, cashDate: `${m}-10`, amount: money(i < 5 ? "20.00" : "30.00", "BRL"), description: "Música Teste", categoryId: E("Streaming"), installment: null,
@@ -79,6 +80,14 @@ describe("com avisos", () => {
     await card("Onde foi o dinheiro", "Fora do gráfico, por ser negativo");
     await press(/^Uma assinatura subiu de preço\..*Música Teste: de R\$ 20,00 para R\$ 30,00/);
     await at("Metas e cortes");
+  });
+
+  it("Início: a fatura que falta para fechar o mês abre Importar", async () => {
+    db.prepare("INSERT INTO invoice (account, due_date, total, import_batch_id) SELECT account, '2026-10-10', total, import_batch_id FROM invoice").run(); // teve em outubro, falta em novembro
+    await open("#inicio/2026-11");
+    await card("Falta para fechar novembro", "Fatura: Cartão Exemplo");
+    await press("Importar arquivos");
+    await at("Importar");
   });
 
   it("Projeção: diz quantos meses ficam no vermelho", async () => {
