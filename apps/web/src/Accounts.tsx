@@ -95,19 +95,22 @@ export function Accounts({ onChanged }: { onChanged: () => void }) {
         <form className="filters wrap" onSubmit={saveAccount}>
           <label>Nome da conta <input autoFocus required maxLength={60} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
           <label>
-            Meta de{" "}
+            Ano da meta{" "}
             <select aria-label="Ano da meta" value={goalYear} onChange={(e) => setGoalYear(e.target.value)}>
               {[thisYear - 1, thisYear, thisYear + 1].map((y) => <option key={y}>{y}</option>)}
             </select>
-            : IPCA +{" "}
-            <input inputMode="decimal" size={5} placeholder="sem meta" aria-label={`Meta de ${goalYear}, em % ao ano acima do IPCA`} value={draft.goals[goalYear] ?? ""}
-              onChange={(e) => setDraft({ ...draft, goals: { ...draft.goals, [goalYear]: e.target.value } })} />{" "}
-            % ao ano
+          </label>
+          <label>
+            Meta: IPCA + (% ao ano){" "}
+            <input inputMode="decimal" size={10} placeholder="sem meta" aria-label={`Meta de ${goalYear}, em % ao ano acima do IPCA`} value={draft.goals[goalYear] ?? ""}
+              onChange={(e) => setDraft({ ...draft, goals: { ...draft.goals, [goalYear]: e.target.value } })} />
           </label>
           <label><input type="checkbox" checked={draft.locked} onChange={(e) => setDraft({ ...draft, locked: e.target.checked })} /> Não dá para resgatar agora</label>
           {draft.id !== null && <label><input type="checkbox" checked={draft.hidden} onChange={(e) => setDraft({ ...draft, hidden: e.target.checked })} /> Esconder das listas</label>}
-          <button className="primary" disabled={busy}>Gravar conta</button>
-          <button type="button" onClick={() => setDraft(null)}>Cancelar</button>
+          <div className="actions">
+            <button className="primary" disabled={busy}>Gravar conta</button>
+            <button type="button" onClick={() => setDraft(null)}>Cancelar</button>
+          </div>
         </form>
       ) : (
         <div className="actions"><button onClick={() => setDraft(NEW)}>Nova conta</button></div>
@@ -124,7 +127,7 @@ export function Accounts({ onChanged }: { onChanged: () => void }) {
               </select>
             </label>
             <label>Mês <MonthSelect from={addMonths(today().slice(0, 7), -35)} to={today().slice(0, 7)} value={balance.month} onChange={(month) => change({ month })} /></label>
-            <label>Saldo (R$) <input required inputMode="decimal" size={12} placeholder="1.234,00" value={balance.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
+            <label>Saldo (R$) <input required inputMode="decimal" size={12} placeholder="ex.: 1.234,00" value={balance.amount} onChange={(e) => change({ amount: e.target.value })} /></label>
             {current === null && <button className="primary" disabled={busy}>Gravar saldo</button>}
           </form>
           {current !== null && (

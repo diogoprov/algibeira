@@ -165,7 +165,7 @@ function Projection({ cells, rules, txns, expected, onInflation }: {
         <p className="card-sub">Gastos variáveis na base: {brl(variable)} por mês, antes da inflação.</p>
         <div className="scenario">
           <label><input type="checkbox" checked={extraOn} onChange={(e) => setExtraOn(e.target.checked)} /> Contar com uma renda extra</label>
-          <span>R$ <input aria-label="Valor da renda extra em reais" placeholder="1.000,00" inputMode="decimal" size={10} value={extra} onChange={(e) => { setExtra(e.target.value); localStorage.setItem(EXTRA_KEY, e.target.value); }} /> por mês</span>
+          <span>R$ <input aria-label="Valor da renda extra em reais" placeholder="ex.: 1.000,00" inputMode="decimal" size={12} value={extra} onChange={(e) => { setExtra(e.target.value); localStorage.setItem(EXTRA_KEY, e.target.value); }} /> por mês</span>
           <span>até <MonthSelect from={start} to={TO} value={extraTo} onChange={setExtraTo} /></span>
         </div>
         <p className="card-sub">Para uma renda que a base não conta, como uma bolsa ou um trabalho temporário. O app lembra o último valor digitado.</p>
@@ -215,7 +215,7 @@ function Instalments({ cdi }: { cdi: { percent: string; months: number } | null 
   return (
     <Fold card title="À vista ou parcelado" hint="calculadora para uma compra">
       <p className="card-sub">Compara o preço à vista com parcelas iguais e mensais, com o dinheiro rendendo enquanto não é usado.</p>
-      <div className="filters scenario">
+      <div className="fields">
         <label>Preço à vista (R$) <input inputMode="decimal" size={10} value={cash} onChange={(e) => setCash(e.target.value)} /></label>
         <label>Parcelas <input inputMode="numeric" size={3} value={count} onChange={(e) => setCount(e.target.value)} /></label>
         <label>Valor da parcela (R$) <input inputMode="decimal" size={10} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>

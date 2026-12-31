@@ -24,6 +24,8 @@ Os dois estão corrigidos: o app avisa o que falta gravar, pergunta antes de tro
 
 ## Botões, campos e menus suspensos
 
+Corrigidos, menos o item 17: botões, campos e listas têm 32 px de altura (44 px em janela estreita), borda com contraste de 3,3 para 1 ou mais e resposta ao mouse; links têm 24 px ou mais; o rótulo fica em cima do campo. Os itens 6 e 7, acima, também: o exemplo começa com "ex.:" e o valor medido, com "usa"; em Extratos, o botão diz o que falta. Falta a busca na lista de categorias (17).
+
 11. **Controles sem estilo, com a cara padrão do navegador:** os botões "Buscar no Banco Central" e "Procurar serviços parecidos", os campos "Reduzir (%)" e as listas de prazo em Liquidez.
 12. **Quatro alturas de botão quase iguais** (22, 26, 27 e 28 px) e dois jeitos de mostrar a opção escolhida: verde no ano, preto no tipo de relatório.
 13. **Ações pequenas.** "Editar", "Dividir", "corrigir" e "Remover" têm 15 a 16 px de altura. A WCAG 2.2 pede 24 px, com exceção para links bem espaçados. Em janela estreita, quase nenhum controle chega a 44 px.

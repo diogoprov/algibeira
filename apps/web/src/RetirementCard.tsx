@@ -158,20 +158,20 @@ export function RetirementCard({ version, reserveVersion }: { version: unknown; 
         </>
       )}
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); submit("retirement"); }}>
-        <div className="filters wrap">
-          {field("birth", "Nascimento (mês/ano)", 8, "05/1980")}
+        <div className="fields">
+          {field("birth", "Nascimento (mês/ano)", 8, "ex.: 05/1980")}
           {field("stopAge", "Parar com que idade", 3)}
           {field("untilAge", "O dinheiro dura até que idade", 3)}
-          {field("monthly", "Aplicação por mês até parar (R$)", 10, known.monthly?.amount.gte(0) ? formatBRL(known.monthly.amount.toFixed(2)) : "")}
-          {field("spending", "Despesa por mês (R$)", 10, typical ? formatBRL(typical.total.toFixed(2)) : "")}
-          {field("income", "Renda por mês que você quer ao parar (R$)", 10, spending ? formatBRL(spending.total.toFixed(2)) : "")}
+          {field("monthly", "Aplicação por mês até parar (R$)", 10, known.monthly?.amount.gte(0) ? `usa ${formatBRL(known.monthly.amount.toFixed(2))}` : "")}
+          {field("spending", "Despesa por mês (R$)", 10, typical ? `usa ${formatBRL(typical.total.toFixed(2))}` : "")}
+          {field("income", "Renda por mês que você quer ao parar (R$)", 10, spending ? `usa ${formatBRL(spending.total.toFixed(2))}` : "")}
           {field("pension", "Aposentadoria por mês (R$)", 10)}
           {field("pensionAge", "A partir de que idade", 3)}
         </div>
         <div className="filters wrap" role="group" aria-label="Rendimento acima da inflação, em % ao ano">
-          <span>Rendimento acima da inflação (% ao ano):</span>
+          <span className="filters-title">Rendimento acima da inflação (% ao ano)</span>
           {SCENARIOS.map((name, i) => (
-            <label key={name}>{name} <input inputMode="decimal" size={5} value={draft.rates[i]} placeholder={i === 0 ? "0" : i === 1 && known.rate?.percent.gt(0) ? comma(known.rate.percent.toString()) : ""} onChange={(e) => edit({ rates: draft.rates.map((r, k) => (k === i ? e.target.value : r)) })} /></label>
+            <label key={name}>{name} <input inputMode="decimal" size={8} value={draft.rates[i]} placeholder={i === 0 ? "usa 0" : i === 1 && known.rate?.percent.gt(0) ? `usa ${comma(known.rate.percent.toString())}` : ""} onChange={(e) => edit({ rates: draft.rates.map((r, k) => (k === i ? e.target.value : r)) })} /></label>
           ))}
         </div>
         <p className="card-sub">

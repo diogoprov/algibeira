@@ -124,6 +124,10 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
           <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} /> Só os a decidir
         </label>
       </div>
+      <p className="card-sub">
+        “Já no orçamento” só liga o lançamento ao valor que existe. “Falta lançar” soma o valor à categoria naquele mês.
+        “Fora do orçamento” serve para empréstimo e acerto entre pessoas. Se o app ligou um lançamento errado, use “corrigir”: a sua escolha vale mais que a dele.
+      </p>
       {shown.length === 0 ? (
         <p className="muted">Nada a decidir neste mês.</p>
       ) : (
@@ -152,10 +156,6 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
           </table>
         </div>
       )}
-      <footer>
-        “Já no orçamento” só liga o lançamento ao valor que existe. “Falta lançar” soma o valor à categoria naquele mês.
-        “Fora do orçamento” serve para empréstimo e acerto entre pessoas. Se o app ligou um lançamento errado, use “corrigir”: a sua escolha vale mais que a dele.
-      </footer>
     </>
   );
 }
@@ -190,15 +190,21 @@ function Settled({ line, decide }: { line: Line; decide: Decide }) {
 
 function Decide({ line, decide }: { line: Line; decide: Decide }) {
   const [categoryId, setCategoryId] = useState("");
+  const [missing, setMissing] = useState(false); // clicou sem dizer a categoria
+  const choose = (decision: Decision) => {
+    if (categoryId) void decide(line, decision, categoryId);
+    else setMissing(true);
+  };
   return (
     <div className="decide">
-      <select aria-label={`Categoria de ${line.description}`} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+      <select aria-label={`Categoria de ${line.description}`} value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setMissing(false); }}>
         <option value="">Escolha a categoria</option>
         {categoryOptions()}
       </select>
-      <button disabled={!categoryId} onClick={() => void decide(line, "budgeted", categoryId)}>Já no orçamento</button>
-      <button disabled={!categoryId} onClick={() => void decide(line, "entry", categoryId)}>Falta lançar</button>
+      <button onClick={() => choose("budgeted")}>Já no orçamento</button>
+      <button onClick={() => choose("entry")}>Falta lançar</button>
       <button onClick={() => void decide(line, "outside", null)}>Fora do orçamento</button>
+      {missing && <p role="alert">Escolha a categoria antes.</p>}
     </div>
   );
 }

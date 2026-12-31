@@ -73,28 +73,30 @@ export function Expected({ cells, rules, until, onChange }: { cells: BudgetCell[
           <CategoryOptions kind={kind} keep={draft.categoryId} />
         </select>
       </label>
-      <label>Valor por mês (R$) <input required inputMode="decimal" size={10} placeholder="1.234,00" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
+      <label>Valor por mês (R$) <input required inputMode="decimal" size={12} placeholder="ex.: 1.234,00" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} /></label>
       <label>De <MonthSelect from={current} to={until} value={draft.from} onChange={(from) => set({ from })} /></label>
       <label>até <MonthSelect from={current} to={until} value={draft.to} onChange={(to) => set({ to })} /></label>
       <label><input type="checkbox" checked={draft.adjusts} onChange={(e) => set({ adjusts: e.target.checked })} /> Sobe com a inflação</label>
       {kind === "expense" && <label><input type="checkbox" checked={draft.variable} onChange={(e) => set({ variable: e.target.checked })} /> Dá para reduzir</label>}
-      <button className="primary" disabled={busy}>Gravar</button>
-      <button type="button" onClick={() => edit(null)}>Cancelar</button>
-      {draft.id !== null && (
-        removing ? (
-          <span>
-            Remover {name} da projeção? Não dá para desfazer.{" "}
-            <button type="button" disabled={busy} onClick={() => void run(() => send(`/rules/${draft.id}`, undefined, "DELETE"), `Removido: ${name}.`)}>Sim, remover</button>{" "}
-            <button type="button" autoFocus onClick={() => setRemoving(false)}>Não</button>
-          </span>
-        ) : <button type="button" disabled={busy} onClick={() => setRemoving(true)}>Remover</button>
-      )}
       {average && new Decimal(average.amount).gt(0) && (
         <span>
           Média de {average.months} {average.months === 1 ? "mês fechado" : "meses fechados"}: R$ {formatBRL(average.amount)}.{" "}
           <button type="button" onClick={() => set({ amount: formatBRL(average.amount) })}>Usar</button>
         </span>
       )}
+      <div className="actions">
+        <button className="primary" disabled={busy}>Gravar</button>
+        <button type="button" onClick={() => edit(null)}>Cancelar</button>
+        {draft.id !== null && (
+          removing ? (
+            <>
+              <span className="ask">Remover {name} da projeção? Não dá para desfazer.</span>
+              <button type="button" className="danger" disabled={busy} onClick={() => void run(() => send(`/rules/${draft.id}`, undefined, "DELETE"), `Removido: ${name}.`)}>Sim, remover</button>
+              <button type="button" autoFocus onClick={() => setRemoving(false)}>Não</button>
+            </>
+          ) : <button type="button" disabled={busy} onClick={() => setRemoving(true)}>Remover</button>
+        )}
+      </div>
       {message?.error && <p role="alert">{message.text}</p>}
     </form>
   );
