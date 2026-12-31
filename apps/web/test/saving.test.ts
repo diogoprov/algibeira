@@ -855,6 +855,8 @@ describe("campo de categoria", () => {
     fireEvent.scroll(document);
     expect([list()!.style.top, list()!.style.bottom]).toEqual(["", "54px"]);
     fireEvent.scroll(list()!); // rolar a própria lista não mexe nela
+    fireEvent.keyDown(input, { key: "ArrowUp" }); // sem nenhuma marcada, vai para a última
+    expect(document.querySelector('[role="option"]:last-of-type.is-active')).toBeTruthy();
     fireEvent.mouseMove(screen.getByRole("option", { name: "Aluguel" }));
     expect(fireEvent.mouseDown(screen.getByRole("option", { name: "Aluguel" }))).toBe(false); // o foco não sai do campo
     fireEvent.keyDown(input, { key: "ArrowUp" });
@@ -865,6 +867,10 @@ describe("campo de categoria", () => {
     fireEvent.click(input);
     fireEvent.click(screen.getByRole("option", { name: "Aluguel" })); // escolher a mesma só fecha a lista
     expect(list()).toBeNull();
+    fireEvent.change(input, { target: { value: "zzz" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" }); // nada para marcar
+    expect(screen.getByText("Nenhuma categoria com “zzz”.")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Escape" });
     fireEvent.click(input);
     place(-80);
     fireEvent.scroll(document);
@@ -932,7 +938,12 @@ describe("servidor parado e janela fechada", () => {
   it.each([
     ["metas", "/api/goals", "Não consegui ler as metas."],
     ["liquidez", "/api/reserve", "Não consegui ler a reserva de emergência."],
+    ["objetivos", "/api/reserve", "Não consegui conferir se o dinheiro separado também está na reserva de emergência."],
+    ["importar", "/api/inbox", "Não consegui ler a pasta de entrada."],
+    ["ano", "/api/checked-months", "Não consegui ler os meses já conferidos."],
+    ["ir", "/api/positions", "Não consegui ler os ativos e as dívidas."],
   ])("%s: só %s falha, e o resto da tela continua", async (view, broken, text) => {
+    setManualCell(db, { category: I("Salário"), month: "2026-03", amount: "100.00" }, true); // o Relatório pergunta se março está completo
     const working = globalThis.fetch;
     vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (path === broken ? Promise.resolve(new Response("{}", { status: 500 })) : working(path, init)));
     await open(`#${view}/2026`);
