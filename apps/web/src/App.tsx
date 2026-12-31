@@ -33,7 +33,7 @@ const HOME: Address<View> = { view: "inicio", year: THIS_YEAR, month: null };
 const here = () => fromHash(location.hash, VIEWS, HOME, LAST_YEAR, OLD_VIEWS);
 // Telas que só abrem com os dados do ano. As de um ano só também têm os botões para trocá-lo.
 const BY_YEAR: View[] = ["planilha", "carteira", "rentabilidade", "ano", "mes", "ir"];
-const NEEDS_DATA: View[] = [...BY_YEAR, "inicio", "liquidez", "fundos", "aposentadoria", "objetivos", "ciclo"];
+const NEEDS_DATA: View[] = [...BY_YEAR, "inicio", "liquidez", "fundos", "acoes", "aposentadoria", "objetivos", "ciclo"];
 
 tellWindow(); // ao recarregar, a janela esquece os nomes da página anterior
 window.addEventListener("beforeunload", (e) => {

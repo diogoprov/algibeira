@@ -618,6 +618,39 @@ describe("Investimentos", () => {
   });
 });
 
+describe("Ações", () => {
+  it("acompanhar grava, deixar de acompanhar desfaz; código de ETF explica", async () => {
+    await open("#acoes/2026");
+    const box = await card("Preço e lucro das ações");
+    const before = everything();
+    type(/^Acompanhar outra ação/, "DEMO11", box);
+    press(box, "Acompanhar");
+    await alerts("Use o código da ação");
+    expect(everything()).toBe(before);
+    type(/^Acompanhar outra ação/, "demo4", box);
+    press(box, "Acompanhar");
+    await card("Preço e lucro das ações", "DEMO4 acompanhando", "Clique em “Atualizar da B3 e da CVM” para buscar os dados.");
+    press(box, "Deixar de acompanhar DEMO4");
+    await until(() => expect(everything()).toBe(before));
+  });
+
+  it("diz por que falta um número", async () => {
+    // ⚠️ DADOS FICTÍCIOS.
+    const base = { company: "EMPRESA FICTICIA", sector: "Setor Teste", price: "20.00", priceDate: "2026-12-14", until: "2026-09-30", issue: null, equity: "1000.00", profit: "200.00", pvp: null, pl: null, roe: null, peers: null };
+    const put = (ticker: string, over: object) => {
+      db.prepare("INSERT INTO setting (name, value) VALUES (?, '1')").run(`stock-follow/${ticker}`);
+      db.prepare("INSERT INTO setting (name, value) VALUES (?, ?)").run(`stock-data/${ticker}`, JSON.stringify({ ticker, ...base, ...over }));
+    };
+    put("AAAA3", { issue: "shares" });
+    put("BBBB3", { profit: "-5.00", pvp: "0.50", roe: "-0.5" });
+    put("CCCC3", { equity: "-1000.00", sector: null });
+    put("DDDD3", { issue: "register", company: null, sector: null, equity: null, profit: null, until: null });
+    db.prepare("INSERT INTO holding (account, month, as_of, name, value, currency, import_batch_id) SELECT 'Conta Teste', '2026-12', '2026-12-14', 'ETFX11 · Ações', '1.00', 'BRL', id FROM import_batch LIMIT 1").run();
+    await open("#acoes/2026");
+    await card("Preço e lucro das ações", "Menos de cinco empresas com dados e negociação", "falta ou não bate com o capital registrado", "Prejuízo em 12 meses: não há P/L.", "Patrimônio negativo", "não informa um setor", "Não encontrei esta ação no cadastro", "Fora da comparação: ETFX11.");
+  });
+});
+
 describe("Ajustes, Início e Relatório", () => {
   it("categoria: renomear vale na Planilha", async () => {
     await open("#categorias/2026");

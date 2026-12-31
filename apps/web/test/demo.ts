@@ -79,6 +79,12 @@ function seed(db: DatabaseSync) {
     ticker: "TEST11", name: "FUNDO FICTICIO", priceDate: "2026-12-14", price: "100.00", priceYearAgo: "100.00", navs: [{ month: "2026-11", value: "125.00" }],
     payments: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, date: i === 0 ? "2025-12-20" : `2026-${String(i).padStart(2, "0")}-20`, amount: "1.00" })),
   }));
+  // Uma ação inventada: P/VP 2,00 = P/L 10,00 × 20% de lucro sobre o patrimônio.
+  asset.run("TEST3 · Ações", "0.00", batch);
+  db.prepare("INSERT INTO setting (name, value) VALUES ('stock-data/TEST3', ?)").run(JSON.stringify({
+    ticker: "TEST3", company: "EMPRESA FICTICIA", sector: "Setor Teste", price: "20.00", priceDate: "2026-12-14", until: "2026-09-30", issue: null,
+    equity: "1000.00", profit: "200.00", pvp: "2.00", pl: "10.00", roe: "20.0", peers: { count: 8, pvp: "1.00", pl: "10.20", roe: "9.0" },
+  }));
   // Conta corrente: 1.000 no começo de novembro, 3.400 no fim dele e 7.450 em 14/12, com um Pix que ainda não está em nenhuma categoria.
   const statement = db.prepare("INSERT INTO statement (account, holder, from_date, to_date, opening_balance, import_batch_id) VALUES ('Conta Exemplo', NULL, ?, ?, ?, ?)");
   statement.run("2026-11-01", "2026-11-30", "1000.00", batch);

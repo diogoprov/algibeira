@@ -90,6 +90,12 @@ describe("cada tela abre com os valores certos", () => {
     await card("Renda e preço dos fundos", "TEST11 na carteira100,000,0% em 12 meses9,60%0,8012,00%—", "Clique em “Atualizar da B3 e da CVM”"); // 12 × 1,00 ÷ 125; 100 ÷ 125; 12 × 1,00 ÷ 100
   });
 
+  it("Ações: os três números ao lado do setor", async () => {
+    await open("#acoes/2026");
+    await card("Preço e lucro das ações", "TEST3 na carteira20,002,00setor 1,0010,00setor 10,2020,0%setor 9,0%30/09/2026",
+      "Setor na CVM: Setor Teste, ao lado de outras 8 empresas. Contra a do meio, custa mais sobre o patrimônio, custa parecido sobre o lucro e lucra mais sobre o patrimônio.");
+  });
+
   it("Vida: retirada, objetivos e ciclo", async () => {
     await open("#aposentadoria/2026");
     await card("Quanto dá para retirar", "Contas que entram na soma (1 de 1)");
