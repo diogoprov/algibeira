@@ -239,6 +239,10 @@ Achou uma falha de segurança? [Avise em particular](SECURITY.md).
 
 Esta é uma conferência nossa, não uma certificação: nenhum desses órgãos avaliou ou aprovou o app.
 
+## De onde vêm os métodos
+
+O que a pesquisa apoia, o que ela contraria e o que é só regra prática em cada conta do app, inclusive no método 2 em 1 dos fundos imobiliários: [REFERENCIAS.md](REFERENCIAS.md).
+
 ## Regras dos valores
 
 - O valor digitado por você vence sempre; nenhuma importação o substitui.
