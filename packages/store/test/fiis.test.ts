@@ -21,9 +21,15 @@ function zip(files: Record<string, string>): Buffer {
   return Buffer.concat([...parts, ...index, end]);
 }
 const quotes = (day: string, cents: string) => zip({ "C.TXT": ["00COTAHIST", `01${day}12${"TEST11".padEnd(12)}010${"FII TESTE".padEnd(12)}`.padEnd(108, "0") + cents.padStart(13, "0").padEnd(122, "0") + "BRTESTCTF001001"].join("\r\n") });
+const ASSETS = "Total_Investido;CRI;CRI_CRA;LCI;LCI_LCA;LIG;Letras_Hipotecarias;Direitos_Bens_Imoveis;Acoes_Sociedades_Atividades_FII;Cotas_Sociedades_Atividades_FII;FII;Obrigacoes_Aquisicao_Imoveis;Obrigacoes_Securitizacao_Recebiveis";
 const navs = (year: string, ...rows: string[]) => zip({
   [`inf_mensal_fii_geral_${year}.csv`]: "CNPJ_Fundo_Classe;Codigo_ISIN\r\n11.111.111/0001-11;BRTESTCTF001\r\n22.222.222/0001-22;BRTESTCTF001",
-  [`inf_mensal_fii_complemento_${year}.csv`]: ["CNPJ_Fundo_Classe;Data_Referencia;Versao;Valor_Patrimonial_Cotas", ...rows].join("\r\n"),
+  [`inf_mensal_fii_complemento_${year}.csv`]: ["CNPJ_Fundo_Classe;Data_Referencia;Versao;Valor_Patrimonial_Cotas;Patrimonio_Liquido;Valor_Ativo", ...rows.map((r) => `${r};1000;1200`)].join("\r\n"),
+  [`inf_mensal_fii_ativo_passivo_${year}.csv`]: `CNPJ_Fundo_Classe;Data_Referencia;Versao;${ASSETS}\r\n11.111.111/0001-11;${year}-11-01;1;900;0;0;0;0;0;0;900;0;0;0;120;0`,
+});
+const quarter = (year: string, result: string, properties = "") => zip({
+  [`inf_trimestral_fii_resultado_contabil_financeiro_${year}.csv`]: `CNPJ_Fundo_Classe;Data_Referencia;Versao;Rendimentos_Declarados;Resultado_Financeiro_Liquido_Acumulado\r\n11.111.111/0001-11;${result}`,
+  [`inf_trimestral_fii_imovel_${year}.csv`]: `CNPJ_Fundo_Classe;Data_Referencia;Versao;Classe;Area;Percentual_Vacancia\r\n${properties}`,
 });
 const notice = (date: string, value: string) => `<D><InformeRendimentos><Provento><CodNegociacao>TEST11</CodNegociacao><Rendimento><DataBase>${date}</DataBase><ValorProvento>${value}</ValorProvento></Rendimento></Provento></InformeRendimentos></D>`;
 
@@ -33,7 +39,9 @@ function internet(over: Record<string, () => Response> = {}) {
   const ok = (b: Buffer | string) => () => new Response(new Uint8Array(Buffer.from(b)));
   const answers: Record<string, () => Response> = {
     "COTAHIST_D25122099": ok(quotes("20991225", "10000")), "COTAHIST_D25122098": ok(quotes("20981225", "8000")),
-    "fii_2098.zip": ok(navs("2098", "11.111.111/0001-11;2098-12-01;1;104")), "fii_2099.zip": ok(navs("2099", "11.111.111/0001-11;2099-11-01;1;105", "22.222.222/0001-22;2099-11-01;1;3")),
+    "trimestral_fii_2098.zip": ok(quarter("2098", "2098-12-31;1;60;50")),
+    "trimestral_fii_2099.zip": ok(quarter("2099", "2099-06-30;1;50;50", "11.111.111/0001-11;2099-09-30;1;Imóveis para renda acabados;100;0.05")),
+    "mensal_fii_2098.zip": ok(navs("2098", "11.111.111/0001-11;2098-12-01;1;104")), "mensal_fii_2099.zip": ok(navs("2099", "11.111.111/0001-11;2099-11-01;1;105", "22.222.222/0001-22;2099-11-01;1;3")),
     "cnpjFundo=11111111000111": ok(JSON.stringify({ data: [
       { id: 9, status: "AC", dataEntrega: "10/12/2099 16:30" }, { id: 8, status: "CC", dataEntrega: "10/12/2099 16:00" },
       { id: 7, status: "AC", dataEntrega: "10/11/2099 16:30" }, { id: 1, status: "AC", dataEntrega: "10/01/2090 16:30" }] })),
@@ -60,7 +68,8 @@ describe("fundos imobiliários", () => {
     expect(await refreshFiis(db, get, now)).toEqual({ missing: [] });
     const [row] = loadFiis(db);
     expect(row).toMatchObject({ ticker: "TEST11", held: false, data: { price: "100.00", priceDate: "2099-12-25", priceYearAgo: "80.00" } });
-    expect(analyzeFii(row!.data!)).toMatchObject({ yield: "9.50", pvp: "0.95", band: "discount", change: "25.0" });
+    expect(analyzeFii(row!.data!)).toMatchObject({ yield: "9.50", pvp: "0.95", income: "9.05", pvpYearAgo: "0.77", change: "25.0" });
+    expect(row!.data!.market).toMatchObject({ kind: "brick", debt: "10.0", peers: null, vacancy: { percent: "5.0", month: "2099-09" }, paidOut: { percent: "110.0", until: "2099-06" } });
     expect(urls.filter((u) => u.includes("downloadDocumento")).map((u) => u.split("id=")[1])).toEqual(["9", "7"]);
     const again = internet(); // o aviso já lido não é baixado de novo
     await refreshFiis(db, again.get, now);
@@ -75,6 +84,14 @@ describe("fundos imobiliários", () => {
     await expect(refreshFiis(db, internet({ "Documento?id=7": () => new Response("", { status: 500 }) }).get, now)).rejects.toThrow();
     expect(loadFiis(db).every((r) => r.data === null)).toBe(true);
     expect(await refreshFiis(db, internet().get, now)).toEqual({ missing: ["NADA11"] });
+  });
+
+  it("sem o informe trimestral, o resto continua", async () => {
+    const db = openStore(":memory:");
+    followFii(db, "TEST11", true);
+    const none = () => new Response("", { status: 404 });
+    expect(await refreshFiis(db, internet({ "trimestral_fii_2098.zip": none, "trimestral_fii_2099.zip": none }).get, now)).toEqual({ missing: [] });
+    expect(loadFiis(db)[0]!.data!.market).toMatchObject({ kind: "brick", vacancy: null, paidOut: null });
   });
 
   it("sem fundo nenhum, não vai à internet", async () => {
