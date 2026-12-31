@@ -1,25 +1,10 @@
-import { deflateRawSync } from "node:zlib";
 import { analyzeFii } from "@finapp/core";
 import { describe, expect, it } from "vitest";
 import { followFii, loadFiis, refreshFiis, unzip } from "../src/fiis.js";
 import { openStore } from "../src/schema.js";
+import { zip } from "./zip.js";
 
 // ⚠️ DADOS FICTÍCIOS (fundo TEST11, ano 2099), nos formatos da B3 e da CVM. Nenhum teste usa a internet.
-function zip(files: Record<string, string>): Buffer {
-  const [parts, index]: [Buffer[], Buffer[]] = [[], []];
-  let at = 0;
-  for (const [name, text] of Object.entries(files)) {
-    const body = deflateRawSync(Buffer.from(text, "latin1"));
-    const [local, central] = [Buffer.alloc(30), Buffer.alloc(46)];
-    local.write("PK\x03\x04", "latin1"); local.writeUInt16LE(name.length, 26);
-    central.write("PK\x01\x02", "latin1"); central.writeUInt16LE(8, 10); central.writeUInt32LE(body.length, 20); central.writeUInt16LE(name.length, 28); central.writeUInt32LE(at, 42);
-    parts.push(local, Buffer.from(name), body); index.push(central, Buffer.from(name));
-    at += 30 + name.length + body.length;
-  }
-  const end = Buffer.alloc(22);
-  end.write("PK\x05\x06", "latin1"); end.writeUInt16LE(index.length / 2, 10); end.writeUInt32LE(at, 16);
-  return Buffer.concat([...parts, ...index, end]);
-}
 const quotes = (day: string, cents: string) => zip({ "C.TXT": ["00COTAHIST", `01${day}12${"TEST11".padEnd(12)}010${"FII TESTE".padEnd(12)}`.padEnd(108, "0") + cents.padStart(13, "0").padEnd(122, "0") + "BRTESTCTF001001"].join("\r\n") });
 const ASSETS = "Total_Investido;CRI;CRI_CRA;LCI;LCI_LCA;LIG;Letras_Hipotecarias;Direitos_Bens_Imoveis;Acoes_Sociedades_Atividades_FII;Cotas_Sociedades_Atividades_FII;FII;Obrigacoes_Aquisicao_Imoveis;Obrigacoes_Securitizacao_Recebiveis";
 const navs = (year: string, ...rows: string[]) => zip({

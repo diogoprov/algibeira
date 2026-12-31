@@ -25,3 +25,4 @@ export * from "./backup.js";
 export * from "./inbox.js";
 export * from "./upcoming.js";
 export * from "./fiis.js";
+export * from "./stocks.js";

@@ -10,7 +10,7 @@ const CVM = "https://dados.cvm.gov.br/dados/FII/DOC/INF_MENSAL/DADOS/inf_mensal_
 const CVM_QUARTER = "https://dados.cvm.gov.br/dados/FII/DOC/INF_TRIMESTRAL/DADOS/inf_trimestral_fii_";
 const FNET = "https://fnet.bmfbovespa.com.br/fnet/publico/";
 
-type Get = (url: string) => Promise<Response>;
+export type Get = (url: string) => Promise<Response>;
 const download: Get = (url) => fetch(url, { signal: AbortSignal.timeout(20_000), headers: { "user-agent": "Mozilla/5.0" } });
 
 const FOLLOW = "fii-follow/";
@@ -28,7 +28,7 @@ function heldTickers(db: DatabaseSync): string[] {
   return rows.flatMap(({ name }) => (/^([A-Z]{4}11) · Fundos Imobiliários$/.exec(name)?.[1] ?? []));
 }
 
-const names = (db: DatabaseSync, prefix: string) =>
+export const names = (db: DatabaseSync, prefix: string) =>
   db.prepare("SELECT name, value FROM setting WHERE name LIKE ? ORDER BY name").all(`${prefix}%`) as { name: string; value: string }[];
 
 export function loadFiis(db: DatabaseSync): FiiRow[] {
@@ -44,8 +44,8 @@ export function followFii(db: DatabaseSync, ticker: string, follow: boolean): vo
   else db.prepare("DELETE FROM setting WHERE name = ?").run(FOLLOW + ticker);
 }
 
-// Arquivos de um .zip, pelo índice que fica no fim dele.
-export function unzip(zip: Buffer): Map<string, Buffer> {
+// Arquivos de um .zip, pelo índice que fica no fim dele. `wanted` evita abrir os que não servem: alguns têm quase 100 MB.
+export function unzip(zip: Buffer, wanted: (name: string) => boolean = () => true): Map<string, Buffer> {
   const end = zip.lastIndexOf(Buffer.from("PK\x05\x06", "latin1"));
   if (end === -1) throw new Error("arquivo .zip fora do formato");
   const files = new Map<string, Buffer>();
@@ -54,23 +54,24 @@ export function unzip(zip: Buffer): Map<string, Buffer> {
     const [method, size, nameLength, extra, comment, start] = [zip.readUInt16LE(at + 10), zip.readUInt32LE(at + 20), zip.readUInt16LE(at + 28), zip.readUInt16LE(at + 30), zip.readUInt16LE(at + 32), zip.readUInt32LE(at + 42)];
     const from = start + 30 + zip.readUInt16LE(start + 26) + zip.readUInt16LE(start + 28);
     const body = zip.subarray(from, from + size);
-    files.set(zip.toString("latin1", at + 46, at + 46 + nameLength), method === 0 ? body : inflateRawSync(body));
+    const name = zip.toString("latin1", at + 46, at + 46 + nameLength);
+    if (wanted(name)) files.set(name, method === 0 ? body : inflateRawSync(body));
     at += 46 + nameLength + extra + comment;
   }
   return files;
 }
 
-async function readZip(get: Get, url: string): Promise<Map<string, string> | null> {
+export async function readZip(get: Get, url: string, wanted?: (name: string) => boolean): Promise<Map<string, string> | null> {
   const r = await get(url);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`resposta ${r.status}`);
-  return new Map([...unzip(Buffer.from(await r.arrayBuffer()))].map(([name, body]) => [name, body.toString("latin1")]));
+  return new Map([...unzip(Buffer.from(await r.arrayBuffer()), wanted)].map(([name, body]) => [name, body.toString("latin1")]));
 }
 
 const shiftDay = (day: string, by: number) => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);
 
 // Último pregão até `day`: fim de semana e feriado não têm arquivo.
-async function readPrices(get: Get, day: string) {
+export async function readPrices(get: Get, day: string) {
   for (let back = 0; back < 10; back++) {
     const [y, m, d] = shiftDay(day, -back).split("-");
     const files = await readZip(get, `${B3}${d}${m}${y}.ZIP`);
