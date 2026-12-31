@@ -10,13 +10,18 @@ function mark(next: boolean) {
   for (const listener of listeners) listener();
 }
 
-// Toda chamada ao servidor local passa por aqui.
+// Toda chamada ao servidor local passa por aqui. Resposta de um pedido feito antes da queda pode chegar depois dela: não
+// prova que ele voltou.
+let calls = 0;
+let failedAt = 0;
 export async function reach(path: string, init?: RequestInit): Promise<Response> {
+  const call = ++calls;
   try {
     const r = await fetch(path, init);
-    mark(false);
+    if (call > failedAt) mark(false);
     return r;
   } catch (e) {
+    failedAt = calls;
     mark(true);
     throw e;
   }

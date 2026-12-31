@@ -201,6 +201,23 @@ describe("menu, ano vazio e servidor fora do ar", () => {
     await card("Relatório de 2028", "Devem sobrar R$ 32.400,00"); // 12 × (5.000 − 2.300)
   });
 
+  it("janela estreita: os nomes das linhas vão para uma legenda embaixo do gráfico", async () => {
+    const wide = globalThis.ResizeObserver;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private tell: (e: { contentRect: { width: number } }[]) => void) {}
+      observe() { this.tell([{ contentRect: { width: 320 } }]); }
+      disconnect() {}
+    });
+    try {
+      await open("#rentabilidade/2026");
+      const box = await card("Liberdade financeira");
+      await waitFor(() => expect(box.querySelector(".line-legend")?.textContent).toMatch(/^No ano \d+,\d+%No mês \d+,\d+%$/), WAIT);
+      expect(box.querySelector(".end-label")).toBeNull();
+    } finally {
+      vi.stubGlobal("ResizeObserver", wide);
+    }
+  });
+
   it("sem servidor, avisa em vez de mostrar zero", async () => {
     const working = globalThis.fetch;
     vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));

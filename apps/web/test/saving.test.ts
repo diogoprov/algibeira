@@ -160,8 +160,9 @@ describe("Extratos", () => {
     const salary = async () => (await screen.findByText("Salário Teste", {}, WAIT)).closest("tr")!;
     press(await salary(), "corrigir");
     press(await salary(), "Fora do orçamento");
-    await until(async () => expect((await salary()).textContent).toContain("Fora do orçamento"));
-    expect(rows("SELECT decision FROM statement_line WHERE decision IS NOT NULL")).toEqual([{ decision: "outside" }]);
+    await until(() => expect(rows("SELECT decision FROM statement_line WHERE decision IS NOT NULL")).toEqual([{ decision: "outside" }]));
+    await until(async () => expect(within(await salary()).queryByRole("button", { name: "Fora do orçamento" })).toBeNull());
+    expect((await salary()).textContent).toContain("Fora do orçamento");
   });
 });
 
@@ -828,6 +829,51 @@ describe("campo de categoria", () => {
     expect(input.value).toBe(next);
   });
 
+  it("a lista acompanha a rolagem, abre para cima perto do fim da tela e fecha se o campo sai dela", async () => {
+    await open("#extratos/2026");
+    const input = await field();
+    const place = (top: number) => (input.getBoundingClientRect = () => ({ left: 10, width: 300, top, bottom: top + 32 }) as DOMRect);
+    place(100);
+    fireEvent.click(input);
+    const list = () => screen.queryByRole("listbox");
+    expect(list()!.style.top).toBe("136px");
+    place(window.innerHeight - 50);
+    fireEvent.scroll(document);
+    expect([list()!.style.top, list()!.style.bottom]).toEqual(["", "54px"]);
+    fireEvent.scroll(list()!); // rolar a própria lista não mexe nela
+    fireEvent.mouseMove(screen.getByRole("option", { name: "Aluguel" }));
+    expect(fireEvent.mouseDown(screen.getByRole("option", { name: "Aluguel" }))).toBe(false); // o foco não sai do campo
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.value).toBe("Aluguel");
+    fireEvent.click(input);
+    fireEvent.click(screen.getByRole("option", { name: "Aluguel" })); // escolher a mesma só fecha a lista
+    expect(list()).toBeNull();
+    fireEvent.click(input);
+    place(-80);
+    fireEvent.scroll(document);
+    expect(list()).toBeNull();
+  });
+
+  it("Lançamentos: o filtro por categoria também busca, e “todas” desfaz", async () => {
+    await open("#lancamentos/2026");
+    await shows("24 lançamentos");
+    pick("Categoria", E("Restaurantes"));
+    await shows("12 lançamentos");
+    pick("Categoria", "");
+    await shows("24 lançamentos");
+  });
+
+  it("valores esperados: a média dos meses fechados preenche o campo", async () => {
+    await open("#esperados/2026");
+    const box = await card("3 valores por mês");
+    press(box, "Novo gasto");
+    pick(/^Gasto/, E("Energia"), box);
+    press(box, "Usar");
+    expect(within(box).getByLabelText<HTMLInputElement>(/^Valor por mês/).value).toBe("200,00");
+  });
+
   it("sair do campo sem escolher não muda nada", async () => {
     await open("#lancamentos/2026");
     const before = everything();
@@ -840,6 +886,58 @@ describe("campo de categoria", () => {
 });
 
 describe("servidor parado e janela fechada", () => {
+  // Abre com tudo no ar, quebra a leitura e troca de tela: os cartões da tela nova nascem sem dados.
+  const goBroken = async (view: string, answer: () => Promise<Response>) => {
+    await open("#planilha/2026");
+    await screen.findByRole("button", { name: /^Energia, Nov/ }, WAIT); // só aparece com os dados do ano lidos
+    vi.stubGlobal("fetch", answer);
+    location.hash = `${view}/2026`;
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).not.toBe("Planilha"));
+  };
+
+  it.each([
+    ["inicio", "Não consegui ler o patrimônio."], ["lancamentos", "Não consegui ler os lançamentos."], ["extratos", "Não consegui ler os extratos."],
+    ["projecao", "Não consegui ler os dados da projeção."], ["carteira", "Não consegui ler os ativos."], ["carteira", "Não consegui ler a divisão da carteira."],
+    ["rentabilidade", "Não consegui ler a rentabilidade."], ["liquidez", "Não consegui ler a liquidez dos investimentos."],
+    ["fundos", "Não consegui ler"], ["aposentadoria", "Não consegui ler os dados da retirada."],
+    ["dividas", "Não consegui ler as dívidas e os bens."],
+  ])("%s: “%s” se a leitura falha, e um aviso só se o servidor parou", async (view, text) => {
+    const online = globalThis.fetch;
+    await goBroken(view, () => Promise.resolve(new Response('{"error":"falha de teste"}', { status: 500 })));
+    await alerts(text);
+    expect(screen.queryByText("O servidor local não respondeu.")).toBeNull(); // ele respondeu: o problema é da leitura
+    cleanup();
+    vi.stubGlobal("fetch", online);
+    await goBroken(view, () => Promise.reject(new Error("fora do ar")));
+    await alerts("O servidor local não respondeu.");
+    await until(() => expect(screen.getAllByRole("alert")).toHaveLength(1));
+    expect(document.body.textContent).not.toContain(text);
+  });
+
+  it("serviços parecidos: mostra os grupos que o modelo achou, com o valor de cada um", async () => {
+    await open("#metas/2026");
+    const ask = await screen.findByRole("button", { name: "Procurar serviços parecidos", hidden: true }, WAIT);
+    const groups = [{ reason: "Dois de música", question: "Usa os dois?", services: [{ name: "Som Teste", monthly: true, amount: "20.00", last: "2026-12-01" }, { name: "Toca Teste", monthly: false, amount: "99.00", last: "2026-03-05" }] }];
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ compared: 2, groups }))));
+    fireEvent.click(ask);
+    await shows("Som Teste: R$ 20,00 por mês");
+    await shows("Toca Teste: R$ 99,00, última cobrança em 05/03/2026");
+  });
+
+  it("resposta pedida antes da queda não apaga o aviso", async () => {
+    const { reach } = await import("../src/connection");
+    let answer!: (r: Response) => void;
+    await open("#carteira/2026");
+    await card("Patrimônio");
+    vi.stubGlobal("fetch", () => new Promise<Response>((r) => (answer = r)));
+    const slow = reach("/api/x");
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
+    await reach("/api/x").catch(() => undefined);
+    answer(new Response("{}"));
+    await slow;
+    await alerts("O servidor local não respondeu.");
+  });
+
   it("um aviso só; “Tentar de novo” traz a tela de volta", async () => {
     const working = globalThis.fetch;
     vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
@@ -852,18 +950,24 @@ describe("servidor parado e janela fechada", () => {
     expect(screen.queryAllByRole("alert").map((a) => a.textContent)).not.toContain("O servidor local não respondeu.");
   });
 
-  it("queda no meio de uma edição: o que foi digitado continua na tela quando ele volta", async () => {
+  it.each([
+    ["objetivos", "Objetivos com valor e prazo", "Objetivo", "Viagem"],
+    ["carteira", "Divisão por classe", "Meta: Renda Fixa", "77"], // depende dos dados do ano, relidos na volta
+  ])("queda no meio de uma edição em %s: o que foi digitado continua na tela quando ele volta", async (view, title, label, text) => {
     const working = globalThis.fetch;
-    await open("#objetivos/2026");
-    const box = await card("Objetivos com valor e prazo");
-    type("Objetivo", "Viagem", box);
+    await open(`#${view}/2026`);
+    const box = await card(title);
+    type(label, text, box);
     vi.stubGlobal("fetch", () => Promise.reject(new Error("fora do ar")));
     window.dispatchEvent(new Event("focus"));
     await alerts("O servidor local não respondeu.");
-    vi.stubGlobal("fetch", working);
+    const read: string[] = [];
+    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => (read.push(path), working(path, init)));
     click("Tentar de novo");
     await until(() => expect(screen.queryAllByRole("alert").some((a) => /não respondeu/.test(a.textContent))).toBe(false));
-    expect(screen.getByLabelText<HTMLInputElement>("Objetivo").value).toBe("Viagem");
+    await until(() => expect(read.filter((p) => p === "/api/budget/2026").length).toBeGreaterThan(1)); // relidos na volta
+    expect(box.isConnected).toBe(true); // o mesmo cartão, não um novo
+    expect(within(box).getAllByLabelText<HTMLInputElement>(label)[0]!.value).toBe(text);
   });
 
   it("fechar ou recarregar com mudança não gravada pergunta, e a janela do Mac e a do Windows sabem o que falta", async () => {

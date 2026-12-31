@@ -156,10 +156,11 @@ export function App() {
   useEffect(() => {
     if (wasOffline.current && !offline) {
       if (hasFailedCards() && unsavedCards().length === 0) setAttempt((n) => n + 1);
-      onChanged();
+      if (error) onChanged();
+      else refresh(); // sem passar por "sem dados", que desmontaria a tela
     }
     wasOffline.current = offline;
-  }, [offline, onChanged]);
+  }, [offline, error, onChanged, refresh]);
   const years = Array.from({ length: LAST_YEAR - firstYear + 1 }, (_, i) => firstYear + i);
   const sections = data ? buildGrid(data.grid) : [];
   const cellId = (categoryId: string, m: number) => `${categoryId}|${m}`;
