@@ -124,21 +124,25 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 **Conclusão:** são critérios para começar a olhar, não um sinal de compra ou venda. Não achamos trabalho revisado por pares que teste estas leituras juntas em FIIs; tirá-las dos estudos acima é interpretação nossa. Um preprint usa yield e P/VP para escolher em que fundo aportar ([Rossiter 2026](https://doi.org/10.2139/ssrn.6684078)).
 
-## Ações: preço, patrimônio e lucro
+## Ações: preço, patrimônio, lucro e dividendos
 
 **O app faz:** mostra três números de cada empresa, cada um ao lado do valor do meio das outras empresas do mesmo setor na CVM.
 
 - **P/VP:** preço ÷ patrimônio por ação. **P/L:** preço ÷ lucro por ação em 12 meses. **Lucro sobre o patrimônio:** lucro de 12 meses ÷ patrimônio na data do balanço.
 - Só entra a parte dos acionistas da empresa, sem minoritários e sem as ações em tesouraria. O P/VP é o P/L vezes o lucro sobre o patrimônio: não são três sinais separados.
+- **Dividendos em 12 meses:** dividendos e juros sobre capital próprio declarados ÷ valor da empresa na bolsa, sem descontar imposto. **Parte do lucro paga:** dividendos ÷ lucro dos mesmos 12 meses. Estes dois não são comparados com o setor.
+- O dividendo sai da mutação do patrimônio e só vale se a demonstração do valor adicionado ou a dos fluxos de caixa confirma, com até 10% de diferença. Zero só vale se nenhum dos dois mostra valor. Em 31/12/2026, houve confirmação em 175 de 257 ações com balanço válido.
+- **Avisos:** distribuiu mais do que lucrou, prejuízo em 12 meses e patrimônio negativo.
 - O app não dá nota, não ordena por "barata" e não diz se vale comprar.
 
-**Escolhas nossas, sem teste que tenhamos achado:** ao menos cinco empresas no setor, contando com ela, com R$ 100 mil negociados no último dia; uma ação por empresa, a mais negociada; 5% de diferença como "parecido"; balanço com mais de oito meses não serve; folga de 1% entre o número de ações do balanço e o capital registrado, e entre as linhas do lucro e o total. Se não batem, a ação fica sem dado. Todas as ações da empresa contam igual, mesmo quando um tipo dá direito a mais lucro.
+**Escolhas nossas, sem teste que tenhamos achado:** ao menos cinco empresas no setor, contando com ela, com R$ 100 mil negociados no último dia; uma ação por empresa, a mais negociada; 5% de diferença como "parecido"; balanço com mais de oito meses não serve; folga de 1% entre o número de ações do balanço e o capital registrado, e entre as linhas do lucro e o total; de 10% entre o dividendo declarado e o que o confirma. Se não batem, fica sem dado. Todas as ações da empresa contam igual, mesmo quando um tipo dá direito a mais lucro.
 
 **Apoia, em parte:**
 
 - Nos Estados Unidos, o tamanho e o patrimônio sobre o preço (o inverso do P/VP) explicam boa parte da diferença de retorno entre ações, inclusive a ligada ao lucro sobre o preço ([Fama e French 1992](https://doi.org/10.1111/j.1540-6261.1992.tb04398.x)).
 - No Brasil, o patrimônio sobre o preço apareceu ligado ao retorno ([Machado, Faff e Silva 2017](https://doi.org/10.1590/1982-7849rac2017170027)), mais no começo do período de 1999 a 2015 ([Varga e Brito 2016](https://doi.org/10.12660/rbfin.v14n2.2016.60916)).
 - Lucro operacional e fluxo de caixa livre foram relevantes no Brasil em 2005–2023 ([Pereira e Leles 2024](https://doi.org/10.12660/rbfin.v22n1.2024.90625)). O app usa outra medida, o lucro líquido.
+- **Avisos de prejuízo e de dividendo acima do lucro.** De 167 empresas da Bolsa de Nova York com prejuízo em 1980–1985, todas com histórico de lucro e dividendo, 50,9% cortaram o dividendo; de 440 sem prejuízo, 1,0% ([DeAngelo, DeAngelo e Skinner 1992](https://doi.org/10.1111/j.1540-6261.1992.tb04685.x)). Quanto mais o dividendo passa do lucro, maior a chance de corte nos quatro trimestres seguintes ([Harris, Ngo e Susnjara 2020](https://doi.org/10.1111/jfir.12204)). Não achamos o mesmo teste para o Brasil.
 
 **Contraria ou limita:**
 
@@ -173,6 +177,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Collins JM (2015). Paying for the Unexpected: Making the Case for a New Generation of Strategies to Boost Emergency Savings, Affording Contingencies, and Liquid Resources for Low-Income Families. *A Fragile Balance*: 1-15. [10.1057/9781137482372_1](https://doi.org/10.1057/9781137482372_1)
 - Conceição PM da (2022). Análise do desempenho da Magic Formula aplicada ao mercado de capitais brasileiro. *Revista Produção Online* 21(4): 2155-2184. [10.14488/1676-1901.v21i4.4385](https://doi.org/10.14488/1676-1901.v21i4.4385)
 - Cooley PL, Hubbard CM, Walz DT (1998). Retirement Savings: Choosing a Withdrawal Rate That Is Sustainable. *AAII Journal*. Sem DOI.
+- DeAngelo H, DeAngelo L, Skinner DJ (1992). Dividends and Losses. *The Journal of Finance* 47(5): 1837-1863. [10.1111/j.1540-6261.1992.tb04685.x](https://doi.org/10.1111/j.1540-6261.1992.tb04685.x)
 - Deaton A (1991). Saving and Liquidity Constraints. *Econometrica* 59(5): 1221. [10.2307/2938366](https://doi.org/10.2307/2938366)
 - Della Vigna S, Malmendier U (2006). Paying Not to Go to the Gym. *American Economic Review* 96(3): 694-719. [10.1257/aer.96.3.694](https://doi.org/10.1257/aer.96.3.694)
 - Dunham LM, Washer KM (2020). Using Life Tables for Retirement Planning. *The Journal of Wealth Management* 23(3): 28-36. [10.3905/jwm.2020.1.120](https://doi.org/10.3905/jwm.2020.1.120)
@@ -184,6 +189,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Goldstein JR, Wachter KW (2006). Relationships between period and cohort life expectancy: Gaps and lags. *Population Studies* 60(3): 257-269. [10.1080/00324720600895876](https://doi.org/10.1080/00324720600895876)
 - Greenhalgh LH, Campani CH (2023). Dividend-yield variation as an asset selection criterion in momentum strategies of Brazilian real estate investment trusts. *Revista Contabilidade & Finanças* 34(91). [10.1590/1808-057x20221667.en](https://doi.org/10.1590/1808-057x20221667.en)
 - Harkin B, Webb TL, Chang BPI, Prestwich A, Conner M, Kellar I et al. (2016). Does monitoring goal progress promote goal attainment? A meta-analysis of the experimental evidence. *Psychological Bulletin* 142(2): 198-229. [10.1037/bul0000025](https://doi.org/10.1037/bul0000025)
+- Harris O, Ngo T, Susnjara J (2020). Implications of Unsustainable Dividends. *The Journal of Financial Research* 43(1): 185-225. [10.1111/jfir.12204](https://doi.org/10.1111/jfir.12204)
 - Heath C, Soll JB (1996). Mental Budgeting and Consumer Decisions. *Journal of Consumer Research* 23(1): 40. [10.1086/209465](https://doi.org/10.1086/209465)
 - Hyndman RJ, Athanasopoulos G (2018). *Forecasting: Principles and Practice*. OTexts.
 - Ibbotson RG, Kaplan PD (2000). Does Asset Allocation Policy Explain 40, 90, or 100 Percent of Performance? *Financial Analysts Journal* 56(1): 26-33. [10.2469/faj.v56.n1.2327](https://doi.org/10.2469/faj.v56.n1.2327)
