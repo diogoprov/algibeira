@@ -9,7 +9,7 @@ import { typed, yearlyCdi } from "./Debts";
 import { Empty, type Go } from "./Empty";
 import { Expected } from "./Expected";
 import { Fold } from "./Fold";
-import { brl, comma, formatBRL, list } from "./format";
+import { brl, comma, formatBRL, list, withSymbol } from "./format";
 import { GoalsForm } from "./GoalsForm";
 import type { View } from "./menu";
 import { MonthSelect } from "./MonthSelect";
@@ -93,7 +93,7 @@ function Projection({ view, cells, rules, txns, expected, onInflation }: {
         {missing.length > 0 && <p role="alert">Sem inflação esperada para {list(missing)}: a projeção está contando zero. Digite ou busque no Banco Central, em Cenários.</p>}
         {band ? (
           <p>
-            Faixa provável: de <strong>R$ {thousands(band.low.at(-1)!)}</strong> a <strong>R$ {thousands(band.high.at(-1)!)}</strong>.
+            Faixa provável: de <strong>{withSymbol("R$", thousands(band.low.at(-1)!))}</strong> a <strong>{withSymbol("R$", thousands(band.high.at(-1)!))}</strong>.
           </p>
         ) : (
           <p className="card-sub">Sem faixa de incerteza: são precisos três meses fechados com compras lançadas uma a uma.</p>

@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { Decimal } from "decimal.js";
 import { type Category, MONTH_NAME } from "@finapp/core";
 import { send, useSave } from "./api";
-import { brl, typedBRL } from "./format";
+import { brl, typedBRL, withSymbol } from "./format";
 import type { GridCell } from "./grid";
 
 type Answer = { saved: true } | { saved: false; closed: boolean; replaces: boolean; before: string | null };
@@ -49,7 +49,7 @@ export function CellEditor({ category, year, month, cell, onSaved, onClose }: {
       ) : (
         <>
           <span role="status">
-            De {question.before === null ? "vazio" : brl(question.before)} para {question.amount === null ? "vazio" : `R$ ${question.amount}`}.
+            De {question.before === null ? "vazio" : brl(question.before)} para {question.amount === null ? "vazio" : withSymbol("R$", question.amount)}.
             {question.closed && " Este mês já fechou."}
             {question.replaces && " O valor de hoje veio de um arquivo e não volta sozinho."}
             {question.amount !== null && " Nenhuma importação futura muda o valor digitado."}
