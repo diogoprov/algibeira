@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   private var received = ""
   private var window: NSWindow!
   private var web: WKWebView!
+  private var pageTitle: NSKeyValueObservation?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let config = WKWebViewConfiguration()
@@ -17,10 +18,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     web = WKWebView(frame: .zero, configuration: config)
     web.uiDelegate = self
     web.navigationDelegate = self
+    web.allowsBackForwardNavigationGestures = true
     window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1200, height: 860),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     window.title = "No Fim das Contas"
+    pageTitle = web.observe(\.title) { [weak self] web, _ in
+      if let title = web.title, !title.isEmpty { self?.window.title = title } // muda com a tela aberta
+    }
     window.contentView = web
     window.minSize = NSSize(width: 400, height: 500)
     window.center()
@@ -65,6 +70,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   func applicationWillTerminate(_ notification: Notification) { server.terminationHandler = nil }
   @objc func reload() { web.reload() }
+  @objc func back() { web.goBack() }
+  @objc func forward() { web.goForward() }
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { printPage() }
   @objc func printPage() {
@@ -130,6 +137,7 @@ app.mainMenu!.items = [
     ("Desfazer", Selector(("undo:")), "z"), ("Recortar", #selector(NSText.cut(_:)), "x"), ("Copiar", #selector(NSText.copy(_:)), "c"),
     ("Colar", #selector(NSText.paste(_:)), "v"), ("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a"),
   ]),
+  menu("Ir", [("Voltar", #selector(AppDelegate.back), "["), ("Avançar", #selector(AppDelegate.forward), "]")]),
   menu("Janela", [
     ("Imprimir…", #selector(AppDelegate.printPage), "p"), ("Recarregar", #selector(AppDelegate.reload), "r"), ("Minimizar", #selector(NSWindow.miniaturize(_:)), "m"),
     ("Fechar", #selector(NSWindow.performClose(_:)), "w"),

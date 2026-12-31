@@ -75,7 +75,7 @@ export function Accounts({ onChanged }: { onChanged: () => void }) {
         no fim de cada mês, em reais.
       </p>
       <p className="card-sub">
-        A meta é comparada com a rentabilidade em Investimentos. Conta sem resgate não entra na conta de amortizar ou investir, em Dívidas e bens.
+        A meta é comparada com a rentabilidade, em Rentabilidade. Conta sem resgate não entra na conta de amortizar ou investir, em Dívidas.
       </p>
       {list.length === 0 && <p>Nenhuma conta ainda.</p>}
       {list.length > 0 && (

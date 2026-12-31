@@ -32,7 +32,7 @@ export function Assets({ values, on, onChange }: { values: AssetValue[]; on: str
   };
   return (
     <section className="card">
-      <h2>Bens</h2>
+      <h2>O que você tem</h2>
       <p className="card-sub">Carro, imóvel e o que mais contar no patrimônio, pelo valor de mercado que você informar. Vendeu? Atualize para 0,00 na data da venda.</p>
       {names.length === 0 && <p>Nenhum bem cadastrado.</p>}
       {names.length > 0 && (

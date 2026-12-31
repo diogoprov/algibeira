@@ -11,10 +11,10 @@ export function toHash({ view, year, month }: Address<string>, home: Address<str
   return `#${view}/${year}${month === null ? "" : `-${String(month).padStart(2, "0")}`}`;
 }
 
-// Endereço que não dá para entender abre o Início.
-export function fromHash<View extends string>(hash: string, views: readonly View[], home: Address<View>, lastYear: number): Address<View> {
+// Endereço que não dá para entender abre o Início. `old`: nomes que as telas já tiveram.
+export function fromHash<View extends string>(hash: string, views: readonly View[], home: Address<View>, lastYear: number, old: Record<string, View> = {}): Address<View> {
   const m = /^#([a-z]+)\/(\d{4})(?:-(0[1-9]|1[0-2]))?$/.exec(hash);
-  const view = views.find((v) => v === m?.[1]);
+  const view = views.find((v) => v === (old[m?.[1] ?? ""] ?? m?.[1]));
   const year = Number(m?.[2]);
   if (!m || view === undefined || year < 2000 || year > lastYear) return home;
   return { view, year, month: m[3] === undefined ? null : Number(m[3]) };

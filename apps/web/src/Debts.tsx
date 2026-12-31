@@ -4,6 +4,7 @@ import { addMonths, type Debt, debtBalance, formatBRL, impliedRate, payoffRate, 
 import { Assets } from "./Assets";
 import { DeleteDebt, NewDebtForm, PaymentForm, QuoteForm } from "./DebtForms";
 import { Fold } from "./Fold";
+import type { View } from "./menu";
 import { accumulated, type AccountReturn, assetTotal, type AssetValue, type MonthRates, nextInstalment } from "./netWorth";
 import { read } from "./WealthCards";
 
@@ -87,7 +88,7 @@ function Simulator({ debt, on, cdi, own }: { debt: Debt; on: string; cdi: { perc
           {o.months < 12 && " e levado a 12 meses"}{o.real && `. Descontada a inflação, ${comma(o.real)}%`}.
         </p>
       ))}
-      {own.length > 0 && <p className="card-sub">Só entram contas com rentabilidade mensal registrada. Ficam fora as que você marcou em Ajustes como “não dá para resgatar agora”.</p>}
+      {own.length > 0 && <p className="card-sub">Só entram contas com rentabilidade mensal registrada. Ficam fora as que você marcou em Contas como “não dá para resgatar agora”.</p>}
       {cdi && <p className="card-sub">CDI: {comma(cdi.percent)}% ao ano, pelos últimos {cdi.months} meses fechados.</p>}
       {own.length > 0 && cdi && (
         <div className="filters">
@@ -227,7 +228,7 @@ function DebtCard({ debt, on, onChange }: { debt: Debt; on: string; onChange: (d
   );
 }
 
-export function Debts() {
+export function Debts({ view }: { view: View }) {
   const [loaded, setLoaded] = useState<{ debts: Debt[]; assets: AssetValue[]; rates: MonthRates[]; returns: AccountReturn[] } | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -245,16 +246,12 @@ export function Debts() {
   const total = loaded.debts.reduce((s, d) => s.plus(debtBalance(d, on).payoff), new Decimal(0));
   return (
     <>
+      <div hidden={view !== "dividas"}>
       <div className="stats">
         <div className="stat">
           <div className="stat-label">Quanto devo</div>
           <div className="stat-value">{brl(total)}</div>
           <div className="stat-sub">{loaded.debts.length === 0 ? "Nenhuma dívida cadastrada" : `Para quitar tudo hoje, ${day(on)}`}</div>
-        </div>
-        <div className="stat">
-          <div className="stat-label">Meus bens</div>
-          <div className="stat-value">{brl(assetTotal(loaded.assets, on))}</div>
-          <div className="stat-sub">{loaded.assets.length === 0 ? "Nenhum bem cadastrado" : "Pelo último valor que você informou"}</div>
         </div>
         {next && (
           <div className="stat">
@@ -269,7 +266,17 @@ export function Debts() {
       {loaded.debts.filter((d) => payoffRate(d) && debtBalance(d, on).open.length > 0).map((d) => (
         <Simulator key={d.id} debt={d} on={on} cdi={yearlyCdi(loaded.rates, on)} own={yearlyPortfolios(loaded.returns, loaded.rates, on)} />
       ))}
-      <Assets values={loaded.assets} on={on} onChange={(assets) => setLoaded({ ...loaded, assets })} />
+      </div>
+      <div hidden={view !== "bens"}>
+        <div className="stats">
+          <div className="stat">
+            <div className="stat-label">Meus bens</div>
+            <div className="stat-value">{brl(assetTotal(loaded.assets, on))}</div>
+            <div className="stat-sub">{loaded.assets.length === 0 ? "Nenhum bem cadastrado" : "Pelo último valor que você informou"}</div>
+          </div>
+        </div>
+        <Assets values={loaded.assets} on={on} onChange={(assets) => setLoaded({ ...loaded, assets })} />
+      </div>
     </>
   );
 }

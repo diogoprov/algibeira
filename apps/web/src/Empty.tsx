@@ -17,10 +17,11 @@ export function Empty({ title, children, actions }: { title: string; children: R
 }
 
 const STEPS: [Goto, string, string][] = [
-  ["importar", "Traga uma fatura ou um extrato", "A fatura do cartão já entra no orçamento. No extrato da conta, você confirma cada lançamento em Extratos."],
-  ["planejar", "Diga quanto espera receber e gastar", "Com isso, o app calcula a sobra prevista para os próximos dois anos."],
-  ["ajustes", "Cadastre suas contas de investimento", "Digite o saldo do mês ou importe o extrato da corretora."],
-  ["dividas", "Anote dívidas, carro e imóvel", "Eles entram na conta do seu patrimônio."],
+  ["importar", "Traga uma fatura ou um extrato", "A fatura do cartão já entra no orçamento. No extrato da conta, você confirma cada lançamento em Conferir extratos."],
+  ["esperados", "Diga quanto espera receber e gastar", "Com isso, o app calcula a sobra prevista para os próximos dois anos."],
+  ["contas", "Cadastre suas contas de investimento", "Digite o saldo do mês ou importe o extrato da corretora."],
+  ["dividas", "Anote suas dívidas", "Elas saem da conta do seu patrimônio."],
+  ["bens", "Anote carro e imóvel", "Eles entram na conta do seu patrimônio."],
 ];
 
 // Primeiro uso: por onde começar, em qualquer ordem.

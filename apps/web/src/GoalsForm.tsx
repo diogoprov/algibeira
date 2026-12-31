@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
 import { type BudgetCell, formatBRL, today } from "@finapp/core";
 import { send, useSave } from "./api";
@@ -10,8 +10,7 @@ import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 // Metas mensais de custos fixos: do total e de cada grupo. Campo vazio = sem meta.
-// `open`: veio do botão do Início; abre e rola até aqui.
-export function GoalsForm({ cells, open }: { cells: BudgetCell[]; open: boolean }) {
+export function GoalsForm({ cells }: { cells: BudgetCell[] }) {
   const [values, setValues] = useState<Record<string, string> | null>(null);
   const [edited, setEdited] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -23,11 +22,6 @@ export function GoalsForm({ cells, open }: { cells: BudgetCell[]; open: boolean 
   useEffect(() => {
     read<SpendingGoal[]>("/goals").then(show, () => setError("Não consegui ler as metas."));
   }, []);
-  const box = useRef<HTMLDetailsElement>(null);
-  const ready = values !== null;
-  useEffect(() => {
-    if (ready && open) box.current?.scrollIntoView();
-  }, [ready, open]);
   if (!values) return error ? <p role="alert">{error}</p> : null;
   const targets = ["", ...fixedGroups(allCategories())];
   const count = targets.filter((t) => (values[t] ?? "").trim() !== "").length;
@@ -48,7 +42,7 @@ export function GoalsForm({ cells, open }: { cells: BudgetCell[]; open: boolean 
     });
   };
   return (
-    <Fold card title="Metas de custos fixos" hint={count === 0 ? "nenhuma" : count === 1 ? "1 meta" : `${count} metas`} open={open} ref={box}>
+    <Fold card title="Metas de custos fixos" hint={count === 0 ? "nenhuma" : count === 1 ? "1 meta" : `${count} metas`} open>
       <p className="card-sub">
         Quanto você quer gastar, no máximo, por mês. O Início avisa quando um mês passar da meta. Deixe vazio o que não quiser acompanhar. Só contam as
         categorias marcadas como custo fixo em Ajustes.

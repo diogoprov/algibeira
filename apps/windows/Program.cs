@@ -98,6 +98,7 @@ sealed partial class MainWindow : Form
         core.Settings.IsStatusBarEnabled = false;
         // A janela só mostra o próprio app.
         core.NavigationStarting += (_, e) => e.Cancel = !Uri.TryCreate(e.Uri, UriKind.Absolute, out var to) || to.Host != "127.0.0.1";
+        core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle != "") Text = core.DocumentTitle; }; // muda com a tela aberta
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.ProcessFailed += (_, e) =>
         {

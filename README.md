@@ -43,39 +43,50 @@ meta e vermelho quando passa dela.
 
 ![Tela Importar, com a prévia de um extrato OFX](assets/telas/importar.png)
 
-**Extratos:** cada lançamento da conta é ligado ao valor que já está no orçamento. Se o app ligar errado, você corrige.
+**Conferir extratos:** cada lançamento da conta é ligado ao valor que já está no orçamento. Se o app ligar errado, você corrige.
 
-![Tela Extratos](assets/telas/extratos.png)
+![Tela Conferir extratos](assets/telas/extratos.png)
 
 **Planilha:** valor de cada categoria, mês a mês; clique num valor para editar.
 
 ![Tela Planilha](assets/telas/planilha.png)
 
-**Planejar:** sobra projetada para dois anos e onde dá para cortar. A área clara é a faixa provável: quanto mais os gastos variam de um mês
+**Projeção:** sobra projetada para dois anos. A área clara é a faixa provável: quanto mais os gastos variam de um mês
 para o outro, mais larga ela fica.
 
-![Tela Planejar](assets/telas/planejar.png)
+![Tela Projeção](assets/telas/planejar.png)
 
-**Investimentos:** patrimônio, carteira por instituição e divisão por classe.
+**Carteira:** patrimônio, carteira por instituição e divisão por classe.
 
-![Tela Investimentos](assets/telas/investimentos.png)
+![Tela Carteira](assets/telas/investimentos.png)
 
 ## O que faz
 
-| Tela | Para quê |
-|---|---|
-| Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
-| Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
-| Investimentos | Patrimônio, carteira, distância até a divisão por classe que você definir, liquidez (em quanto tempo cada investimento vira dinheiro), reserva de emergência, rentabilidade, liberdade financeira, quanto dá para retirar por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer, objetivos com valor e prazo (viagem, reforma, faculdade), ciclo financeiro de vida (renda, despesa e patrimônio por idade), aplicações do ano e fundos imobiliários pelo método 2 em 1 (dividend yield e P/VP) |
-| Relatório | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração do Imposto de Renda |
-| Dívidas e bens | Cadastro de dívidas, pagamentos, cotações do banco e bens; comparação entre amortizar e investir |
-| Planejar | Renda e gastos esperados, metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço, projeção de dois anos, cenários, à vista ou parcelado |
-| Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
-| Extratos | Liga cada lançamento da conta ao valor que já está no orçamento |
-| Ajustes | Criar, renomear e esconder categorias e contas de investimento; dizer o que é custo fixo, o que aceita corte e o que entra no IR; dar uma meta de rentabilidade a cada conta; digitar o saldo do mês de uma conta |
-| Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
+| No menu | Telas | Para quê |
+|---|---|---|
+| Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
+| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
+| | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
+| Entrada de dados | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
+| | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento |
+| Planejar | Projeção | Sobra dos próximos dois anos, com faixa provável e cenários; à vista ou parcelado |
+| | Metas e cortes | Metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço |
+| | Renda e gastos esperados | O que você espera receber e gastar por mês: a base da projeção |
+| Investimentos | Carteira | Patrimônio, saldo por instituição, distância até a divisão por classe que você definir, ativos e aplicações do ano |
+| | Rentabilidade | Rendimento ao lado do CDI, do IPCA e da sua meta; liberdade financeira |
+| | Liquidez e reserva | Em quanto tempo cada investimento vira dinheiro; reserva de emergência |
+| | Fundos imobiliários | Método 2 em 1 (dividend yield e P/VP) |
+| Vida | Aposentadoria | Quanto dá para retirar por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer |
+| | Objetivos | Viagem, reforma, faculdade: quanto guardar por mês até a data |
+| | Ciclo de vida | Renda, despesa e patrimônio por idade |
+| Patrimônio | Dívidas | Parcelas, pagamentos e cotações do banco; comparação entre amortizar e investir |
+| | Bens | Carro, imóvel e outros, pelo valor que você informar |
+| Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração |
+| Ajustes | Contas | Contas de investimento: criar, renomear, digitar o saldo do mês e dar uma meta de rentabilidade |
+| | Categorias | Criar, renomear e esconder; dizer o que é custo fixo, o que aceita corte e o que entra no IR |
+| | Aparência | Modo claro, escuro ou o do sistema |
 
-Em **Planejar**, a análise separa cobranças que se repetem todo mês, gastos que variam, parcelas em aberto e compras avulsas.
+Em **Metas e cortes**, a análise separa cobranças que se repetem todo mês, gastos que variam, parcelas em aberto e compras avulsas.
 Marque um item para ver quanto ele muda na projeção. O app vê a cobrança, não o uso: a decisão é sua.
 
 No pé do menu, escolha entre modo claro, escuro ou automático (o padrão, que segue o sistema). A impressão usa sempre as cores claras.
@@ -196,7 +207,7 @@ git push origin v1.2.3
 - O app só usa a internet em dois casos, e só quando você clica:
   - **Banco Central:** CDI, IPCA, dólar e inflação esperada (Focus). Nenhum dado seu é enviado.
   - **B3 e CVM:** preço, valor patrimonial e rendimentos dos fundos imobiliários. Quantidades e valores não são enviados, mas os avisos de rendimento são pedidos fundo a fundo, então a B3 pode saber quais fundos você consultou.
-- Opcional: o botão "Procurar serviços parecidos" (Planejar) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
+- Opcional: o botão "Procurar serviços parecidos" (Metas e cortes) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
 - Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.

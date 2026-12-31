@@ -2,7 +2,6 @@ import { type FormEvent, Fragment, useEffect, useState } from "react";
 import { analyzeFii, FII_BAND_LABEL, type FiiData, formatBRL } from "@finapp/core";
 import { send, useSave } from "./api";
 import { yearlyCdi } from "./Debts";
-import { Fold } from "./Fold";
 import type { MonthRates } from "./netWorth";
 import { read } from "./WealthCards";
 
@@ -36,9 +35,10 @@ export function FiiCard({ version }: { version: unknown }) {
   const dates = [...new Set(rows.flatMap((r) => r.data?.priceDate ?? []))].sort();
   const cdi = dates.length > 0 ? yearlyCdi(rates, dates.at(-1)!) : null;
   return (
-    <Fold card title="Fundos imobiliários" hint={rows.length === 0 ? "nenhum fundo" : rows.length === 1 ? "1 fundo" : `${rows.length} fundos`} open={rows.some((r) => r.held)}>
+    <section className="card">
+      <h2>Método 2 em 1</h2>
       <p className="card-sub">
-        Método 2 em 1: olha juntos o dividend yield (rendimentos de 12 meses ÷ preço) e o P/VP (preço ÷ valor patrimonial da cota).
+        Olha juntos o dividend yield (rendimentos de 12 meses ÷ preço) e o P/VP (preço ÷ valor patrimonial da cota).
         {cdi && ` Para comparar, o CDI de ${cdi.months} ${cdi.months === 1 ? "mês" : "meses"} equivale a ${comma(cdi.percent, "%")} ao ano, antes do Imposto de Renda.`}
       </p>
       {rows.length > 0 && (
@@ -89,6 +89,6 @@ export function FiiCard({ version }: { version: unknown }) {
           {dates.length > 0 && ` Preços do fechamento de ${dates.map(day).join(" e ")}.`} O app não envia quantidades nem valores, mas pede os avisos de rendimento fundo a fundo no site da B3.
         </p>
       </details>
-    </Fold>
+    </section>
   );
 }

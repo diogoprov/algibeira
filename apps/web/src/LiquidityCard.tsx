@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { formatBRL, today } from "@finapp/core";
 import type { Allocation, AssetClass } from "./allocation";
 import { send, useSave } from "./api";
+import { Empty, type Go } from "./Empty";
 import { brl } from "./figures";
 import type { BudgetResponse } from "./grid";
 import { bandRows, byLiquidity, liquidityRows, type LiquidityRow, type LiquidityTerm, termText } from "./liquidity";
@@ -15,7 +16,7 @@ import { read } from "./WealthCards";
 interface Loaded { options: ReserveOption[]; classes: AssetClass[]; locked: string[]; years: BudgetResponse[] }
 
 // Liquidez e reserva de emergência partem dos mesmos saldos, os de hoje, qualquer que seja o ano da tela.
-export function LiquidityAndReserve({ version, classesVersion, onReserve }: { version: unknown; classesVersion: number; onReserve: () => void }) {
+export function LiquidityAndReserve({ version, classesVersion, onGo }: { version: unknown; classesVersion: number; onGo: Go }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [terms, setTerms] = useState<LiquidityTerm[]>([]);
   const [failed, setFailed] = useState(false);
@@ -33,12 +34,18 @@ export function LiquidityAndReserve({ version, classesVersion, onReserve }: { ve
     }, () => setFailed(true));
   }, [version, classesVersion]);
   if (!loaded) return failed ? <p role="alert">Não consegui ler a liquidez dos investimentos.</p> : null;
-  if (loaded.options.length === 0) return null;
+  if (loaded.options.length === 0) {
+    return (
+      <Empty title="Nenhum saldo ainda" actions={[["Digitar saldo", () => onGo("contas")], ["Importar extrato", () => onGo("importar")]]}>
+        Com o saldo das contas e dos investimentos, o app mostra em quanto tempo cada parte chega a você e quantos meses de despesa a sua reserva paga.
+      </Empty>
+    );
+  }
   const rows = liquidityRows(loaded.options, loaded.classes, loaded.locked, terms).sort(byLiquidity);
   return (
     <>
       <LiquidityCard rows={rows} terms={terms} onSaved={setTerms} />
-      <ReserveCard options={rows} years={loaded.years} version={version} onSaved={onReserve} />
+      <ReserveCard options={rows} years={loaded.years} version={version} />
     </>
   );
 }

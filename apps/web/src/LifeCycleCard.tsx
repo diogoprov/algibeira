@@ -49,9 +49,9 @@ export function LifeCycleCard({ plan, view, spending, on, busy, unsaved, saved, 
   return (
     <section className="card">
       <h2>Ciclo financeiro de vida</h2>
-      <p className="card-sub">Renda, despesa e patrimônio por idade, em dinheiro de hoje, com o que está preenchido em Quanto dá para retirar. É uma conta, não uma recomendação.</p>
-      {view.status !== "ok" && <p>Para ver o gráfico, complete os campos de Quanto dá para retirar.</p>}
-      {view.status === "ok" && !spending && <p>Para ver o gráfico, digite a despesa por mês em Quanto dá para retirar: ainda não há um mês fechado para medi-la.</p>}
+      <p className="card-sub">Renda, despesa e patrimônio por idade, em dinheiro de hoje, com o que está preenchido em Aposentadoria. É uma conta, não uma recomendação.</p>
+      {view.status !== "ok" && <p>Para ver o gráfico, complete os campos de Quanto dá para retirar, em Aposentadoria.</p>}
+      {view.status === "ok" && !spending && <p>Para ver o gráfico, digite a despesa por mês em Aposentadoria: ainda não há um mês fechado para medi-la.</p>}
       {life?.status === "problem" && <p role="alert">{life.message}</p>}
       {life?.status === "ok" && main && axis && view.status === "ok" && spending && (
         <>
@@ -99,7 +99,7 @@ export function LifeCycleCard({ plan, view, spending, on, busy, unsaved, saved, 
         </>
       )}
       <h3>O que vai mudar</h3>
-      <p className="card-sub">Fim de um financiamento, filho que sai de casa, previdência complementar, venda de um bem. Valores em dinheiro de hoje. Valem só neste cartão. A aposentadoria já vem de Quanto dá para retirar, e o custo de cada objetivo, de Objetivos com valor e prazo.</p>
+      <p className="card-sub">Fim de um financiamento, filho que sai de casa, previdência complementar, venda de um bem. Valores em dinheiro de hoje. Valem só neste cartão. A aposentadoria já vem de Aposentadoria, e o custo de cada objetivo, de Objetivos.</p>
       {plan.changes.length > 0 && (
         <ul className="changes">
           {plan.changes.map((c, i) => (

@@ -6,6 +6,7 @@ import { FlowChart, FlowLegend } from "./figures";
 import type { BudgetResponse } from "./grid";
 import type { AccountPosition } from "./netWorth";
 import { annualReport, type CategoryTotal, taxSummary } from "./annualReport";
+import type { View } from "./menu";
 import { MonthSelect } from "./MonthSelect";
 import { StatementTable } from "./MonthStatement";
 import { ALERT_FACTOR, expenseAlerts, lastBalanceMonth, type MonthSummary, monthStatement, yearSummary } from "./summary";
@@ -269,8 +270,7 @@ function Tax({ data }: { data: BudgetResponse }) {
   );
 }
 
-export function Report({ data, expected, month, onMonth, onGo }: { data: BudgetResponse; expected: BudgetResponse; month: number; onMonth: (month: number) => void; onGo: Go }) {
-  const [tab, setTab] = useState<"ano" | "mes" | "ir">("ano");
+export function Report({ view, data, expected, month, onMonth, onGo }: { view: View; data: BudgetResponse; expected: BudgetResponse; month: number; onMonth: (month: number) => void; onGo: Go }) {
   const { year } = data;
   if (expected.cells.length === 0) {
     return (
@@ -282,15 +282,12 @@ export function Report({ data, expected, month, onMonth, onGo }: { data: BudgetR
   return (
     <>
       <div className="filters wrap no-print">
-        <button aria-pressed={tab === "ano"} onClick={() => setTab("ano")}>Ano</button>
-        <button aria-pressed={tab === "mes"} onClick={() => setTab("mes")}>Mês</button>
-        <button aria-pressed={tab === "ir"} onClick={() => setTab("ir")}>Resumo para o IR</button>
-        {tab === "mes" && <MonthSelect from={`${year}-01`} to={`${year}-12`} value={`${year}-${String(month).padStart(2, "0")}`} onChange={(m) => onMonth(Number(m.slice(5)))} />}
+        {view === "mes" && <MonthSelect from={`${year}-01`} to={`${year}-12`} value={`${year}-${String(month).padStart(2, "0")}`} onChange={(m) => onMonth(Number(m.slice(5)))} />}
         <button className="primary" onClick={print}>Imprimir ou salvar em PDF</button>
       </div>
-      {tab === "ano" && <Annual data={expected} onMonth={(m) => { onMonth(m); setTab("mes"); }} />}
-      {tab === "mes" && <StatementTable st={monthStatement(expected, month)} month={month} year={year} />}
-      {tab === "ir" && <Tax data={data} />}
+      {view === "ano" && <Annual data={expected} onMonth={(m) => { onMonth(m); onGo("mes"); }} />}
+      {view === "mes" && <StatementTable st={monthStatement(expected, month)} month={month} year={year} />}
+      {view === "ir" && <Tax data={data} />}
     </>
   );
 }

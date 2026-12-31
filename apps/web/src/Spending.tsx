@@ -80,7 +80,7 @@ export function Spending({ review, unusual, repeated, spending, months, rules, b
     <section className="card">
       <h2>Onde dá para cortar</h2>
       <p className="card-sub">
-        O app vê a cobrança, não o uso: quem decide é você. Marque um item ou digite uma redução para ver o efeito na sobra, lá em cima. Nada aqui é gravado.
+        O app vê a cobrança, não o uso: quem decide é você. Marque um item ou digite uma redução para ver o efeito na sobra, aqui e na Projeção. Nada aqui é gravado.
       </p>
       <p aria-live="polite">
         {active ? <>Com o que você marcou, a sobra até {label(until)} aumenta <strong>R$ {formatBRL(saved)}</strong>.</> : "Nada marcado ainda."}
