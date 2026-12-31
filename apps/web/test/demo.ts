@@ -24,8 +24,8 @@ const realFetch = globalThis.fetch;
 let App: () => React.ReactNode;
 let server: Server;
 
-// Liga o servidor com um banco novo. Chame `stop` no fim.
-export async function start(): Promise<{ db: DatabaseSync; inbox: string }> {
+// Liga o servidor com um banco novo, cheio ou vazio. Chame `stop` no fim.
+export async function start(filled = true): Promise<{ db: DatabaseSync; inbox: string }> {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T15:00:00Z") });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -34,7 +34,7 @@ export async function start(): Promise<{ db: DatabaseSync; inbox: string }> {
   window.scrollTo = () => undefined;
   Element.prototype.scrollIntoView = () => undefined;
   const db = openStore(":memory:");
-  seed(db);
+  if (filled) seed(db);
   const inbox = mkdtempSync(join(tmpdir(), "finapp-entrada-"));
   server = createApp(db, undefined, undefined, inbox);
   const port = await listen(server, 0);

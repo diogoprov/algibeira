@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { setManualCell } from "@finapp/store";
+import { card, click, E, open, shows, start, stop, WAIT } from "./demo";
+
+// Os atalhos de uma tela para outra: cada botão tem de abrir a tela que diz.
+
+afterEach(cleanup);
+const at = (title: string) => waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title), WAIT);
+const press = async (name: RegExp | string) => fireEvent.click(await screen.findByRole("button", { name }, WAIT));
+
+describe("com dados", () => {
+  beforeAll(async () => {
+    const { db } = await start();
+    setManualCell(db, { category: E("Energia"), month: "2026-11", amount: "4000.00" }, true); // novembro: 6.400, acima da meta e do normal
+  });
+  afterAll(stop);
+
+  it.each([
+    [/^Gastos de novembro acima da meta/, "Metas e cortes"],
+    [/^Mês fora do normal/, "Relatório do ano"],
+    [/^Patrimônio em dezembro/, "Carteira"],
+    [/^Investido em/, "Carteira"],
+    [/^Sobra prevista até/, "Projeção"],
+  ])("Início: %s abre %s", async (button, title) => {
+    await open("#inicio/2026-11");
+    await press(button);
+    await at(title);
+  });
+
+  it("Relatório do ano: o mês fora do normal abre o relatório daquele mês, e a lista troca de mês", async () => {
+    await open("#ano/2026");
+    await press("novembro");
+    await at("Relatório do mês");
+    await card("Demonstrativo de novembro de 2026");
+    fireEvent.change(screen.getByRole("main").querySelector("select")!, { target: { value: "2026-10" } });
+    await card("Demonstrativo de outubro de 2026");
+  });
+
+  it("o atalho para pular o menu leva o foco ao título", async () => {
+    await open("#carteira/2026");
+    await at("Carteira");
+    click("Pular para o conteúdo", "link");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+  });
+});
+
+describe("sem dados", () => {
+  beforeAll(async () => void (await start(false)));
+  afterAll(stop);
+
+  it.each([
+    ["projecao/2026", "Ainda não dá para projetar", "Preencher renda e gastos", "Renda e gastos esperados"],
+    ["carteira/2026", "Nenhum saldo de investimento em 2026", "Digitar saldo", "Contas"],
+    ["carteira/2026", "Nenhum saldo de investimento em 2026", "Importar extrato", "Importar"],
+    ["liquidez/2026", "Nenhum saldo ainda", "Digitar saldo", "Contas"],
+    ["liquidez/2026", "Nenhum saldo ainda", "Importar extrato", "Importar"],
+    ["aposentadoria/2026", "Nenhum saldo de investimento ainda", "Digitar saldo", "Contas"],
+    ["aposentadoria/2026", "Nenhum saldo de investimento ainda", "Importar extrato", "Importar"],
+  ])("%s: diz “%s”, e “%s” abre %s", async (hash, message, button, title) => {
+    await open(`#${hash}`);
+    await shows(message);
+    await press(button);
+    await at(title);
+  });
+});
