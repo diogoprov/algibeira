@@ -3,6 +3,7 @@ import { MONTH_ABBR, MONTH_NAME } from "@finapp/core";
 import { Empty, type Go } from "./Empty";
 import { AllocationCard } from "./AllocationCard";
 import { FiiCard } from "./FiiCard";
+import { StockCard } from "./StockCard";
 import { BalanceChart, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
 import { brl, formatBRL, list } from "./format";
 import type { BudgetResponse } from "./grid";
@@ -89,6 +90,7 @@ export function Investments({ view, year, data, onRates, onGo }: { view: View; y
       </div>
       <div hidden={view !== "liquidez"}><LiquidityAndReserve version={data} classesVersion={classesVersion} onGo={onGo} /></div>
       <div hidden={view !== "fundos"}><FiiCard version={data} /></div>
+      <div hidden={view !== "acoes"}><StockCard version={data} /></div>
     </>
   );
 }

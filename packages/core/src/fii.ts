@@ -52,13 +52,13 @@ export interface FiiAnalysis {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const monthsBetween = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7));
-const middle = (values: Decimal[]): Decimal => {
+export const middle = (values: Decimal[]): Decimal => {
   const v = [...values].sort((a, b) => a.cmp(b));
   const half = v.length >> 1;
   return v.length % 2 === 1 ? v[half]! : v[half - 1]!.plus(v[half]!).div(2);
 };
 // Até 5% de distância da mediana dos pares é "parecido": escolha nossa.
-const level = (v: Decimal, peer: string): FiiLevel => {
+export const level = (v: Decimal, peer: string): FiiLevel => {
   const ratio = v.div(peer);
   return ratio.gt("1.05") ? "more" : ratio.lt("0.95") ? "less" : "same";
 };
@@ -134,15 +134,16 @@ export function parseB3Prices(text: string): Map<string, B3Quote> {
     if (!l.startsWith("01") || l.slice(24, 27) !== "010") continue;
     const [day, cents, volume, isin] = [l.slice(2, 10), l.slice(108, 121), l.slice(170, 188), l.slice(230, 242)];
     if (!/^\d{8}$/.test(day) || !/^\d{13}$/.test(cents) || !/^\d{18}$/.test(volume) || !/^[A-Z0-9]{12}$/.test(isin)) throw new Error("arquivo de cotações da B3 fora do formato");
+    const lot = Number(l.slice(210, 217)) || 1; // alguns papéis são cotados por 100 ou 1.000
     prices.set(l.slice(12, 24).trim(), {
-      price: new Decimal(cents).div(100).toFixed(2), isin, volume: new Decimal(volume).div(100).toFixed(2), name: l.slice(27, 39).trim(), date: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`,
+      price: lot === 1 ? new Decimal(cents).div(100).toFixed(2) : new Decimal(cents).div(100).div(lot).toString(), isin, volume: new Decimal(volume).div(100).toFixed(2), name: l.slice(27, 39).trim(), date: `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`,
     });
   }
   return prices;
 }
 
 // Colunas pedidas de um CSV da CVM, pelo nome.
-function cvmRows(text: string, names: readonly string[]): string[][] {
+export function cvmRows(text: string, names: readonly string[]): string[][] {
   const [head, ...lines] = text.split(/\r?\n/).map((l) => l.split(";"));
   const at = names.map((n) => head!.indexOf(n));
   if (at.includes(-1)) throw new Error("informe da CVM fora do formato");
@@ -241,8 +242,8 @@ export interface CvmReports {
   results: string[]; // informe trimestral
   properties: string[];
 }
-const MIN_VOLUME = 100_000; // R$ no dia: fundo que quase não negocia tem preço que diz pouco
-const MIN_PEERS = 5;
+export const MIN_VOLUME = 100_000; // R$ no dia: fundo ou ação que quase não negocia tem preço que diz pouco
+export const MIN_PEERS = 5;
 
 // CNPJ → tipo, pares e alertas. Os pares são os fundos do mesmo tipo negociados no último pregão.
 export function fiiMarket(reports: CvmReports, prices: ReadonlyMap<string, B3Quote>): Map<string, FiiMarket> {

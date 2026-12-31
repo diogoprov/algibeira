@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { firstYear } from "./transactions.js";
 
-// Séries públicas do Banco Central, só quando o usuário clica em atualizar (o outro acesso à internet é fiis.ts). O pedido leva apenas o número ou nome da série e as datas.
+// Séries públicas do Banco Central, só quando o usuário clica em atualizar (os outros acessos à internet são fiis.ts e stocks.ts). O pedido leva apenas o número ou nome da série e as datas.
 // 4391 = CDI acumulado no mês, em %. 12 = CDI de cada dia útil, em %. 3696 = dólar comercial, venda, no fim do mês, em R$.
 // 433 = IPCA do mês, em %.
 const SERIES = { cdi: 4391, cdiDay: 12, usd: 3696, ipca: 433 } as const;

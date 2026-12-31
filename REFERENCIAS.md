@@ -18,6 +18,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 | Divisão por classe | Diversificar tem apoio; os percentuais são seus |
 | Grau de liberdade financeira | Índice popular; não achamos teste |
 | Fundos imobiliários, renda e preço | Cada leitura tem apoio parcial e misto; **não achamos teste das três juntas** |
+| Ações, preço e lucro | Apoio misto, sempre em carteiras; **não vale para uma ação sozinha** |
 | Mês típico, compra atípica, faixa da projeção | Estatística padrão, com limites escolhidos por nós |
 
 ## Ciclo financeiro de vida
@@ -123,6 +124,30 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 **Conclusão:** são critérios para começar a olhar, não um sinal de compra ou venda. Não achamos trabalho revisado por pares que teste estas leituras juntas em FIIs; tirá-las dos estudos acima é interpretação nossa. Um preprint usa yield e P/VP para escolher em que fundo aportar ([Rossiter 2026](https://doi.org/10.2139/ssrn.6684078)).
 
+## Ações: preço, patrimônio e lucro
+
+**O app faz:** mostra três números de cada empresa, cada um ao lado do valor do meio das outras empresas do mesmo setor na CVM.
+
+- **P/VP:** preço ÷ patrimônio por ação. **P/L:** preço ÷ lucro por ação em 12 meses. **Lucro sobre o patrimônio:** lucro de 12 meses ÷ patrimônio na data do balanço.
+- Só entra a parte dos acionistas da empresa, sem minoritários e sem as ações em tesouraria. O P/VP é o P/L vezes o lucro sobre o patrimônio: não são três sinais separados.
+- O app não dá nota, não ordena por "barata" e não diz se vale comprar.
+
+**Escolhas nossas, sem teste que tenhamos achado:** ao menos cinco empresas no setor, contando com ela, com R$ 100 mil negociados no último dia; uma ação por empresa, a mais negociada; 5% de diferença como "parecido"; balanço com mais de oito meses não serve; folga de 1% entre o número de ações do balanço e o capital registrado, e entre as linhas do lucro e o total. Se não batem, a ação fica sem dado. Todas as ações da empresa contam igual, mesmo quando um tipo dá direito a mais lucro.
+
+**Apoia, em parte:**
+
+- Nos Estados Unidos, o tamanho e o patrimônio sobre o preço (o inverso do P/VP) explicam boa parte da diferença de retorno entre ações, inclusive a ligada ao lucro sobre o preço ([Fama e French 1992](https://doi.org/10.1111/j.1540-6261.1992.tb04398.x)).
+- No Brasil, o patrimônio sobre o preço apareceu ligado ao retorno ([Machado, Faff e Silva 2017](https://doi.org/10.1590/1982-7849rac2017170027)), mais no começo do período de 1999 a 2015 ([Varga e Brito 2016](https://doi.org/10.12660/rbfin.v14n2.2016.60916)).
+- Lucro operacional e fluxo de caixa livre foram relevantes no Brasil em 2005–2023 ([Pereira e Leles 2024](https://doi.org/10.12660/rbfin.v22n1.2024.90625)). O app usa outra medida, o lucro líquido.
+
+**Contraria ou limita:**
+
+- **O efeito encolhe depois de publicado.** Em 97 indicadores, o retorno das carteiras caiu 58% depois da publicação ([McLean e Pontiff 2016](https://doi.org/10.1111/jofi.12365)).
+- No Brasil, nenhuma característica funcionou em todos os subperíodos ([Varga e Brito 2016](https://doi.org/10.12660/rbfin.v14n2.2016.60916)), e a lucratividade não foi significativa em outro teste ([Machado, Faff e Silva 2017](https://doi.org/10.1590/1982-7849rac2017170027)).
+- **Os estudos são de carteiras com muitas ações**, não de uma sozinha. A maioria das ações americanas rendeu menos que os títulos curtos do governo ao longo da vida ([Bessembinder 2018](https://doi.org/10.1016/j.jfineco.2018.06.004)). Não achamos o número para a B3.
+
+**Conclusão:** descrevem quanto a empresa custa e quanto lucra. Usar isso para uma ação só é interpretação nossa, sem teste que tenhamos achado. Desta parte, lemos os resumos, em 31/12/2026.
+
 ## Mês típico, compra atípica e faixa da projeção
 
 - **Mês típico pela mediana:** um valor extremo quase não a muda, ao contrário da média ([Leys et al. 2013](https://doi.org/10.1016/j.jesp.2013.03.013)).
@@ -137,6 +162,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Anderson R, Springer T (2003). REIT Selection and Portfolio Construction: Using Operating Efficiency as an Indicator of Performance. *Journal of Real Estate Portfolio Management* 9(1): 17-28. [10.1080/10835547.2003.12089672](https://doi.org/10.1080/10835547.2003.12089672)
 - Becker TA, Shabani R (2010). Outstanding Debt and the Household Portfolio. *Review of Financial Studies* 23(7): 2900-2934. [10.1093/rfs/hhq023](https://doi.org/10.1093/rfs/hhq023)
 - Bengen WP (1994). Determining Withdrawal Rates Using Historical Data. *Journal of Financial Planning*. Sem DOI; reimpressão de 2004 no site da FPA.
+- Bessembinder H (2018). Do stocks outperform Treasury bills? *Journal of Financial Economics* 129(3): 440-457. [10.1016/j.jfineco.2018.06.004](https://doi.org/10.1016/j.jfineco.2018.06.004)
 - Bhutta N, Blair J, Dettling L (2021). The Smart Money is in Cash? Financial Literacy and Liquid Savings Among U.S. Families. *Finance and Economics Discussion Series* 2021-076. [10.17016/feds.2021.076](https://doi.org/10.17016/feds.2021.076)
 - Browning M, Crossley TF (2001). The Life-Cycle Model of Consumption and Saving. *Journal of Economic Perspectives* 15(3): 3-22. [10.1257/jep.15.3.3](https://doi.org/10.1257/jep.15.3.3)
 - Carroll CD (1997). Buffer-Stock Saving and the Life Cycle/Permanent Income Hypothesis. *The Quarterly Journal of Economics* 112(1): 1-55. [10.1162/003355397555109](https://doi.org/10.1162/003355397555109)
@@ -151,6 +177,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Della Vigna S, Malmendier U (2006). Paying Not to Go to the Gym. *American Economic Review* 96(3): 694-719. [10.1257/aer.96.3.694](https://doi.org/10.1257/aer.96.3.694)
 - Dunham LM, Washer KM (2020). Using Life Tables for Retirement Planning. *The Journal of Wealth Management* 23(3): 28-36. [10.3905/jwm.2020.1.120](https://doi.org/10.3905/jwm.2020.1.120)
 - Einav L, Klopack B, Mahoney N (2025). Selling Subscriptions. *American Economic Review* 115(5): 1650-1671. [10.1257/aer.20231612](https://doi.org/10.1257/aer.20231612)
+- Fama EF, French KR (1992). The Cross-Section of Expected Stock Returns. *The Journal of Finance* 47(2): 427-465. [10.1111/j.1540-6261.1992.tb04398.x](https://doi.org/10.1111/j.1540-6261.1992.tb04398.x)
 - Gargano A, Rossi AG (2024). Goal Setting and Saving in the FinTech Era. *The Journal of Finance* 79(3): 1931-1976. [10.1111/jofi.13339](https://doi.org/10.1111/jofi.13339)
 - Gentry W, Jones C, Mayer C (2004). Do Stock Prices Really Reflect Fundamental Values? The Case of REITs. *NBER Working Paper*. [10.3386/w10850](https://doi.org/10.3386/w10850)
 - Gjertson L (2016). Emergency Saving and Household Hardship. *Journal of Family and Economic Issues* 37(1): 1-17. [10.1007/s10834-014-9434-z](https://doi.org/10.1007/s10834-014-9434-z)
@@ -167,13 +194,16 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Loibl C, Scharff RL (2010). Examining the Effect of Expressing a Quantitative Goal on Consumer Savings. *Journal of Consumer Affairs* 44(1): 127-154. [10.1111/j.1745-6606.2010.01160.x](https://doi.org/10.1111/j.1745-6606.2010.01160.x)
 - Lukas MF, Howard RC (2023). The Influence of Budgets on Consumer Spending. *Journal of Consumer Research* 49(5): 697-720. [10.1093/jcr/ucac024](https://doi.org/10.1093/jcr/ucac024)
 - Lusardi A, Schneider D, Tufano P (2011). Financially Fragile Households: Evidence and Implications. *Brookings Papers on Economic Activity* 2011(1): 83-134. [10.1353/eca.2011.0002](https://doi.org/10.1353/eca.2011.0002)
+- Machado MAV, Faff RW, Silva SCS (2017). Applicability of Investment and Profitability Effects in Asset Pricing Models. *Revista de Administração Contemporânea* 21(6): 851-874. [10.1590/1982-7849rac2017170027](https://doi.org/10.1590/1982-7849rac2017170027)
 - Malkiel BG, Xu Y (2005). The Persistence and Predictability of Closed-End Fund Discounts. *SSRN, preprint*. [10.2139/ssrn.686981](https://doi.org/10.2139/ssrn.686981)
 - Marcondes RS, Pelegrina GD (2025). Avaliando o impacto dos indicadores de fundos imobiliários em suas precificações de mercado: uma análise baseada em ferramentas de interpretabilidade em aprendizado de máquina. *Anais do Encontro Nacional de Engenharia de Produção*. [10.14488/enegep2025_tn_wg_430_2113_50934](https://doi.org/10.14488/enegep2025_tn_wg_430_2113_50934)
 - Markowitz H (1952). Portfolio selection. *The Journal of Finance* 7(1): 77-91. [10.1111/j.1540-6261.1952.tb01525.x](https://doi.org/10.1111/j.1540-6261.1952.tb01525.x)
 - McKenzie D, Mohpal A, Yang D (2021). Aspirations and Financial Decisions: Experimental Evidence from the Philippines. *NBER Working Paper*. [10.3386/w28607](https://doi.org/10.3386/w28607)
+- McLean RD, Pontiff J (2016). Does Academic Research Destroy Stock Return Predictability? *The Journal of Finance* 71(1): 5-32. [10.1111/jofi.12365](https://doi.org/10.1111/jofi.12365)
 - Meng C, Pfau WD (2011). Safe withdrawal rates from retirement savings for residents of emerging market countries. *MPRA*, preprint 31080.
 - Modigliani F (1986). Life Cycle, Individual Thrift, and the Wealth of Nations. *Science* 234(4777): 704-712. [10.1126/science.234.4777.704](https://doi.org/10.1126/science.234.4777.704)
 - Pereira L, Perlin MS (2023). Qual é a taxa de retirada sustentável para o Brasil? *Brazilian Review of Finance* 21(3): 37-72. [10.12660/rbfin.v21n3.2023.89040](https://doi.org/10.12660/rbfin.v21n3.2023.89040)
+- Pereira MVL, Leles MCR (2024). O prêmio da lucratividade no mercado de capitais brasileiro. *Brazilian Review of Finance* 22(1): 103-139. [10.12660/rbfin.v22n1.2024.90625](https://doi.org/10.12660/rbfin.v22n1.2024.90625)
 - Pettene Dantas G, Pardelinhas Cardoso J, Scharcanski J (2024). Sustainable withdrawal strategies for Brazilian REITs portfolios. *Brazilian Review of Finance* 22(2): 43-67. [10.12660/rbfin.v22n2.2024.91134](https://doi.org/10.12660/rbfin.v22n2.2024.91134)
 - Podgórski K (2026). Assessing the effectiveness of Greenblatt’s Magic Formula across international stock markets: Literature review. *Research Papers in Economics and Finance* 10(1): 7-25. [10.18559/ref.2026.1.2790](https://doi.org/10.18559/ref.2026.1.2790)
 - Rossiter E (2026). Beyond DCA: Optimizing Monthly REIT Contributions with Relative Market Timing Além do DCA: Otimizando Aportes Mensais em FIIs com Timing Relativo. *SSRN, preprint*. [10.2139/ssrn.6684078](https://doi.org/10.2139/ssrn.6684078)
@@ -186,6 +216,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Stout RG, Mitchell JB (2006). Dynamic retirement withdrawal planning. *Financial Services Review* 15(2): 117-131. [10.61190/fsr.v15i2.4851](https://doi.org/10.61190/fsr.v15i2.4851)
 - Tahani N, Robinson C (2024). Comprehensive Financial Planning for a Sustainable Retirement. *Financial Planning Research Journal* 10(1). [10.2478/fprj-2024-0002](https://doi.org/10.2478/fprj-2024-0002)
 - Thaler RH (1999). Mental accounting matters. *Journal of Behavioral Decision Making* 12(3): 183-206. [10.1002/(sici)1099-0771(199909)12:3&lt;183::aid-bdm318&gt;3.0.co;2-f](https://doi.org/10.1002/%28sici%291099-0771%28199909%2912:3%3C183::aid-bdm318%3E3.0.co;2-f)
+- Varga G, Brito RDO (2016). The Cross-Section of Expected Stock Returns in Brazil. *Brazilian Review of Finance* 14(2): 151-187. [10.12660/rbfin.v14n2.2016.60916](https://doi.org/10.12660/rbfin.v14n2.2016.60916)
 - Yaari ME (1965). Uncertain Lifetime, Life Insurance, and the Theory of the Consumer. *The Review of Economic Studies* 32(2): 137. [10.2307/2296058](https://doi.org/10.2307/2296058)
 
 ## Achou um erro?
