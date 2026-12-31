@@ -1,6 +1,6 @@
 import { analyzeFii } from "@finapp/core";
 import { describe, expect, it } from "vitest";
-import { followFii, loadFiis, refreshFiis, unzip } from "../src/fiis.js";
+import { followFii, loadFiis, refreshFiis, unzip, csvPieces } from "../src/fiis.js";
 import { openStore } from "../src/schema.js";
 import { zip } from "./zip.js";
 
@@ -44,6 +44,21 @@ describe("fundos imobiliários", () => {
   it("lê o .zip e recusa outro arquivo", () => {
     expect([...unzip(zip({ "a.txt": "olá", "b.txt": "x" }))].map(([n, b]) => [n, b.toString("latin1")])).toEqual([["a.txt", "olá"], ["b.txt", "x"]]);
     expect(() => unzip(Buffer.from("<html>"))).toThrow(/fora do formato/);
+  });
+
+  it("csv grande vem em pedaços de linhas inteiras, com o cabeçalho em cada um", async () => {
+    const pieces = async (text: string, size?: number) => {
+      const result: string[] = [];
+      for await (const p of csvPieces(zip({ "a.csv": text }), "a.csv", size)) result.push(p);
+      return result;
+    };
+    const rows = Array.from({ length: 300_000 }, (_, i) => `${i};linha`);
+    const cut = await pieces(["n;t", ...rows].join("\n"), 50_000);
+    expect(cut.length).toBeGreaterThan(2);
+    expect(cut.every((p) => p.startsWith("n;t\n"))).toBe(true);
+    expect(cut.flatMap((p) => p.trimEnd().split("\n").slice(1))).toEqual(rows);
+    expect(await pieces("n;t\n1;a")).toEqual(["n;t\n1;a"]);
+    expect(await pieces("")).toEqual([""]);
   });
 
   it("junta as fontes: último pregão, o CNPJ que paga e só avisos em vigor do período", async () => {

@@ -17,9 +17,14 @@ function report(kind: "dfp" | "itr", year: string, end: string, profits: [start:
   const name = (part: string) => `${kind}_cia_aberta_${part}_${year}.csv`;
   const equity = `${HEAD};DT_FIM_EXERC;CD_CONTA;DS_CONTA;VL_CONTA\r\n${C};${end};1;REAL;UNIDADE;${end};2.03;Patrimônio Líquido Consolidado;10000`;
   const profit = [`${HEAD};DT_INI_EXERC;DT_FIM_EXERC;CD_CONTA;DS_CONTA;VL_CONTA`, ...profits.map(([s, e, v]) => `${C};${end};1;REAL;UNIDADE;${s};${e};3.11;Lucro/Prejuízo Consolidado do Período;${v}`)].join("\r\n");
+  // Metade do lucro vira dividendo: sai do patrimônio e aparece na divisão da riqueza.
+  const dividends = (code: string, sign: string, column = "") => [`${HEAD};DT_INI_EXERC;DT_FIM_EXERC;${column && "COLUNA_DF;"}CD_CONTA;DS_CONTA;VL_CONTA`, ...profits.map(([s, e, v]) => `${C};${end};1;REAL;UNIDADE;${s};${e};${column}${code};Dividendos;${sign}${v / 2}`)].join("\r\n");
+  const [declared, added] = [dividends("5.04.06", "-", "Patrimônio Líquido;"), dividends("7.08.04.02", "")];
   const none = (text: string) => text.split("\r\n")[0]!;
   return zip({
     [name("BPP_con")]: equity, [name("DRE_con")]: profit, [name("BPP_ind")]: none(equity), [name("DRE_ind")]: none(profit), [name("BPA_con")]: "não serve",
+    [name("DMPL_con")]: declared, [name("DVA_con")]: added, [name("DMPL_ind")]: none(declared), [name("DVA_ind")]: none(added),
+    ...Object.fromEntries(["DFC_MD_con", "DFC_MI_con", "DFC_MD_ind", "DFC_MI_ind"].map((p) => [name(p), none(added)])),
     [name("composicao_capital")]: `CNPJ_CIA;DT_REFER;VERSAO;QT_ACAO_TOTAL_CAP_INTEGR;QT_ACAO_TOTAL_TESOURO\r\n${C};${end};1;1000;0`,
   });
 }
@@ -49,7 +54,7 @@ describe("ações brasileiras", () => {
     const { urls, get } = internet();
     expect(await refreshStocks(db, get, now)).toEqual({ missing: [] });
     // Por ação: patrimônio 10; lucro de 12 meses 3.000 + 4.000 − 2.000 = 5.000, ou 5.
-    expect(loadStocks(db)).toEqual([{ ticker: "TSTA3", held: false, data: expect.objectContaining({ company: "EMPRESA TESTE", priceDate: "2099-12-25", until: "2099-09-30", pvp: "2.50", pl: "5.00", roe: "50.0", issue: null }) }]);
+    expect(loadStocks(db)).toEqual([{ ticker: "TSTA3", held: false, data: expect.objectContaining({ company: "EMPRESA TESTE", priceDate: "2099-12-25", until: "2099-09-30", pvp: "2.50", pl: "5.00", roe: "50.0", dividends: "2500.00", yield: "10.0", payout: "50", issue: null }) }]);
     expect(urls.every((u) => /^https:\/\/(bvmf\.bmfbovespa\.com\.br|dados\.cvm\.gov\.br)\//.test(u) && !u.includes("TSTA"))).toBe(true); // ninguém fica sabendo quais ações
   });
 

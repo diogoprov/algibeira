@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { parseStockAccounts, SHARE, type StockData, type StockFiles, stockMarket, today } from "@finapp/core";
-import { type Get, names, readPrices, readZip } from "./fiis.js";
+import { csvPieces, type Get, names, readBytes, readPrices } from "./fiis.js";
 
 // Ações brasileiras da carteira e as que o usuário acompanha. Só vai à internet quando ele clica, e só baixa arquivos com
 // todas as empresas: nem a B3 nem a CVM ficam sabendo quais ações interessam.
@@ -46,24 +46,23 @@ export async function refreshStocks(db: DatabaseSync, get: Get = download, now =
   // O arquivo do ano pode ainda não existir; o anual sai no começo do ano seguinte. Outro que falte é falha do site: sem ele, os
   // números bons já gravados seriam trocados por "sem dado".
   const mayMiss = (kind: string, of: number) => (early && of === year) || (kind === "DFP" && of >= (early ? year - 1 : year));
-  // Um arquivo por vez, já separando o que serve: abertos juntos, passam de 1 GB.
+  // Um pedaço por vez, já separando o que serve: abertos juntos, passam de 1 GB.
   const read = async (kind: "FCA" | "FRE" | "DFP" | "ITR", of: number, parts: Record<string, (text: string) => void>) => {
-    const name = (part: string) => `${kind.toLowerCase()}_cia_aberta_${part}_${of}.csv`;
-    const wanted = new Set(Object.keys(parts).map(name));
-    const zip = await readZip(get, `${CVM}${kind}/DADOS/${kind.toLowerCase()}_cia_aberta_${of}.zip`, (n) => wanted.has(n));
+    const zip = await readBytes(get, `${CVM}${kind}/DADOS/${kind.toLowerCase()}_cia_aberta_${of}.zip`);
     if (zip === null) {
       if (mayMiss(kind, of)) return;
       throw new Error("site da CVM fora do ar");
     }
     for (const [part, use] of Object.entries(parts)) {
-      const text = zip.get(name(part));
-      if (text === undefined) throw new Error("arquivo da CVM fora do formato");
-      use(text);
+      for await (const text of csvPieces(zip, `${kind.toLowerCase()}_cia_aberta_${part}_${of}.csv`)) use(text);
     }
   };
   const into = (list: string[]) => (text: string) => void list.push(text);
-  const accounts = (list: StockFiles["group"]) => (text: string) => { for (const a of parseStockAccounts(text)) list.push(a); };
-  const balances = { BPP_con: accounts(files.group), DRE_con: accounts(files.group), BPP_ind: accounts(files.own), DRE_ind: accounts(files.own), composicao_capital: into(files.shares) };
+  // A cópia solta o texto: um recorte dele, mesmo curto, manteria o pedaço de 8 MB inteiro na memória.
+  const accounts = (list: StockFiles["group"]) => (text: string) => { for (const a of structuredClone(parseStockAccounts(text))) list.push(a); };
+  // Patrimônio, lucro e os três demonstrativos com dividendos; o de caixa vem em dois arquivos, conforme o método da empresa.
+  const statements = ["BPP", "DRE", "DMPL", "DVA", "DFC_MD", "DFC_MI"].flatMap((s) => [[`${s}_con`, accounts(files.group)], [`${s}_ind`, accounts(files.own)]] as const);
+  const balances = { ...Object.fromEntries(statements), composicao_capital: into(files.shares) };
 
   for (const y of early ? [year - 1, year] : [year]) await read("FCA", y, { geral: into(files.general), valor_mobiliario: into(files.securities) });
   for (const y of early ? [year - 1, year] : [year]) await read("FRE", y, { capital_social: into(files.capital) });
