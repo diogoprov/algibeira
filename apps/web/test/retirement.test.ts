@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { BudgetResponse } from "../src/grid";
 import { lifeView } from "../src/lifeCycle";
 import type { AccountReturn, MonthRates } from "../src/netWorth";
+import { objectivesView, outsideReserve } from "../src/objectives";
 import { ageText, type Measured, measured, retirementView } from "../src/retirement";
 
 // ⚠️ DADOS FICTÍCIOS (anos 2098 e 2099), com contas que dá para conferir à mão.
@@ -40,7 +41,7 @@ it("rendimento medido: sem inflação, sem imposto, pesado pelo saldo", () => {
   expect(measured([], [ret("A", 1, twelve("-10.00"))], ipca("0.00"), invested, [], "2100-01-10").rate!.percent.toString()).toBe("-10");
 });
 
-const plan: RetirementPlan = { birth: "2059-01", state: null, stopAge: 41, untilAge: 42, monthly: "100", spending: null, income: null, pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"], changes: [] };
+const plan: RetirementPlan = { birth: "2059-01", state: null, stopAge: 41, untilAge: 42, monthly: "100", spending: null, income: null, pension: null, pensionAge: null, rates: ["0", "3", null], excluded: ["Fora"], changes: [], objectives: [] };
 const none: Measured = { monthly: null, rate: null };
 const invested = [{ name: "A", amount: "1000" }, { name: "Fora", amount: "5000" }];
 const spending = { total: new Decimal(100), fixed: new Decimal(1), months: ["2098-12"] };
@@ -105,11 +106,32 @@ describe("ciclo financeiro de vida", () => {
     const low = good({ changes }).scenarios[0]!; // 1.000 − 900 + 12 × 100 = 1.300; 250 por mês: paga 5 meses
     expect([low.out, low.left.toString(), low.points[1]!.wealth.toString()]).toEqual([492 + 5, "0", "1300"]);
   });
+  it("um objetivo tira o custo inteiro no mês dele", () => {
+    const objectives = [{ name: "Viagem", reason: "", by: "2099-04", cost: "300.00", saved: "200.00" }, { name: "Antigo", reason: "", by: "2098-12", cost: "999.00", saved: "0" }];
+    expect(good({ objectives }).scenarios[0]!.left.toString()).toBe("700"); // 1.000 sem ele
+  });
   it("começa hoje e segue pelos aniversários", () => {
     expect(lifeView(plan, ok({}, none, "2099-07-10"), spending, "2099-07-10")).toMatchObject({ scenarios: [{ points: [{ months: 486 }, { months: 492 }, { months: 504 }] }, {}] });
   });
   it("explica a despesa ou a renda abaixo de zero", () => {
     expect(life({ changes: [{ name: "A", from: "2099-05", kind: "expense", amount: "-101" }] })).toMatchObject({ message: expect.stringContaining("despesa abaixo de zero") });
     expect(life({ changes: [{ name: "A", from: "2099-05", kind: "work", amount: "-201" }] })).toMatchObject({ message: expect.stringContaining("renda abaixo de zero") });
+  });
+});
+
+describe("objetivos", () => {
+  const item = (name: string, by: string, cost: string, saved = "0") => ({ name, reason: "", by, cost, saved });
+  it("quanto falta e quanto guardar por mês em cada cenário; o que já passou não soma", () => {
+    const v = objectivesView({ ...plan, rates: [null, null, null], objectives: [item("Antigo", "2098-12", "50", "10"), item("Agora", "2099-01", "100"), item("Viagem", "2099-07", "1000", "400"), item("Obra", "2099-04", "100", "150"), item("Curso", "2099-04", "10")] }, none, "2099-01-10");
+    expect([v.names, v.saved.toString(), v.total.map(String)]).toEqual([["Baixo"], "550", ["103.34"]]); // 100,00 + 3,34, com o centavo para cima
+    expect(v.rows.map((r) => [r.past, r.missing.toString(), r.perMonth.map((p) => p?.toFixed(2) ?? null)])).toEqual([[true, "40", []], [false, "100", [null]], [false, "600", ["100.00"]], [false, "0", ["0.00"]], [false, "10", ["3.33"]]]);
+  });
+  it("usa o rendimento medido, e ignora o que está escrito errado", () => {
+    const known: Measured = { monthly: null, rate: { percent: new Decimal(5), months: 6, accounts: ["A"] } };
+    expect(objectivesView({ ...plan, rates: [null, "abc", null] }, known, "2099-01-10").names).toEqual(["Baixo", "Médio"]);
+  });
+  it("fora da reserva: tudo menos o que foi marcado nela", () => {
+    const options = [{ account: "Banco", asset: null, value: new Decimal(100) }, { account: "A", asset: "CDB", value: new Decimal(700) }, { account: "A", asset: "Fundo", value: new Decimal(50) }];
+    expect(outsideReserve(options, { months: 6, sources: [{ account: "A", asset: "CDB" }] }).toString()).toBe("150");
   });
 });

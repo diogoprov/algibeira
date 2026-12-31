@@ -15,7 +15,10 @@ export function lifeView(plan: RetirementPlan, view: Extract<RetirementView, { s
   const work = spending.total.plus(monthly);
   const flows = lifeFlows({
     spending: spending.total, work, stop: view.start - age, until, pension: new Decimal(plan.pension ?? 0), pensionFrom: (plan.pensionAge ?? 0) * 12 - age,
-    changes: plan.changes.map((c) => ({ at: monthsOf(c.from) - monthsOf(on), kind: c.kind, amount: new Decimal(c.amount) })),
+    changes: [
+      ...plan.changes.map((c) => ({ at: monthsOf(c.from) - monthsOf(on), kind: c.kind, amount: new Decimal(c.amount) })),
+      ...plan.objectives.map((o) => ({ at: monthsOf(o.by) - monthsOf(on), kind: "once" as const, amount: new Decimal(o.cost).neg() })), // o já separado está no patrimônio
+    ],
   });
   if (flows.expense.some((v) => v.lt(0))) return { status: "problem", message: "As mudanças deixam a despesa abaixo de zero. Confira os valores." };
   if (flows.income.some((v) => v.lt(0))) return { status: "problem", message: "As mudanças deixam a renda abaixo de zero. Confira os valores." };

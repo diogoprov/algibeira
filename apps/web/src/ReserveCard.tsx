@@ -11,7 +11,7 @@ const label = (s: ReserveSource) => (s.asset === null ? s.account : `${s.asset} 
 const monthsText = (n: string) => `${n.replace(".", ",")} ${Number(n) >= 2 ? "meses" : "mês"}`;
 const short = (key: string) => `${MONTH_ABBR[Number(key.slice(5)) - 1]}/${key.slice(0, 4)}`;
 
-export function ReserveCard({ options, years, version }: { options: LiquidityRow[]; years: BudgetResponse[]; version: unknown }) {
+export function ReserveCard({ options, years, version, onSaved }: { options: LiquidityRow[]; years: BudgetResponse[]; version: unknown; onSaved: () => void }) {
   const [sources, setSources] = useState<ReserveSource[] | null>(null);
   const [months, setMonths] = useState("");
   const [saved, setSaved] = useState(false);
@@ -43,6 +43,7 @@ export function ReserveCard({ options, years, version }: { options: LiquidityRow
     void save(async () => {
       show((await send("/reserve", { months: goal, sources: sources.filter((x) => !s.missing.some((m) => sameSource(m, x))) })) as Reserve);
       setSaved(true);
+      onSaved();
     });
   };
 

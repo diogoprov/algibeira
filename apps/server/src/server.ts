@@ -400,13 +400,13 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         const b = (await readJson(req)) as Record<string, unknown>;
         const text = (v: unknown) => v === null || typeof v === "string";
         const number = (v: unknown) => v === null || typeof v === "number";
-        const { birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes } = b;
-        const isChange = (c: unknown) => typeof c === "object" && c !== null && ["name", "from", "kind", "amount"].every((k) => typeof (c as Record<string, unknown>)[k] === "string") && Object.keys(c).length === 4;
-        if (!Array.isArray(changes) || !changes.every(isChange) || ![birth, state, monthly, spending, income, pension].every(text) || ![stopAge, untilAge, pensionAge].every(number) || !Array.isArray(rates) || !rates.every(text) || !Array.isArray(excluded) || !excluded.every((a) => typeof a === "string")) {
+        const { birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes, objectives } = b;
+        const texts = (v: unknown, keys: string[]) => Array.isArray(v) && v.every((o: unknown) => typeof o === "object" && o !== null && keys.every((k) => typeof (o as Record<string, unknown>)[k] === "string") && Object.keys(o).length === keys.length);
+        if (!texts(changes, ["name", "from", "kind", "amount"]) || !texts(objectives, ["name", "reason", "by", "cost", "saved"]) || ![birth, state, monthly, spending, income, pension].every(text) || ![stopAge, untilAge, pensionAge].every(number) || !Array.isArray(rates) || !rates.every(text) || !Array.isArray(excluded) || !excluded.every((a) => typeof a === "string")) {
           return send(res, 400, { error: "Faltou parte dos dados da retirada." });
         }
         try {
-          saveRetirement(db, { birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes } as RetirementPlan);
+          saveRetirement(db, { birth, state, stopAge, untilAge, monthly, spending, income, pension, pensionAge, rates, excluded, changes, objectives } as RetirementPlan);
         } catch (e) {
           if (e instanceof RetirementError) return send(res, 400, { error: e.message });
           throw e;

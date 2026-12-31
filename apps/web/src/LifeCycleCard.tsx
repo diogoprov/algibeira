@@ -6,7 +6,7 @@ import { typed } from "./Debts";
 import { brl, compactBRL } from "./figures";
 import { lifeView } from "./lifeCycle";
 import type { MonthlySpending } from "./reserve";
-import { ageText, monthsOf, type RetirementView, type Scenario } from "./retirement";
+import { ageText, monthsOf, NO_PLAN, type RetirementView, type Scenario, typedMonth } from "./retirement";
 
 const WHAT: readonly (readonly [string, LifeChange["kind"], "" | "-"])[] = [
   ["Despesa por mês diminui", "expense", "-"], ["Despesa por mês aumenta", "expense", ""], ["Outra renda por mês começa", "other", ""],
@@ -14,7 +14,6 @@ const WHAT: readonly (readonly [string, LifeChange["kind"], "" | "-"])[] = [
 ];
 const whatOf = (c: LifeChange) => WHAT.find(([, kind, sign]) => kind === c.kind && (sign === "-") === c.amount.startsWith("-"))![0];
 const EMPTY = { name: "", from: "", what: 0, amount: "" };
-const NO_PLAN: RetirementPlan = { birth: null, state: null, stopAge: null, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [] };
 const point = (v: Decimal) => v.toFixed(2);
 const compact = (v: string) => compactBRL(v).replace(/,00?$/, "").replace(/,0 /, " ");
 
@@ -30,7 +29,7 @@ export function LifeCycleCard({ plan, view, spending, on, busy, saved, error, on
   const main = life?.status === "ok" ? (life.scenarios.find((s) => s.name === shown) ?? life.scenarios.find((s) => s.name === "Médio")!) : null;
   const add = () => {
     const [, kind, sign] = WHAT[draft.what]!;
-    const change: LifeChange = { name: draft.name.trim(), from: draft.from.trim().replace(/^(\d)\//, "0$1/").split("/").reverse().join("-"), kind, amount: `${sign}${typed(draft.amount) ?? "?"}` };
+    const change: LifeChange = { name: draft.name.trim(), from: typedMonth(draft.from), kind, amount: `${sign}${typed(draft.amount) ?? "?"}` };
     const message = retirementProblem({ ...NO_PLAN, changes: [change] }) ?? (change.from < on.slice(0, 7) ? `${change.name}: use um mês a partir de agora. O que já mudou está na despesa medida.` : null);
     setProblem(message);
     if (message !== null) return;
@@ -98,7 +97,7 @@ export function LifeCycleCard({ plan, view, spending, on, busy, saved, error, on
         </>
       )}
       <h3>O que vai mudar</h3>
-      <p className="card-sub">Fim de um financiamento, filho que sai de casa, previdência complementar, venda de um bem. Valores em dinheiro de hoje. Valem só neste cartão. A aposentadoria já vem de Quanto dá para retirar.</p>
+      <p className="card-sub">Fim de um financiamento, filho que sai de casa, previdência complementar, venda de um bem. Valores em dinheiro de hoje. Valem só neste cartão. A aposentadoria já vem de Quanto dá para retirar, e o custo de cada objetivo, de Objetivos com valor e prazo.</p>
       {plan.changes.length > 0 && (
         <ul className="changes">
           {plan.changes.map((c, i) => (
