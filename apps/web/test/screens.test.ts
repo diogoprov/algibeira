@@ -96,7 +96,7 @@ describe("cada tela abre com os valores certos", () => {
       "Setor na CVM: Setor Teste, ao lado de outras 8 empresas. Contra a do meio, custa mais sobre o patrimônio, custa parecido sobre o lucro e lucra mais sobre o patrimônio.");
   });
 
-  it("Vida: retirada, objetivos e ciclo", async () => {
+  it("Vida: retirada, objetivos, ciclo e riscos", async () => {
     await open("#aposentadoria/2026");
     await card("Quanto dá para retirar", "Contas que entram na soma (1 de 1)");
     goTo("Objetivos");
@@ -104,6 +104,8 @@ describe("cada tela abre com os valores certos", () => {
     goTo("Ciclo de vida");
     await card("Ciclo financeiro de vida", "complete os campos de Quanto dá para retirar, em Aposentadoria.");
     expect(screen.queryByRole("heading", { name: "Quanto dá para retirar" })).toBeNull();
+    goTo("Riscos e proteção");
+    await card("E se a renda parar", "Invalidez: benefício público, outras rendas e seguro.");
   });
 
   it("Dívidas: quanto falta e a próxima parcela; Bens: o que vale", async () => {

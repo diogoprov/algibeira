@@ -73,6 +73,9 @@ button.link + button.link { margin-left: 8px; }
 /* Parte de um cartão que só acrescenta à lista: separada do botão que grava. */
 .subform { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .subform .fields { margin: 0; }
+fieldset.subform { min-width: 0; margin-inline: 0; }
+fieldset.subform + .card-sub { margin: 8px 0 14px; }
+.subform legend { padding: 0 4px; font-size: 14px; font-weight: 600; }
 .filters.reserve-goal { margin-top: 14px; }
 
 .app { display: grid; grid-template-columns: 224px minmax(0, 1fr); }

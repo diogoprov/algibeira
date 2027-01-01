@@ -527,6 +527,62 @@ describe("Investimentos", () => {
     expect(again.textContent).toContain("Nenhum objetivo ainda.");
   });
 
+  it("riscos e proteção: calcula na hora, avisa do seguro que vence antes e só grava no botão", async () => {
+    await open("#riscos/2026");
+    // Mês típico de 2.600, com 300 de parcelas. 12 × 2.600 na perda da renda.
+    const box = await card("E se a renda parar", "31.200,00", "faltam 31.200,00", "informe por quantos anos", "Benefício públiconão informado——", "Perda da renda: benefício público, outras rendas e reserva de emergência.");
+    const before = everything();
+    const death = within(box).getByRole("group", { name: "Morte" });
+    expect(within(death).getByLabelText<HTMLInputElement>("Gasto por mês (R$)").placeholder).toBe("usa 2.300,00");
+    for (const [label, value] of [["Por quantos anos", "10"], ["Benefício público por mês (R$)", "1.000,00"], ["Benefício por quantos anos", "5"], ["Outras rendas por mês (R$)", "0"]] as const) type(label, value, death);
+    // 120 × 2.300 − 60 × 1.000 − 22.000 investidos + 1.800 de dívida.
+    await card("E se a renda parar", "276.000,00", "− 60.000,00", "− 22.000,00", "+ 1.800,00", "faltam 195.800,00", "Morte: seguro.");
+    press(box, "Acrescentar seguro");
+    expect(box.textContent).toContain("Dê um nome de até 60 letras a cada seguro.");
+    for (const [label, value] of [["Nome do seguro", "Seguro Teste"], ["Quanto ele paga (R$)", "50.000,00"], ["Vence em (mês/ano)", "5/2030"]] as const) type(label, value, box);
+    press(box, "Acrescentar seguro");
+    await card("E se a renda parar", "− 50.000,00", "faltam 145.800,00", "Morte: Seguro Teste vence antes do fim dos 10 anos.");
+    fireEvent.click(within(box).getByLabelText(/^Carro Teste/));
+    await card("E se a renda parar", "− 62.000,00", "faltam 105.800,00");
+    type("Gasto por mês (R$)", "abc", death);
+    expect(box.textContent).toContain("Morte: use valores como 1.234,00. Até corrigir, a tabela usa só o que o app mediu.");
+    press(box, "Gravar riscos e proteção");
+    await waitFor(() => expect(within(box).getAllByText(/use valores como/)).toHaveLength(2), WAIT); // o servidor também recusa
+    type("Gasto por mês (R$)", "1.000,00", death);
+    expect(everything()).toBe(before);
+    press(box, "Gravar riscos e proteção");
+    await card("E se a renda parar", "Riscos e proteção gravados.", "sobram 50.200,00"); // 120.000 − 60.000 − 62.000 + 1.800 − 50.000
+    cleanup();
+    db.prepare("DELETE FROM asset_value").run();
+    await open("#riscos/2026");
+    const again = await card("E se a renda parar", "Marcado antes, mas não está mais nos seus dados e não conta: Carro Teste.");
+    press(again, "Alterar Seguro Teste");
+    fireEvent.click(within(again).getByLabelText("Cobre invalidez"));
+    type("Vence em (mês/ano)", "11/2026", again);
+    press(again, "Trocar seguro");
+    expect(again.textContent).toContain("invalidez e morte");
+    expect(again.textContent).toContain("Já venceu e não conta: Seguro Teste.");
+    press(again, "Alterar Seguro Teste");
+    press(again, "Cancelar");
+    press(again, "Remover Seguro Teste");
+    expect(within(again).queryByText("Seguro Teste")).toBeNull();
+  });
+
+  it("riscos e proteção usa o que se gravou em Aposentadoria e na reserva, e a conta travada fica de fora", async () => {
+    await open("#aposentadoria/2026");
+    const calc = await card("Quanto dá para retirar", "Para calcular");
+    for (const [label, value] of [["Nascimento (mês/ano)", "12/1986"], ["Parar com que idade", "42"], ["Médio", "5"]] as const) type(label, value, calc);
+    press(calc, "Gravar retirada");
+    await card("Quanto dá para retirar", "Retirada gravada.");
+    db.prepare("UPDATE category SET locked = 1 WHERE name = 'Conta Teste'").run();
+    db.prepare("INSERT OR REPLACE INTO setting (name, value) VALUES ('reserve', ?)").run(JSON.stringify({ months: null, sources: [{ account: "Conta Exemplo", asset: null }] }));
+    goTo("Riscos e proteção");
+    // 2 anos até parar: 24 × 2.300 + 1.800. Na perda da renda, 31.200 − 7.450 da conta.
+    const box = await card("E se a renda parar", "faltam 57.000,00", "faltam 23.750,00", "rendendo 5% ao ano acima da inflação", "Sem resgate hoje");
+    fireEvent.click(within(box).getByLabelText(/^Conta Teste/));
+    await card("E se a renda parar", "faltam 35.000,00");
+  });
+
   it("ciclo financeiro de vida: mudanças mudam o gráfico na hora e só gravam no botão", async () => {
     await open("#aposentadoria/2026");
     await card("Ciclo financeiro de vida", "complete os campos de Quanto dá para retirar");

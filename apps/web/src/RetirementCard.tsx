@@ -55,10 +55,11 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
   useEffect(() => {
     read<RetirementPlan>("/retirement").then(load, () => setError("Não consegui ler os dados da retirada."));
   }, []);
-  if (!loaded || !draft || !stored) return error ? <LoadError>{error}</LoadError> : null;
+  const elsewhere = screen === "riscos"; // essa tela tem o cartão e os avisos dela
+  if (!loaded || !draft || !stored) return error && !elsewhere ? <LoadError>{error}</LoadError> : null;
   const invested = latestInvested(loaded.years);
   if (invested.length === 0) {
-    return (
+    return elsewhere ? null : (
       <Empty title="Nenhum saldo de investimento ainda" actions={[["Digitar saldo", () => onGo("contas")], ["Importar extrato", () => onGo("importar")]]}>
         As contas de aposentadoria, objetivos e ciclo de vida partem do que você já tem investido.
       </Empty>
