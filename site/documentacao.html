@@ -78,7 +78,7 @@ th[scope=row] { font-weight: 600; }
 <section class="band">
   <div class="in stack">
     <h2>Nesta página</h2>
-    <ul class="toc"><li><a href="#comecar">Por onde começar</a></li><li><a href="#telas">O que há em cada tela</a></li><li><a href="#mes-tipico">Mês típico, avisos e faixa da projeção</a></li><li><a href="#metas">Metas, velocímetros e lembretes</a></li><li><a href="#reserva">Reserva de emergência</a></li><li><a href="#objetivos">Objetivos com valor e prazo</a></li><li><a href="#aposentadoria">Quanto dá para retirar e quanto guardar</a></li><li><a href="#idade">Até que idade vive</a></li><li><a href="#ciclo">Ciclo financeiro de vida</a></li><li><a href="#riscos">Se a renda parar</a></li><li><a href="#amortizar">Amortizar ou investir</a></li><li><a href="#carteira">Divisão por classe e liberdade financeira</a></li><li><a href="#fiis">Fundos imobiliários</a></li><li><a href="#acoes">Ações: preço, patrimônio, lucro e dividendos</a></li><li><a href="#concentracao">Concentração em empresas e setores</a></li><li><a href="#referencias">Referências</a></li></ul>
+    <ul class="toc"><li><a href="#comecar">Por onde começar</a></li><li><a href="#telas">O que há em cada tela</a></li><li><a href="#mes-tipico">Mês típico, avisos e faixa da projeção</a></li><li><a href="#metas">Metas, velocímetros e lembretes</a></li><li><a href="#reserva">Reserva de emergência</a></li><li><a href="#objetivos">Objetivos com valor e prazo</a></li><li><a href="#aposentadoria">Quanto dá para retirar e quanto guardar</a></li><li><a href="#idade">Até que idade vive</a></li><li><a href="#ciclo">Ciclo financeiro de vida</a></li><li><a href="#riscos">Se a renda parar</a></li><li><a href="#imposto">Simplificada, completa e PGBL</a></li><li><a href="#amortizar">Amortizar ou investir</a></li><li><a href="#carteira">Divisão por classe e liberdade financeira</a></li><li><a href="#fiis">Fundos imobiliários</a></li><li><a href="#acoes">Ações: preço, patrimônio, lucro e dividendos</a></li><li><a href="#concentracao">Concentração em empresas e setores</a></li><li><a href="#referencias">Referências</a></li></ul>
     <p><strong>O app faz contas; não recomenda investimentos.</strong> Nada aqui substitui um profissional que conheça o seu caso.</p>
   </div>
 </section>
@@ -123,7 +123,7 @@ th[scope=row] { font-weight: 600; }
 <tr><th scope="row">Riscos e proteção</th><td>Quanto dinheiro a família precisa se a renda parar, quanto já existe e quanto falta.</td></tr></tbody>
 <tbody><tr><th scope="rowgroup" rowspan="2">Patrimônio</th><th scope="row">Dívidas</th><td>Parcelas, pagamentos e a comparação entre amortizar e investir.</td></tr>
 <tr><th scope="row">Bens</th><td>Carro, imóvel e outros, pelo valor que você informar.</td></tr></tbody>
-<tbody><tr><th scope="rowgroup" rowspan="1">Relatórios</th><th scope="row">Ano, Mês e Imposto de Renda</th><td>Resumos para ler, imprimir ou juntar os papéis da declaração.</td></tr></tbody>
+<tbody><tr><th scope="rowgroup" rowspan="1">Relatórios</th><th scope="row">Ano, Mês e Imposto de Renda</th><td>Resumos para ler, imprimir ou juntar os papéis da declaração. Também compara a simplificada com a completa e mostra o efeito de um PGBL.</td></tr></tbody>
 <tbody><tr><th scope="rowgroup" rowspan="1">Ajustes</th><th scope="row">Contas, Categorias e Aparência</th><td>Contas de investimento, regras de cada categoria e modo claro ou escuro.</td></tr></tbody>
     </table>
   </div>
@@ -213,6 +213,16 @@ th[scope=row] { font-weight: 600; }
       <div class="two">
         <div><h4>O que a pesquisa apoia</h4><ul><li>Nos Estados Unidos, ter seguro de vida quase não se relacionava com a vulnerabilidade financeira da família (<a href="https://doi.org/10.1093/ei/cbg026">Bernheim et al. 2003</a>), e de 25 a 30% das esposas de meia-idade tinham proteção insuficiente (<a href="https://doi.org/10.1016/1042-9573%2891%2990008-n">Auerbach e Kotlikoff 1991</a>).</li><li>Dez anos depois de uma invalidez crônica e grave, a renda do trabalho de chefes de família homens caía em média 79% (<a href="https://doi.org/10.3386/w18869">Meyer e Mok 2013</a>, preprint).</li></ul></div>
         <div><h4>O que contraria ou limita</h4><ul><li>Somar necessidades pode dar menos do que o preciso, porque o padrão de vida da família muda com o tempo (<a href="https://doi.org/10.1088/1742-6596/423/1/012058">Hashim e Service 2013</a>).</li><li>Não achamos estudo que teste esta conta no Brasil.</li></ul></div>
+      </div>
+    </article>
+    <article id="imposto">
+      <h3>Simplificada, completa e PGBL</h3>
+      <p class="note">Onde aparece: Imposto de Renda. <strong>Situação: segue as regras da Receita Federal; o resultado é uma estimativa.</strong></p>
+      <h4>Como o app calcula</h4>
+      <ul><li>Com a renda bruta que você digitou, calcula o imposto do ano nas duas declarações. Saúde e escola vêm do que o app já tem, e você desmarca o que não vale.</li><li>Mostra quanto cabe no limite de 12% do PGBL. Do fundo do servidor, só conta no limite o que passa da parte paga pelo governo.</li><li>Para uma aplicação que você simular, põe o imposto a menos deste ano ao lado do imposto no resgate, que é sobre o valor todo. O app não diz se vale aplicar.</li></ul>
+      <div class="two">
+        <div><h4>De onde vêm as regras</h4><ul><li><a href="https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026">Receita Federal, tributação de 2026</a>: tabela, dependentes, escola, desconto da simplificada e redução do imposto.</li><li><a href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/dirpf/p-r-irpf-2026-v1-00-2026-04-23.pdf">Receita Federal, Perguntas e Respostas do IRPF 2026</a>: limite de 12%, fundo do servidor e tabela regressiva. Os três exemplos do fundo do servidor são testes do app.</li><li><a href="https://www2.camara.leg.br/legin/fed/lei/2024/lei-14803-10-janeiro-2024-795233-publicacaooriginal-170807-pl.html">Lei 14.803/2024</a>: a tabela do resgate pode ser escolhida até o benefício ou o primeiro resgate.</li></ul></div>
+        <div><h4>O que limita</h4><ul><li>Ficam fora o 13º, as aplicações, a venda de bens, o carnê-leão, a pensão alimentícia, as doações e o imposto mínimo das rendas altas.</li><li>Em ano sem tabela nova, o app usa a última e avisa.</li><li>No resgate pela tabela progressiva, supõe a renda e as regras de agora, e não conta o que a aplicação render.</li></ul></div>
       </div>
     </article>
     <article id="amortizar">
