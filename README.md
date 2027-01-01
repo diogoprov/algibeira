@@ -83,7 +83,7 @@ para o outro, mais larga ela fica.
 | | Riscos e proteção | Se a renda parar (perda da renda, invalidez ou morte), quanto dinheiro a família precisa, quanto já existe e quanto falta |
 | Patrimônio | Dívidas | Parcelas, pagamentos e cotações do banco; comparação entre amortizar e investir |
 | | Bens | Carro, imóvel e outros, pelo valor que você informar |
-| Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração; comparação entre a simplificada e a completa, com o efeito de um PGBL |
+| Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração; comparação entre a simplificada e a completa, com a renda dos holerites e o efeito de um PGBL |
 | Ajustes | Contas | Contas de investimento: criar, renomear, digitar o saldo do mês e dar uma meta de rentabilidade |
 | | Categorias | Criar, renomear e esconder; dizer o que é custo fixo, o que aceita corte e o que entra no IR |
 | | Aparência | Modo claro, escuro ou o do sistema |
@@ -142,6 +142,9 @@ O OFX não traz o saldo de cada lançamento; se houver escolha, prefira o arquiv
 O leitor foi conferido com um arquivo real do Inter e com exemplos públicos do Itaú, do Bradesco e do Nubank.
 
 Mantenha o nome original dos arquivos da XP e do Itaú: a data sai dele.
+
+Para o Imposto de Renda, o app também lê, em `.pdf`, o contracheque do servidor federal (Sigepe, folha normal), o informe de rendimentos anual do servidor e um modelo de holerite de empresa.
+Guarda só quem pagou, quando e quanto, sem CPF, matrícula ou conta. Se houver um item que ele não conhece, recusa o arquivo e diz qual é.
 
 ## Instalar
 

@@ -9,7 +9,7 @@ import { isoDate, parseBRNumber } from "../statement.js";
 // de perfil, que muda o número de cotas sem mostrar quanto.
 // Os erros citam só o número da linha, nunca o conteúdo.
 const N = String.raw`([\d.]+,\d{2})`;
-const ROW = new RegExp(String.raw`^\d{2}/\d{4} (\d{2}/\d{2}/\d{4}) (\d+,\d{8}) \S+ \D+(?:13º )?${N} ${N} ${N} ${N} ${N} ${N} ${N} ([\d.]+,\d{5})$`);
+const ROW = new RegExp(String.raw`^\d{2}/\d{4} (\d{2}/\d{2}/\d{4}) (\d+,\d{8}) \S+ \D+(13º )?${N} ${N} ${N} ${N} ${N} ${N} ${N} ([\d.]+,\d{5})$`);
 const CHANGE = /^(\d{2})\/(\d{4}) Troca de Perfis de Investimentos$/;
 const decimal = (s: string) => new Decimal(s.replaceAll(".", "").replace(",", "."));
 
@@ -29,6 +29,7 @@ export function parseFunpresp(rows: readonly string[]): Position {
   if (start === -1 || end === -1 || !quote || !total) throw new Error("extrato da FUNPRESP fora do formato conhecido");
 
   let lastChange = ""; // AAAA-MM
+  const sponsors = new Map<string, Decimal>();
   const deposits: { date: string; price: Decimal; reserve: Decimal; units: Decimal }[] = [];
   for (let i = start + 1; i < end; i++) {
     const change = CHANGE.exec(rows[i]!);
@@ -42,10 +43,13 @@ export function parseFunpresp(rows: readonly string[]): Position {
       if (/^\d{2}\/\d{4} /.test(rows[i]!)) throw new Error(`linha ${i + 1} fora do formato`);
       continue; // cabeçalho da tabela
     }
-    const [own, sponsor, sum, risk, extra, fee, reserve] = m.slice(3, 10).map(parseBRNumber) as [Decimal, Decimal, Decimal, Decimal, Decimal, Decimal, Decimal];
-    const [price, units] = [decimal(m[2]!), decimal(m[10]!)];
+    const [own, sponsor, sum, risk, extra, fee, reserve] = m.slice(4, 11).map(parseBRNumber) as [Decimal, Decimal, Decimal, Decimal, Decimal, Decimal, Decimal];
+    const [price, units] = [decimal(m[2]!), decimal(m[11]!)];
     const closes = own.plus(sponsor).equals(sum) && risk.plus(extra).plus(fee).plus(reserve).equals(sum);
     if (!closes || units.times(price).minus(reserve).abs().gt("0.02")) throw new Error(`linha ${i + 1} não fecha`);
+    // O 13º fica fora: o imposto dele é à parte.
+    const paid = isoDate(m[1]!).slice(0, 7);
+    if (!m[3]) sponsors.set(paid, sponsor.plus(sponsors.get(paid) ?? 0));
     deposits.push({ date: isoDate(m[1]!), price, reserve, units });
   }
 
@@ -69,5 +73,5 @@ export function parseFunpresp(rows: readonly string[]): Position {
     byMonth.set(month, holding(month, day, units.minus(later), prices[0]!));
   }
   byMonth.set(asOf.slice(0, 7), holding(asOf.slice(0, 7), asOf, units, price));
-  return { account: "FUNPRESP", holdings: [...byMonth.values()] };
+  return { account: "FUNPRESP", holdings: [...byMonth.values()], sponsors: [...sponsors].map(([month, amount]) => ({ month, amount })) };
 }

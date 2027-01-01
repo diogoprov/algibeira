@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { findCategory, money, NO_PROTECTION, NO_TAX_RETURN } from "@finapp/core";
 import { openStore } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
+import { payslipPdf } from "../../../packages/store/test/pdf.js";
 import { type BackupPlace, createApp, listen } from "../src/server.js";
 
 const db = openStore(":memory:");
@@ -387,6 +388,17 @@ describe("extratos", () => {
     expect(cells.filter((c) => c.month === 1 && c.categoryId === energia)).toMatchObject([{ amount: "2", done: "2" }]);
     await call("127.0.0.1", "POST", path, { decision: null }, APP);
     expect(((await call("127.0.0.1", "GET", "/statements")).json as Lines).lines[0]).toMatchObject({ status: "pending", categoryId: null });
+  });
+
+  it("holerite: prévia, gravação e renda do ano, sem mexer no orçamento", async () => {
+    const before = (await call("127.0.0.1", "GET", "/budget/2099")).json;
+    const slip = payslipPdf("23/12/2099");
+    expect((await call("127.0.0.1", "POST", "/import/statement", slip, APP)).json).toMatchObject({ kind: "pay", status: "preview", period: "2099-12", withheld: "1500.00" });
+    expect((await call("127.0.0.1", "GET", "/payslips/2099")).json).toEqual([]);
+    expect((await call("127.0.0.1", "POST", "/import/statement?confirmar=1", slip, APP)).json).toMatchObject({ status: "imported" });
+    expect((await call("127.0.0.1", "POST", "/import/statement", slip, APP)).json).toEqual({ kind: "pay", status: "duplicate" });
+    expect((await call("127.0.0.1", "GET", "/payslips/2099")).json).toMatchObject([{ name: "EMPRESA EXEMPLO LTDA", income: "10000.00", known: [12] }]);
+    expect((await call("127.0.0.1", "GET", "/budget/2099")).json).toEqual(before);
   });
 
   it("arquivo que não é extrato é devolvido para a tela tratar como fatura", async () => {

@@ -20,7 +20,7 @@ testes novos; **G** = várias entregas.
 - Ciclo financeiro de vida: renda, despesa e patrimônio por idade, com mudanças com data, ao lado da curva da hipótese do ciclo de vida, de [Franco Modigliani](https://www.nobelprize.org/prizes/economic-sciences/1985/press-release/).
 - Objetivos com valor e prazo: quanto falta, quanto guardar por mês e o efeito no ciclo financeiro de vida, com aviso quando o dinheiro separado também está na reserva de emergência.
 - Riscos e proteção: se a renda parar por perda do trabalho, invalidez ou morte, quanto dinheiro a família precisa, quanto já existe e quanto falta. O app não diz qual seguro contratar.
-- Imposto na declaração: simplificada e completa lado a lado, quanto ainda cabe no limite do PGBL e quanto uma aplicação muda o imposto de agora e o do resgate, com as regras da Receita Federal. O app não diz se vale aplicar.
+- Imposto na declaração: simplificada e completa lado a lado, quanto ainda cabe no limite do PGBL e quanto uma aplicação muda o imposto de agora e o do resgate, com as regras da Receita Federal. A renda e o imposto retido vêm dos holerites e informes importados. O app não diz se vale aplicar.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar, com aviso de assinatura que subiu de preço.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
@@ -58,7 +58,7 @@ Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertu
 
 O app já mostra quanto dá para retirar, o ciclo financeiro de vida, os objetivos com data e o que acontece se a renda parar. Também compara as declarações do Imposto de Renda. Em ordem, falta:
 
-1. **Holerite e informe de rendimentos.** Importar os PDFs, como já se faz com faturas e extratos, para preencher a renda bruta, a previdência e o imposto retido. Cada modelo entra depois de conferido com um arquivo real. O holerite não muda o orçamento, porque o salário já vem do extrato. Nos meses sem holerite, repete o último e marca como previsão. (M)
+1. **Mais modelos de holerite.** O contracheque do servidor federal, o informe anual dele e um modelo de empresa já entram pela tela Importar. Faltam o mês com imposto retido do servidor e o do 13º, nos dois modelos. Cada um entra depois de conferido com um arquivo real. (P)
 2. **Divisão da renda.** Quanto da renda vai para gastos fixos, gastos ajustáveis e futuro, ao lado dos percentuais que você escolher. (P)
 3. **Valor da hora de trabalho.** Quantas horas de trabalho por mês pagam o custo de vida e quantas vão para o futuro. (P)
 4. **Rendimento real de um imóvel.** Quanto ele valorizou depois da inflação, do imposto e da comissão, somados os aluguéis. (M)

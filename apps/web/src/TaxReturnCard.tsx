@@ -1,13 +1,13 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { MONTH_ABBR, MONTH_NAME, NO_TAX_RETURN, type Payer, type TaxReturn, taxReturnProblem, today } from "@finapp/core";
+import { type ImportedPayer, MONTH_ABBR, MONTH_NAME, NO_TAX_RETURN, type Payer, type TaxReturn, taxReturnProblem, today } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { send, useSave } from "./api";
 import { LoadError } from "./connection";
 import { Fold } from "./Fold";
-import { brl, formatBRL, list } from "./format";
+import { brl, formatBRL, list, monthSpans } from "./format";
 import type { BudgetResponse } from "./grid";
 import { amount, money } from "./ProtectionCard";
-import { type AccountLine, deductionItems, otherIncome, type Payment, payments, taxView } from "./taxReturn";
+import { type AccountLine, deductionItems, otherIncome, type Payment, payments, taxView, usedPayers } from "./taxReturn";
 import type { Txn } from "./transactionList";
 import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
@@ -24,9 +24,14 @@ const PAYER_FIELDS: [Exclude<keyof Payer, "name">, string][] = [
 ];
 const EMPTY_PAYER: Text<Payer> = { name: "", income: "", repaid: "", social: "", withheld: "", health: "", healthBack: "" };
 const count = (v: number | null) => (v === null ? "" : String(v));
+const payerText = (p: Payer): Text<Payer> => ({ name: p.name, income: money(p.income), repaid: money(p.repaid), social: money(p.social), withheld: money(p.withheld), health: money(p.health), healthBack: money(p.healthBack) });
+// De onde vem cada mês da fonte pagadora.
+const origin = ({ yearly, known, repeated, absent }: ImportedPayer, year: number) => (yearly ? `informe de ${year}` : [
+  known.length > 0 && `holerite de ${monthSpans(known)}`, repeated.length > 0 && `${monthSpans(repeated)} repete${repeated.length > 1 ? "m" : ""} o holerite anterior`, absent.length > 0 && `sem holerite e fora da conta: ${monthSpans(absent)}`,
+].filter((t) => t !== false).join("; "));
 const show = (t: TaxReturn): Draft => ({
   fund: money(t.fund), sponsor: money(t.sponsor), pgbl: money(t.pgbl), extra: money(t.extra), dependents: count(t.dependents), students: count(t.students), years: count(t.years),
-  payers: t.payers.map((p) => ({ name: p.name, income: money(p.income), repaid: money(p.repaid), social: money(p.social), withheld: money(p.withheld), health: money(p.health), healthBack: money(p.healthBack) })),
+  payers: t.payers.map(payerText),
   excluded: t.excluded, others: Object.fromEntries(Object.entries(t.others).map(([id, v]) => [id, v === "all" || v === "none" ? v : money(v)])),
 });
 // Número que não dá para ler vira -1, que a regra recusa com a explicação. Zero é resposta: nenhum dependente.
@@ -42,6 +47,7 @@ const typedOf = (d: Draft): TaxReturn => ({
 export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetResponse }) {
   const { year } = data;
   const [paid, setPaid] = useState<Payment[] | null>(null);
+  const [imported, setImported] = useState<ImportedPayer[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [stored, setStored] = useState<Draft | null>(null); // o que está no banco, para saber o que falta gravar
   const [failed, setFailed] = useState(false);
@@ -49,7 +55,7 @@ export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetRes
   const { busy, error, setError, save } = useSave();
   useEffect(() => {
     let old = false;
-    Promise.all([read<Txn[]>("/transactions"), read<{ lines: AccountLine[] }>("/statements")]).then(([txns, { lines }]) => { if (!old) { setPaid(payments(txns, lines)); setFailed(false); } }, () => { if (!old) setFailed(true); });
+    Promise.all([read<Txn[]>("/transactions"), read<{ lines: AccountLine[] }>("/statements"), read<ImportedPayer[]>(`/payslips/${data.year}`)]).then(([txns, { lines }, payers]) => { if (!old) { setPaid(payments(txns, lines)); setImported(payers); setFailed(false); } }, () => { if (!old) setFailed(true); });
     return () => { old = true; };
   }, [data]);
   useEffect(() => {
@@ -58,13 +64,15 @@ export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetRes
     return () => { old = true; };
   }, [year]);
   const unread = shown && failed && <LoadError>Não consegui ler os dados do imposto.</LoadError>;
-  if (!paid || !draft || !stored) return unread || null;
+  if (!paid || !imported || !draft || !stored) return unread || null;
 
   const typed = typedOf(draft);
   const wrong = taxReturnProblem(typed);
-  const view = taxView(wrong === null ? typed : NO_TAX_RETURN, data, paid);
+  const view = taxView(wrong === null ? typed : NO_TAX_RETURN, data, paid, imported);
   if (!view) return <section className="card" hidden={!shown}><h2>{TITLE}</h2><p>O app só tem as regras da Receita a partir de 2026.</p></section>;
   const { result: r, simulation: s, rules } = view;
+  const used = usedPayers(typed, imported);
+  const repeated = used.filter((p) => p.repeated.length > 0).map((p) => p.name);
   const closed = year < Number(today().slice(0, 4));
   const items = deductionItems(data, paid);
   const gone = draft.excluded.filter((k) => !items.some((i) => i.key === k));
@@ -121,7 +129,7 @@ export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetRes
       </p>
       {rules.year !== year && <p><strong>O app ainda não tem a tabela de {year}</strong> e usa a de {rules.year}. O resultado pode mudar quando a nova sair.</p>}
       {wrong !== null && <p role="alert">{wrong} A conta volta quando isso for corrigido.</p>}
-      {wrong === null && !r && <p>Para ver a conta, acrescente abaixo cada lugar que pagou salário em {year}. Os valores estão no holerite ou no informe de rendimentos: o app só tem o que caiu na conta, já com os descontos.</p>}
+      {wrong === null && !r && <p>Para ver a conta, acrescente abaixo cada lugar que pagou salário em {year}. Ou importe o holerite ou o informe de rendimentos em Importar: o app só tem o que caiu na conta, já com os descontos.</p>}
       {r && gap && (
         <>
           <p>{gap.isZero() ? "O imposto é igual nas duas." : <>O imposto é menor na <strong>{gap.gt(0) ? "completa" : "simplificada"}</strong>: {brl(gap.abs())} a menos.</>}</p>
@@ -135,6 +143,7 @@ export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetRes
             </table>
           </div>
           {view.missing.length > 0 && <p><strong>Não informado, e por isso fora da conta:</strong> {list(view.missing)}.</p>}
+          {repeated.length > 0 && <p>A renda de {list(repeated)} é uma previsão nos meses que repetem o holerite anterior.</p>}
           {guessed.length > 0 && <p>Saúde e escola incluem valores previstos, ainda não pagos: {guessed.length > 3 ? `${guessed.length} meses` : list(guessed)}.</p>}
           {incomes.some((o) => o.projected && !["none", undefined].includes(draft.others[o.id])) && <p>As outras receitas tributáveis incluem valores previstos, ainda não recebidos.</p>}
           <h3>Limite de 12% para PGBL</h3>
@@ -154,6 +163,29 @@ export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetRes
               <p className="card-sub"><strong>O PGBL adia o imposto, não o elimina.</strong> O imposto do resgate é sobre tudo: o valor aplicado, que está na tabela, e também o que render. A taxa do plano não entra na conta.</p>
             </>
           )}
+        </>
+      )}
+
+      {imported.length > 0 && (
+        <>
+          <h3>Dos holerites e informes</h3>
+          <div className="scroll-x">
+            <table className="mini wraps">
+              <thead><tr><th scope="col">Em R$</th><th scope="col" className="num">Renda</th><th scope="col" className="num">INSS ou oficial</th><th scope="col" className="num">Retido</th><th scope="col">Meses</th></tr></thead>
+              <tbody>
+                {imported.map((p) => (
+                  <tr key={p.name}>
+                    <th scope="row">{p.name}</th><td className="num">{formatBRL(p.income)}</td><td className="num">{formatBRL(p.social!)}</td><td className="num">{formatBRL(p.withheld!)}</td>
+                    <td>{origin(p, year)}{used.includes(p)
+                      ? <> <button type="button" className="link no-print" aria-label={`Digitar os valores de ${p.name}`} onClick={() => edit({ payers: [...draft.payers, payerText(p)] })}>Digitar no lugar</button></>
+                      : <strong>. Vale o que você digitou abaixo.</strong>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="card-sub">O mês que repete o anterior não inclui férias nem o que acabava naquele mês. O fundo do servidor também vem daqui, e a parte do governo, do extrato do fundo ou do informe. A fonte digitada abaixo com o mesmo nome vale inteira no lugar da importada.</p>
+          {typed.payers.length > 0 && used.length > 0 && <p><strong>Confira se a mesma fonte não está duas vezes.</strong> {list(typed.payers.map((p) => p.name))} {typed.payers.length === 1 ? "foi digitada" : "foram digitadas"} abaixo e {typed.payers.length === 1 ? "soma" : "somam"} com {list(used.map((p) => p.name))}. Se for a mesma com outro nome, remova a digitada.</p>}
         </>
       )}
 

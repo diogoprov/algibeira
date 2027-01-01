@@ -1,5 +1,6 @@
 import type { Decimal } from "decimal.js";
 import type { Money } from "./money.js";
+import type { SponsorPart } from "./payslip.js";
 
 // Posição de um investimento no fim de um mês.
 export interface Holding {
@@ -11,6 +12,7 @@ export interface Holding {
   readonly value: Money;
 }
 export interface Position {
+  readonly sponsors?: SponsorPart[]; // parte do governo por mês, só no extrato do fundo do servidor
   readonly account: string;
   readonly holdings: Holding[];
 }

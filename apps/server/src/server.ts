@@ -57,6 +57,9 @@ import {
   setTransactionCategory,
   setTransactionParts,
   TransactionError,
+  importPay,
+  loadImportedPayers,
+  parsePaySlip,
   shortPath,
   type StoredRule,
   UnconfirmedError,
@@ -434,6 +437,8 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         }
         return send(res, 200, loadProtection(db));
       }
+      const payYear = /^\/payslips\/(20\d\d)$/.exec(req.url ?? "");
+      if (req.method === "GET" && payYear) return send(res, 200, loadImportedPayers(db, Number(payYear[1])));
       const taxYear = /^\/tax-return\/(20\d\d)$/.exec(req.url ?? "");
       if (req.method === "GET" && taxYear) return send(res, 200, loadTaxReturn(db, Number(taxYear[1])));
       // Simplificada ou completa: troca tudo o que foi digitado para o ano e devolve o que ficou.
@@ -654,13 +659,15 @@ async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: S
 }
 
 // POST /import/statement?confirmar=1 — extrato de conta (PDF da XP e do Itaú, CSV do Inter, OFX de qualquer banco) ou de
-// investimento (FUNPRESP, Global XP e XP; resposta com kind "position"). Arquivo que não é extrato volta como "not-statement", e a tela o trata como fatura.
+// investimento (FUNPRESP, Global XP e XP; resposta com kind "position"), holerite ou informe de rendimentos (kind "pay"). Arquivo que não é extrato volta como "not-statement", e a tela o trata como fatura.
 async function importStatementRoute(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const bytes = await readBody(req, MAX_UPLOAD);
   if (bytes === null) return send(res, 413, { error: "arquivo grande demais (máx. 25 MB)" });
   const confirm = new URL(req.url ?? "", "http://127.0.0.1").searchParams.get("confirmar") === "1";
   let parsed;
   try {
+    const pay = await parsePaySlip(bytes);
+    if (pay) return send(res, 200, { kind: "pay", ...importPay(db, pay, confirm) });
     const position = await parsePositionFile(bytes);
     if (position) return send(res, 200, { kind: "position", ...importPosition(db, position, confirm) });
     parsed = await parseStatementFile(bytes);

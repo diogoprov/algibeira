@@ -1,4 +1,4 @@
-import { type LineStatus, lowestTax, redemptionRate, type TaxInput, type TaxResult, type TaxReturn, taxReturnResult, type TaxRules, taxRules } from "@finapp/core";
+import { type ImportedPayer, type LineStatus, lowestTax, redemptionRate, type TaxInput, type TaxResult, type TaxReturn, taxReturnResult, type TaxRules, taxRules } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { annualReport } from "./annualReport";
 import type { BudgetResponse } from "./grid";
@@ -92,12 +92,18 @@ export interface TaxView {
   simulation: Simulation | null;
   missing: string[]; // não informado não é zero: a tela diz o que ficou fora
 }
+// O que foi digitado vale no lugar do documento da mesma fonte pagadora.
+export const usedPayers = (typed: TaxReturn, imported: readonly ImportedPayer[]): ImportedPayer[] => imported.filter((i) => !typed.payers.some((p) => p.name === i.name));
 // null = o app não tem a regra desse ano.
-export function taxView(typed: TaxReturn, data: BudgetResponse, paid: readonly Payment[]): TaxView | null {
+export function taxView(typed: TaxReturn, data: BudgetResponse, paid: readonly Payment[], imported: readonly ImportedPayer[] = []): TaxView | null {
   const rules = taxRules(data.year);
   if (!rules) return null;
   const sum = (values: (Decimal | string | null)[]) => values.reduce<Decimal>((s, v) => s.plus(v ?? 0), new Decimal(0));
-  const { payers } = typed;
+  const payers = [...typed.payers, ...usedPayers(typed, imported)];
+  // O fundo é digitado uma vez só, para todas as fontes: vale o digitado ou a soma dos documentos.
+  const funds = imported.filter((i) => !new Decimal(i.fund).isZero());
+  const fund = typed.fund ?? (funds.length > 0 ? sum(funds.map((i) => i.fund)).toFixed(2) : null);
+  const sponsor = typed.sponsor ?? (typed.fund === null && funds.length > 0 && funds.every((i) => i.sponsor !== null) ? sum(funds.map((i) => i.sponsor)).toFixed(2) : null);
   const items = deductionItems(data, paid).filter((i) => !typed.excluded.includes(i.key));
   const total = (use: DeductionItem["use"]) => sum(items.filter((i) => i.use === use).map((i) => i.amount));
   const others = otherIncome(data, typed.others);
@@ -105,7 +111,7 @@ export function taxView(typed: TaxReturn, data: BudgetResponse, paid: readonly P
   const input: TaxInput = {
     income: gross.minus(sum(payers.map((p) => p.repaid))),
     social: sum(payers.map((p) => p.social)), withheld: sum(payers.map((p) => p.withheld)),
-    fund: sum([typed.fund]), sponsor: sum([typed.sponsor]), pgbl: sum([typed.pgbl]),
+    fund: sum([fund]), sponsor: sum([sponsor]), pgbl: sum([typed.pgbl]),
     dependents: typed.dependents ?? 0, students: typed.students ?? 0,
     health: total("health").plus(sum(payers.map((p) => p.health))).minus(sum(payers.map((p) => p.healthBack))), education: total("education"),
   };
@@ -114,7 +120,7 @@ export function taxView(typed: TaxReturn, data: BudgetResponse, paid: readonly P
   const without = (key: "social" | "withheld", label: string) => payers.filter((p) => p[key] === null).map((p) => `${label} de ${p.name}`);
   const missing = [
     ...without("social", "previdência oficial"), ...without("withheld", "imposto retido"),
-    typed.fund !== null && typed.sponsor === null && "parte do governo no fundo do servidor",
+    fund !== null && sponsor === null && "parte do governo no fundo do servidor",
     typed.dependents === null && "dependentes", typed.students === null && total("education").gt(0) && "estudantes",
     review > 0 && (review === 1 ? "1 receita para revisar" : `${review} receitas para revisar`),
   ].filter((m) => m !== false);
