@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { findCategory, money, NO_PROTECTION } from "@finapp/core";
+import { findCategory, money, NO_PROTECTION, NO_TAX_RETURN } from "@finapp/core";
 import { openStore } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
 import { type BackupPlace, createApp, listen } from "../src/server.js";
@@ -168,6 +168,20 @@ describe("servidor local", () => {
     }
     expect((await call("127.0.0.1", "POST", "/protection", { ...plan, assets: ["A", "A"] }, APP)).json).toEqual({ error: "Confira o que entra no patrimônio." });
     expect((await call("127.0.0.1", "GET", "/protection")).json).toEqual(plan);
+  });
+
+  it("imposto na declaração: um por ano, recusa pedaço faltando e explica o erro", async () => {
+    const payer = { name: "Empresa Teste", income: "1000", repaid: null, social: null, withheld: null, health: null, healthBack: null };
+    const typed = { payers: [payer], fund: null, sponsor: null, pgbl: null, dependents: 1, students: null, excluded: [], others: { a: "all" }, extra: null, years: null };
+    expect((await call("127.0.0.1", "POST", "/tax-return/2099", typed)).status).toBe(403);
+    expect(await call("127.0.0.1", "POST", "/tax-return/2099", typed, APP)).toEqual({ status: 200, json: typed });
+    for (const bad of [{}, { ...typed, payers: [{ name: "A" }] }, { ...typed, payers: [{ ...payer, social: 1 }] }, { ...typed, dependents: "1" }, { ...typed, excluded: [1] }, { ...typed, others: [] }, { ...typed, others: { a: 1 } }, { ...typed, fund: undefined }]) {
+      expect(await call("127.0.0.1", "POST", "/tax-return/2099", bad, APP)).toEqual({ status: 400, json: { error: "Faltou parte dos dados do imposto." } });
+    }
+    expect((await call("127.0.0.1", "POST", "/tax-return/2099", { ...typed, payers: [payer, payer] }, APP)).json).toEqual({ error: "Empresa Teste aparece duas vezes. Junte os valores ou mude o nome." });
+    expect((await call("127.0.0.1", "GET", "/tax-return/2099")).json).toEqual(typed);
+    expect((await call("127.0.0.1", "GET", "/tax-return/2098")).json).toMatchObject({ payers: [] });
+    expect((await call("127.0.0.1", "GET", "/tax-return/99")).status).toBe(404);
   });
 
   it("dívidas e bens: cria, paga, cota e apaga; explica o erro; exige o cabeçalho do app", async () => {
@@ -587,7 +601,7 @@ describe("pedidos que dão errado", () => {
         ["/transactions/category", { ids: [1], categoryId: rule.categoryId }], ["/transactions/parts", { id: 1, parts: [] }], ["/rules", { id: null, ...rule }],
         ["/upcoming/day", { categoryId: rule.categoryId, day: 10, account: null }], ["/goals", { goals: [{ target: "", amount: "500.00" }] }],
         ["/liquidity", { terms: [{ account: "Segredo", asset: "Fundo X", term: "31c" }] }], ["/reserve", { months: 6, sources: [] }], ["/retirement", { birth: null, state: null, stopAge: 60, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [], objectives: [] }], ["/allocation", { classes: [], goals: [] }],
-        ["/protection", NO_PROTECTION], ["/fiis", { ticker: "TEST11", follow: true }], ["/debts", { name: "Segredo", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 }],
+        ["/protection", NO_PROTECTION], ["/tax-return/2099", NO_TAX_RETURN], ["/fiis", { ticker: "TEST11", follow: true }], ["/debts", { name: "Segredo", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 }],
       ] as const) {
         const r = await fetch(`http://127.0.0.1:${own}${path}`, { method: "POST", headers: APP, body: JSON.stringify(body) });
         expect([path, r.status, await r.json()]).toEqual([path, 400, { error: "requisição inválida" }]);
