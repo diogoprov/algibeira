@@ -4,6 +4,7 @@ import { Decimal } from "decimal.js";
 
 export interface TaxRules {
   year: number; // ano em que a renda foi recebida
+  page: string; // onde a Receita publica
   brackets: readonly (readonly [upTo: string, percent: string, deduct: string])[];
   dependent: string;
   education: string; // limite por pessoa
@@ -12,7 +13,7 @@ export interface TaxRules {
 }
 // Receita Federal, "Tributação de 2026", conferida em 01/01/2027. Ano novo entra aqui, com a página da Receita à mão.
 const RULES: readonly TaxRules[] = [{
-  year: 2026,
+  year: 2026, page: "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026",
   brackets: [["29145.60", "0", "0"], ["33919.80", "7.5", "2185.92"], ["45012.60", "15", "4729.91"], ["55976.16", "22.5", "8105.85"], ["Infinity", "27.5", "10904.66"]],
   dependent: "2275.08", education: "3561.50", discount: "17640.00",
   relief: { full: "2694.15", fullUpTo: "60000", start: "8429.73", rate: "0.095575", upTo: "88200" },

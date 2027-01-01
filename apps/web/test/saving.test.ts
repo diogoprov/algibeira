@@ -624,13 +624,25 @@ describe("Investimentos", () => {
     // Completa: 100.000 − 10.000 − 1.100 − 12.000 = 76.900; 82.360 − 76.900 = 5.460 × 27,5%.
     expect(box.textContent).toContain("Imposto a menos em 20261.501,50");
     expect(box.textContent).toContain("tabela regressiva1.200,0010% depois de 11 anos.");
-    press(box, "Gravar dados do imposto");
+    goTo("Ano"); // outra tela de Relatórios não pergunta nada, e por isso não pode perder o que foi digitado
+    await card("Relatório de 2026");
+    expect(box.hidden).toBe(true);
+    goTo("Imposto de Renda");
+    press(await card(/^Simplificada ou completa/, "Imposto a menos em 20261.501,50"), "Gravar dados do imposto");
     await card(/^Simplificada ou completa/, "Dados do imposto gravados.");
     cleanup();
     await open("#ir/2026");
     const again = await card(/^Simplificada ou completa/, "Imposto a menos em 20261.501,50", "11 de 12 entram na conta");
-    press(again, "Remover Empresa Teste");
-    expect(again.textContent).toContain("acrescente abaixo cada lugar");
+    expect(again.textContent).not.toContain("tinha desmarcado");
+    type(/^Devolvido/, "1.000,00", again);
+    expect(again.textContent).toContain("Renda recebida100.000,00100.000,00Devolvido ao empregador− 1.000,00");
+    db.prepare("UPDATE txn SET amount = '101' WHERE id = (SELECT min(id) FROM txn WHERE description = 'Restaurante Teste')").run(); // o desmarcado mudou de valor
+    cleanup();
+    await open("#ir/2026");
+    const changed = await card(/^Simplificada ou completa/, "1 item que você tinha desmarcado mudou", "12 de 12 entram na conta");
+    db.prepare("UPDATE txn SET amount = '100.00' WHERE amount = '101'").run();
+    press(changed, "Remover Empresa Teste");
+    expect(changed.textContent).toContain("acrescente abaixo cada lugar");
     db.prepare("UPDATE category SET tax = NULL WHERE name = 'Restaurantes'").run();
     db.prepare("UPDATE category SET tax = 'salary' WHERE name = 'Salário'").run();
   });

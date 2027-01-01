@@ -6,14 +6,13 @@ import { LoadError } from "./connection";
 import { Fold } from "./Fold";
 import { brl, formatBRL, list } from "./format";
 import type { BudgetResponse } from "./grid";
-import { amount, money, whole } from "./ProtectionCard";
-import { deductionItems, otherIncome, taxView } from "./taxReturn";
+import { amount, money } from "./ProtectionCard";
+import { type AccountLine, deductionItems, otherIncome, type Payment, payments, taxView } from "./taxReturn";
 import type { Txn } from "./transactionList";
 import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 const TITLE = "Simplificada ou completa";
-const RULES_PAGE = "https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026";
 
 // Como TaxReturn, mas com o texto de cada campo.
 type Text<T> = { [K in keyof T]: string };
@@ -31,18 +30,18 @@ const show = (t: TaxReturn): Draft => ({
   excluded: t.excluded, others: Object.fromEntries(Object.entries(t.others).map(([id, v]) => [id, v === "all" || v === "none" ? v : money(v)])),
 });
 // Número que não dá para ler vira -1, que a regra recusa com a explicação. Zero é resposta: nenhum dependente.
-const people = (t: string) => (t.trim() === "" ? null : /^\d{1,3}$/.test(t.trim()) ? Number(t) : -1);
+const integer = (t: string) => (t.trim() === "" ? null : /^\d{1,3}$/.test(t.trim()) ? Number(t) : -1);
 const typedOf = (d: Draft): TaxReturn => ({
-  fund: amount(d.fund), sponsor: amount(d.sponsor), pgbl: amount(d.pgbl), extra: amount(d.extra), dependents: people(d.dependents), students: people(d.students), years: whole(d.years),
+  fund: amount(d.fund), sponsor: amount(d.sponsor), pgbl: amount(d.pgbl), extra: amount(d.extra), dependents: integer(d.dependents), students: integer(d.students), years: integer(d.years),
   // Fonte acrescentada e ainda em branco não conta nem é gravada.
   payers: d.payers.filter((p) => Object.values(p).some((v) => v.trim() !== "")).map((p) => ({ name: p.name.trim(), income: amount(p.income) ?? "?", repaid: amount(p.repaid), social: amount(p.social), withheld: amount(p.withheld), health: amount(p.health), healthBack: amount(p.healthBack) })),
   excluded: d.excluded, others: Object.fromEntries(Object.entries(d.others).map(([id, v]) => [id, v === "all" || v === "none" ? v : (amount(v) ?? "?")])),
 });
 
 // O imposto do ano nas duas declarações e o efeito de um PGBL. `data` já traz os valores esperados dos meses abertos.
-export function TaxReturnCard({ data }: { data: BudgetResponse }) {
+export function TaxReturnCard({ shown, data }: { shown: boolean; data: BudgetResponse }) {
   const { year } = data;
-  const [txns, setTxns] = useState<Txn[] | null>(null);
+  const [paid, setPaid] = useState<Payment[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [stored, setStored] = useState<Draft | null>(null); // o que está no banco, para saber o que falta gravar
   const [failed, setFailed] = useState(false);
@@ -50,7 +49,7 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
   const { busy, error, setError, save } = useSave();
   useEffect(() => {
     let old = false;
-    read<Txn[]>("/transactions").then((t) => { if (!old) setTxns(t); }, () => { if (!old) setFailed(true); });
+    Promise.all([read<Txn[]>("/transactions"), read<{ lines: AccountLine[] }>("/statements")]).then(([txns, { lines }]) => { if (!old) { setPaid(payments(txns, lines)); setFailed(false); } }, () => { if (!old) setFailed(true); });
     return () => { old = true; };
   }, [data]);
   useEffect(() => {
@@ -58,15 +57,17 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
     read<TaxReturn>(`/tax-return/${year}`).then((t) => { if (!old) { setDraft(show(t)); setStored(show(t)); } }, () => { if (!old) setFailed(true); });
     return () => { old = true; };
   }, [year]);
-  if (failed) return <LoadError>Não consegui ler os dados do imposto.</LoadError>;
-  if (!txns || !draft || !stored) return null;
+  const unread = shown && failed && <LoadError>Não consegui ler os dados do imposto.</LoadError>;
+  if (!paid || !draft || !stored) return unread || null;
 
   const typed = typedOf(draft);
   const wrong = taxReturnProblem(typed);
-  const view = taxView(wrong === null ? typed : NO_TAX_RETURN, data, txns);
-  if (!view) return <section className="card"><h2>{TITLE}</h2><p>O app só tem as regras da Receita a partir de 2026.</p></section>;
+  const view = taxView(wrong === null ? typed : NO_TAX_RETURN, data, paid);
+  if (!view) return <section className="card" hidden={!shown}><h2>{TITLE}</h2><p>O app só tem as regras da Receita a partir de 2026.</p></section>;
   const { result: r, simulation: s, rules } = view;
   const closed = year < Number(today().slice(0, 4));
+  const items = deductionItems(data, paid);
+  const gone = draft.excluded.filter((k) => !items.some((i) => i.key === k));
   const edit = (change: Partial<Draft>) => {
     setSaved(false);
     setError(null);
@@ -78,7 +79,7 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
     setSaved(false);
     void save(async () => {
       const sent = JSON.stringify(draft);
-      const kept = show((await send(`/tax-return/${year}`, typed)) as TaxReturn);
+      const kept = show((await send(`/tax-return/${year}`, { ...typed, excluded: typed.excluded.filter((k) => !gone.includes(k)) })) as TaxReturn);
       setStored(kept);
       setDraft((now) => (JSON.stringify(now) === sent ? kept : now)); // o que se digitou enquanto gravava fica
       setSaved(true);
@@ -87,11 +88,12 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
   const unsaved = JSON.stringify(draft) !== JSON.stringify(stored);
   const field = (key: Typed, label: string, placeholder = "") => <label>{label} <input inputMode="decimal" value={draft[key]} placeholder={placeholder} onChange={(e) => edit({ [key]: e.target.value })} /></label>;
 
-  const items = deductionItems(data, txns);
   const guessed = [...new Set(items.filter((i) => i.projected && !draft.excluded.includes(i.key)).map((i) => MONTH_NAME[i.month - 1]!))];
   const incomes = otherIncome(data, {});
+  const pending = incomes.filter((o) => draft.others[o.id] === undefined).length;
   const less = (v: Decimal) => (v.isZero() ? "0,00" : `− ${formatBRL(v)}`);
   const rows: [string, string, string][] = r ? [
+    ...(view.gross.eq(view.income) ? [] : [["Renda recebida", formatBRL(view.gross), formatBRL(view.gross)], ["Devolvido ao empregador", less(view.gross.minus(view.income)), less(view.gross.minus(view.income))]] as [string, string, string][]),
     ["Renda tributável", formatBRL(view.income), formatBRL(view.income)],
     ["Desconto da simplificada", less(r.simplified.discount), "—"],
     ["Previdência oficial", "—", less(view.social)],
@@ -101,7 +103,7 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
     ["Escola", "—", less(r.education)],
     ["Base do imposto", formatBRL(r.simplified.base), formatBRL(r.complete.base)],
     ["Imposto pela tabela", formatBRL(r.simplified.tax), formatBRL(r.complete.tax)],
-    ["Redução para renda até R$ 88.200,00", less(r.simplified.reduction), less(r.complete.reduction)],
+    [`Redução para renda até ${brl(rules.relief.upTo)}`, less(r.simplified.reduction), less(r.complete.reduction)],
     ["Imposto do ano", formatBRL(r.simplified.due), formatBRL(r.complete.due)],
     ["Já retido na fonte", less(view.withheld), less(view.withheld)],
   ] : [];
@@ -109,11 +111,13 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
   const gap = r && r.simplified.due.minus(r.complete.due);
 
   return (
-    <section className="card">
+    <>
+    {unread}
+    <section className="card" hidden={!shown}>
       <h2>{TITLE}: o imposto de {year}</h2>
       <p className="card-sub">
         Compara as duas declarações e mostra o efeito de um PGBL. É uma estimativa: o programa da Receita faz a conta que vale, e o app não diz se você deve aplicar.
-        {" "}Regras de <a href={RULES_PAGE} target="_blank" rel="noreferrer">{rules.year}, da Receita Federal</a>.
+        {" "}Regras de <a href={rules.page} target="_blank" rel="noreferrer">{rules.year}, da Receita Federal</a>.
       </p>
       {rules.year !== year && <p><strong>O app ainda não tem a tabela de {year}</strong> e usa a de {rules.year}. O resultado pode mudar quando a nova sair.</p>}
       {wrong !== null && <p role="alert">{wrong} A conta volta quando isso for corrigido.</p>}
@@ -132,10 +136,11 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
           </div>
           {view.missing.length > 0 && <p><strong>Não informado, e por isso fora da conta:</strong> {list(view.missing)}.</p>}
           {guessed.length > 0 && <p>Saúde e escola incluem valores previstos, ainda não pagos: {guessed.length > 3 ? `${guessed.length} meses` : list(guessed)}.</p>}
+          {incomes.some((o) => o.projected && !["none", undefined].includes(draft.others[o.id])) && <p>As outras receitas tributáveis incluem valores previstos, ainda não recebidos.</p>}
           <h3>Limite de 12% para PGBL</h3>
           {view.social.isZero()
-            ? <p>Sem contribuição ao INSS ou à previdência dos servidores, o PGBL não reduz o imposto. Preencha o campo na fonte pagadora, se houver.</p>
-            : <p>O limite é de {brl(r.limit)}. {closed ? `O prazo para usar o de ${year} acabou em 31/12/${year}: sobraram ${brl(r.room)}.` : `Ainda cabem ${brl(r.room)}.`}</p>}
+            ? <p>O PGBL só reduz o imposto de quem também contribui para o INSS ou para a previdência dos servidores: preencha o campo na fonte pagadora, se houver. Para aposentados e pensionistas a regra é outra, e o app não a calcula.</p>
+            : <p>{closed ? `O prazo para aplicar e reduzir o imposto de ${year} acabou em 31/12/${year}.` : `O limite é de ${brl(r.limit)}. Ainda cabem ${brl(r.room)}.`}</p>}
           {!closed && s && (
             <>
               <table className="mini wraps">
@@ -179,8 +184,9 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
         </fieldset>
         <p className="card-sub">VGBL não reduz o imposto: deixe de fora. Cada dependente desconta {brl(rules.dependent)} e só pode estar em uma declaração. Escola desconta até {brl(rules.education)} por pessoa: com mais de um estudante, o app supõe gasto parecido entre eles.</p>
         {items.length > 0 && (
-          <Fold title="Saúde e escola" hint={`${items.length - items.filter((i) => draft.excluded.includes(i.key)).length} de ${items.length} entram na conta`}>
+          <Fold title="Saúde e escola" hint={`${items.length - draft.excluded.length + gone.length} de ${items.length} entram na conta`}>
             <p className="card-sub">Desmarque o que não vale na declaração: gasto de quem não é seu dependente, ou sem recibo. Valor negativo é reembolso.</p>
+            {gone.length > 0 && <p>{gone.length === 1 ? "1 item que você tinha desmarcado mudou de valor, data ou categoria e pode ter voltado à conta." : `${gone.length} itens que você tinha desmarcado mudaram de valor, data ou categoria e podem ter voltado à conta.`} Confira a lista; ao gravar, este aviso sai.</p>}
             <div className="scroll-x">
               <table className="mini wraps">
                 <tbody>
@@ -197,7 +203,7 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
           </Fold>
         )}
         {incomes.length > 0 && (
-          <Fold title="Outras receitas" hint={view.missing.find((m) => m.includes("revisar")) ?? "todas revisadas"}>
+          <Fold title="Outras receitas" hint={pending === 0 ? "todas revisadas" : `${pending} para revisar`}>
             <p className="card-sub">Diga o que é tributável. O app não decide por você: serviço prestado costuma ser, e bolsa de pesquisa pode não ser. O que não estiver revisado fica fora da conta. Salário e contratos vão nas fontes pagadoras.</p>
             <table className="mini wraps">
               <tbody>
@@ -238,5 +244,6 @@ export function TaxReturnCard({ data }: { data: BudgetResponse }) {
         </ul>
       </details>
     </section>
+    </>
   );
 }

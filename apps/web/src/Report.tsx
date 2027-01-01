@@ -289,7 +289,9 @@ export function Report({ view, data, expected, month, onMonth, onGo }: { view: V
       </div>
       {view === "ano" && <Annual data={expected} onMonth={(m) => { onMonth(m); onGo("mes"); }} />}
       {view === "mes" && <StatementTable st={monthStatement(expected, month)} month={month} year={year} />}
-      {view === "ir" && <><Tax data={data} /><TaxReturnCard key={year} data={expected} /></>}
+      {view === "ir" && <Tax data={data} />}
+      {/* Fica montado nas outras telas de Relatórios: trocar entre elas não pergunta antes e perderia o que foi digitado. */}
+      <TaxReturnCard key={year} shown={view === "ir"} data={expected} />
     </>
   );
 }

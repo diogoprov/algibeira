@@ -86,7 +86,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 - É estimativa. Ficam fora o 13º, as aplicações, a venda de bens, o carnê-leão, a pensão alimentícia, as doações e o imposto mínimo das rendas altas.
 - O imposto do resgate pela tabela progressiva supõe a renda e as regras de agora. O que a aplicação render, e que também paga imposto, não entra.
-- A reposição ao erário sai da renda porque é assim no contracheque do servidor federal que conferimos. Não achamos a regra nas Perguntas e Respostas: confira com o informe de rendimentos.
+- A reposição ao erário sai da renda, como na base do imposto do contracheque. Não achamos a regra nas Perguntas e Respostas: confira com o informe de rendimentos.
 
 ## Orçamento, metas, velocímetros e lembretes
 
