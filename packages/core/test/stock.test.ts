@@ -24,6 +24,14 @@ const capital = (n: number, total: number) => `${id(n)};2099-12-31;1;Capital Emi
 const CAPITAL = "CNPJ_Companhia;Data_Referencia;Versao;Tipo_Capital;Data_Autorizacao_Aprovacao;Quantidade_Total_Acoes";
 const quote = (price: string, volume = "100000.00", isin = "BRTESTACNOR0") => ({ price, isin, name: "TESTE", date: "2099-12-29", volume });
 
+// Dividendos de um demonstrativo: o ano fechado, os nove meses deste ano e os do anterior. Total de 12 meses = year + now − before.
+const PAID = { declared: ["5.04.06", "Dividendos"], added: ["7.08.04.02", "Dividendos"], paid: ["6.03.05", "Dividendos pagos"] } as const;
+function payout(from: keyof typeof PAID, [year, now, before]: [number, number, number], label: string = PAID[from][1], column = "Patrimônio Líquido", code: string = PAID[from][0]) {
+  const row = (refer: string, start: string, end: string, value: number) => `${id(1)};${refer};1;TESTE;0;X;REAL;MIL;X;${start};${end};${from === "declared" ? `${column};` : ""}${code};${label};${value}.0000000000;S`;
+  return parseStockAccounts([`${HEAD};DT_INI_EXERC;DT_FIM_EXERC;${from === "declared" ? "COLUNA_DF;" : ""}CD_CONTA;DS_CONTA;VL_CONTA;ST_CONTA_FIXA`,
+    row("2098-12-31", "2098-01-01", "2098-12-31", year), row(Q3, "2098-01-01", "2098-09-30", before), row(Q3, "2099-01-01", Q3, now)].join("\r\n"));
+}
+
 // Empresa 1: patrimônio 1.100 mil, 100 mil de minoritários; lucro de 12 meses 300 + 240 − 140 = 400 mil; 100 mil ações, 20 mil em tesouraria.
 function files(over: Partial<StockFiles> = {}): StockFiles {
   return {
@@ -43,7 +51,7 @@ describe("ações", () => {
     // Por ação: patrimônio 1.000.000 ÷ 80.000 = 12,50; lucro 400.000 ÷ 80.000 = 5,00.
     expect(one(files())).toEqual({
       ticker: "TSTA4", company: "EMPRESA TESTE", sector: "Energia Elétrica", price: "25.00", priceDate: "2099-12-29", until: Q3, issue: null,
-      equity: "1000000.00", profit: "400000.00", pvp: "2.00", pl: "5.00", roe: "40.0", peers: null,
+      equity: "1000000.00", profit: "400000.00", pvp: "2.00", pl: "5.00", roe: "40.0", dividends: null, yield: null, payout: null, peers: null,
     });
   });
 
@@ -76,6 +84,64 @@ describe("ações", () => {
     expect(get(annual(-86, 87, -1), single)).toMatchObject({ issue: null, equity: "900000.00", profit: "-86000.00" });
     // Banco: há outra linha com o mesmo nome, zerada, dentro de outra conta.
     expect(get(annual(400, 320, 80, [[D, J, D, "3.09.01", OWN, 0]]))).toMatchObject({ profit: "320000.00" });
+  });
+
+  it("dividendos de 12 meses: vale o declarado, se um dos outros dois demonstrativos confirma", () => {
+    const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat()] }));
+    const [declared, added, paid] = [payout("declared", [-100, -150, -50]), payout("added", [100, 150, 50]), payout("paid", [-90, -140, -40])];
+    // 200 mil ÷ (25,00 × 80 mil ações) = 10%; 200 ÷ 400 de lucro = 50%.
+    expect(get(declared, added)).toMatchObject({ dividends: "200000.00", yield: "10.0", payout: "50" });
+    expect(get(declared, paid)).toMatchObject({ dividends: "200000.00" }); // pago 190: até 10% de diferença; mostra o declarado
+    expect(get(declared, added, payout("paid", [-90, -100, -50]))).toMatchObject({ dividends: "200000.00" }); // o pago atrasa
+    // Os outros dois batem, mas o declarado é maior: há empresa que não põe tudo neles. E em branco também não serve.
+    expect(get(payout("declared", [-300, -150, -50]), added, paid)).toMatchObject({ dividends: null });
+    expect(get(payout("declared", [0, 0, 0]), added, paid)).toMatchObject({ dividends: null });
+    expect(get(declared, payout("paid", [-90, -100, -50]))).toMatchObject({ dividends: null, yield: null, payout: null }); // 200 e 140
+    expect(get(declared)).toMatchObject({ dividends: null }); // um só não confirma
+  });
+
+  it("dividendos: zero só quando nenhum demonstrativo mostra valor; não conta o que não é da empresa para o acionista", () => {
+    const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat()] }));
+    const zero = [payout("declared", [0, 0, 0]), payout("added", [0, 0, 0])];
+    expect(get(...zero)).toMatchObject({ dividends: "0.00", yield: "0.0", payout: "0" });
+    expect(get(...zero, payout("paid", [-90, -140, -40]))).toMatchObject({ dividends: null });
+    const others = [payout("declared", [-7, -7, 0], "Dividendos prescritos"), payout("declared", [-7, -7, 0], "Dividendos", "Participação dos Não Controladores"),
+      payout("paid", [-7, -7, 0], "Dividendos pagos a acionistas não controladores"), payout("paid", [7, 7, 0], "Dividendos recebidos")];
+    expect(get(payout("declared", [-100, -150, -50]), payout("added", [100, 150, 50]), ...others)).toMatchObject({ dividends: "200000.00" });
+    // O dividendo adicional fica em outro bloco da mutação do patrimônio.
+    expect(get(payout("declared", [-60, -90, -30]), payout("declared", [-40, -60, -20], "Dividendos adicionais propostos", "Patrimônio Líquido", "5.06.05"), payout("paid", [-100, -150, -50], "Pagamento/Recebimento de Dividendos"))).toMatchObject({ dividends: "200000.00" });
+    // As duas linhas do mesmo demonstrativo somam: dividendo e juros sobre capital próprio.
+    expect(get(payout("declared", [-60, -90, -30]), payout("declared", [-40, -60, -20], "Juros sobre Capital Próprio", "Patrimônio Líquido", "5.04.07"), payout("added", [100, 150, 50]))).toMatchObject({ dividends: "200000.00" });
+  });
+
+  it("dividendos de banco: na CVM, as colunas da mutação do patrimônio vêm deslocadas; vale a que fecha com o balanço", () => {
+    const NEXT = "Participação dos Não Controladores";
+    const closing = (column: string, value: number) => payout("declared", [0, value, 0], "Saldos Finais", column, "5.07");
+    const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat(), ...payout("added", [100, 150, 50])] }));
+    const shifted = [payout("declared", [0, 0, 0]), payout("declared", [-100, -150, -50], "Dividendos", NEXT)];
+    expect(get(...shifted, closing("Patrimônio Líquido", -16), closing(NEXT, 1000))).toMatchObject({ dividends: "200000.00" });
+    expect(get(...shifted, closing("Patrimônio Líquido", 1000), closing(NEXT, 100))).toMatchObject({ dividends: null });
+  });
+
+  it("dividendos: outra coluna da mutação e outra linha da riqueza distribuída não entram na soma", () => {
+    const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat()] }));
+    const right = [payout("declared", [-100, -150, -50]), payout("added", [100, 150, 50])];
+    const other = [payout("declared", [-900, -900, -100], "Dividendos", "Reservas de Lucro"), payout("added", [900, 900, 100], "Lucros Retidos")];
+    expect(get(...right, ...other)).toMatchObject({ dividends: "200000.00" });
+  });
+
+  it("dividendos: período sem a linha conta zero, e soma com o sinal trocado não vale", () => {
+    const get = (...parts: ReturnType<typeof payout>[]) => one(files({ group: [...files().group, ...parts.flat()] }));
+    const zero = [payout("declared", [0, 0, 0]), payout("added", [0, 0, 0])];
+    const onlyYear = payout("paid", [-5, 0, 0]).filter((r) => r.refer === "2098-12-31");
+    expect(get(...zero, onlyYear)).toMatchObject({ dividends: null }); // pagou no ano passado, e depois a linha some
+    expect(get(payout("declared", [50, 0, 0]), payout("paid", [-50, 0, 0]))).toMatchObject({ dividends: null });
+  });
+
+  it("com prejuízo não há parte do lucro; sem o número de ações não há dividendo sobre o preço", () => {
+    const paid = [payout("declared", [-100, -150, -50]), payout("added", [100, 150, 50])].flat();
+    expect(one(files({ group: [equity(1, 1000), nine(1, -90, 10), year(1, 50)].flatMap(parseStockAccounts).concat(paid) }))).toMatchObject({ dividends: "200000.00", yield: "10.0", payout: null });
+    expect(one(files({ group: [...files().group, ...paid], capital: [CAPITAL] }))).toMatchObject({ issue: "shares", dividends: "200000.00", yield: null, payout: "50" });
   });
 
   it("consolidado mais velho que o individual: vale o mais novo", () => {

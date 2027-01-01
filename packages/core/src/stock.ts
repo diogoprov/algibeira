@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import { type B3Quote, cvmRows, middle, MIN_PEERS, MIN_VOLUME } from "./fii.js";
 
 // Ações brasileiras pelo balanço que a empresa entrega à CVM e pelo preço da B3: P/VP, P/L e lucro sobre patrimônio, ao
-// lado das empresas do mesmo setor. É só a conta: não diz se vale comprar ou vender.
+// lado das empresas do mesmo setor, e os dividendos de 12 meses. É só a conta: não diz se vale comprar ou vender.
 
 // Por que faltam números: sem cadastro na CVM, sem balanço completo, balanço velho ou número de ações que não confere.
 export type StockIssue = "register" | "report" | "old" | "shares";
@@ -19,10 +19,16 @@ export interface StockData {
   pvp: string | null;
   pl: string | null; // null também com prejuízo
   roe: string | null; // lucro ÷ patrimônio, %
+  // Dividendos e juros sobre capital próprio de 12 meses, sem descontar imposto. Faltam nos dados gravados até a versão 0.9.0.
+  dividends?: string | null; // R$; null = nenhum outro demonstrativo confirma o declarado
+  yield?: string | null; // ÷ valor da empresa na bolsa, %
+  payout?: string | null; // ÷ lucro, %; null também com prejuízo
   peers: { count: number; pvp: string; pl: string | null; roe: string | null } | null; // medianas das outras do setor
 }
 
-type Kind = "equity" | "profit";
+// Os dividendos aparecem em três demonstrativos: tirados do patrimônio, na divisão da riqueza gerada, e no caixa.
+const DIVIDENDS = ["declared", "added", "paid"] as const;
+type Kind = "equity" | "profit" | "closing" | (typeof DIVIDENDS)[number]; // closing = patrimônio no fim do período, na mutação
 export interface StockAccount {
   cnpj: string;
   refer: string;
@@ -45,6 +51,10 @@ export interface StockFiles {
 
 // O código da conta muda com o ramo (em banco, o patrimônio é 2.07 ou 2.08): vale a descrição, que a CVM padroniza.
 function accountOf(code: string, label: string): [Kind, StockAccount["part"]] | null {
+  if (code === "5.07") return ["closing", "own"];
+  if (code.startsWith("5.")) return /divid|juros s|jcp|jscp|provent/i.test(label) && !/prescri|revers|não control/i.test(label) ? ["declared", "own"] : null;
+  if (code.startsWith("7.")) return /^(Dividendos|Juros sobre o Capital Próprio)$/.test(label) ? ["added", "own"] : null;
+  if (code.startsWith("6.")) return /divid|juros s\S* (o )?capital|jcp|jscp|provent|remunera\S* a\S* acion/i.test(label) && !/não[- ]control|minorit|^receb|recebidos/i.test(label) ? ["paid", "own"] : null;
   const kind = code.startsWith("2.") ? "equity" : code.startsWith("3.") ? "profit" : null;
   if (kind === null) return null;
   if (code.length === 4) return (kind === "equity" ? /^Patrimônio Líquido( Consolidado)?$/ : /^Lucro.*do Período$/).test(label) ? [kind, "total"] : null;
@@ -53,22 +63,27 @@ function accountOf(code: string, label: string): [Kind, StockAccount["part"]] | 
   return /^Atribuído a(os)? Sócios da Empresa Controladora$/.test(label) ? [kind, "own"] : null;
 }
 
-// Patrimônio e lucro de um arquivo de balanços da CVM. Os arquivos têm centenas de milhares de linhas: só separa as que servem.
+// Patrimônio, lucro e dividendos de um arquivo de balanços da CVM. Os arquivos têm centenas de milhares de linhas: só separa as que servem.
 export function parseStockAccounts(text: string): StockAccount[] {
   const end = text.indexOf("\n");
   const head = text.slice(0, end === -1 ? undefined : end).trim().split(";");
   const at = (name: string) => head.indexOf(name);
   const [cnpj, refer, version, currency, scale, start, until, code, label, value] = ["CNPJ_CIA", "DT_REFER", "VERSAO", "MOEDA", "ESCALA_MOEDA", "DT_INI_EXERC", "DT_FIM_EXERC", "CD_CONTA", "DS_CONTA", "VL_CONTA"].map(at) as [number, number, number, number, number, number, number, number, number, number];
   if ([cnpj, refer, version, currency, scale, until, code, label, value].includes(-1)) throw new Error("balanço da CVM fora do formato");
+  const column = at("COLUNA_DF"); // a mutação do patrimônio repete cada conta em várias colunas
   const result: StockAccount[] = [];
   for (let from = end + 1, to; from > 0 && from < text.length; from = to + 1) {
     to = text.indexOf("\n", from);
     if (to === -1) to = text.length;
     const line = text.slice(from, to);
-    if (!/;[23]\.\d\d(\.\d\d)?;/.test(line)) continue;
+    if (!/;([23]\.\d\d(\.\d\d)?|5\.0[46]\.\d\d|5\.07|6\.03\.\d\d|7\.\d\d\.\d\d\.\d\d);/.test(line)) continue;
     const c = line.trimEnd().split(";");
     const account = c.length === head.length ? accountOf(c[code]!, c[label]!) : null;
     if (account === null) continue;
+    if (column !== -1) {
+      if (c[column] === "Participação dos Não Controladores") account[1] = "minor";
+      else if (c[column] !== "Patrimônio Líquido") continue;
+    }
     if (!/^-?\d+(\.\d+)?$/.test(c[value]!) || c[currency] !== "REAL" || !["MIL", "UNIDADE"].includes(c[scale]!)) throw new Error("balanço da CVM fora do formato");
     result.push({
       cnpj: c[cnpj]!, refer: c[refer]!, version: Number(c[version]), kind: account[0], part: account[1], code: c[code]!, start: start === -1 ? null : c[start]!, end: c[until]!,
@@ -94,7 +109,7 @@ const shiftYear = (day: string, by: number) => `${Number(day.slice(0, 4)) + by}$
 const dayBefore = (day: string) => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
-interface Balance { until: string; equity: Decimal; profit: Decimal }
+interface Balance { until: string; equity: Decimal; profit: Decimal; dividends: Decimal | null }
 // O último balanço, com o lucro de 12 meses: o ano fechado, ou o ano anterior + o acumulado deste − o mesmo período do anterior.
 function lastBalance(accounts: readonly StockAccount[]): Balance | null {
   // A versão mais nova corrige as anteriores do mesmo período.
@@ -116,11 +131,40 @@ function lastBalance(accounts: readonly StockAccount[]): Balance | null {
   };
   const now = profit(until, until);
   if (now === null) return null;
-  if (days(now.start, until) > 350) return { until, equity, profit: now.value };
-  const closed = dayBefore(now.start);
-  const [year, before] = [profit(closed, closed), profit(until, shiftYear(until, -1))];
+  if (days(now.start, until) > 350) return { until, equity, profit: now.value, dividends: dividendsOf(rows, equity, [[until, until, 1]]) };
+  const [closed, last] = [dayBefore(now.start), shiftYear(until, -1)];
+  const [year, before] = [profit(closed, closed), profit(until, last)];
   if (year === null || before === null || days(year.start, closed) <= 350) return null;
-  return { until, equity, profit: year.value.plus(now.value).minus(before.value) };
+  return { until, equity, profit: year.value.plus(now.value).minus(before.value), dividends: dividendsOf(rows, equity, [[closed, closed, 1], [until, until, 1], [until, last, -1]]) };
+}
+
+// Dividendos dos períodos que somam 12 meses, com o sinal de cada um.
+function dividendsOf(rows: readonly StockAccount[], equity: Decimal, periods: readonly (readonly [refer: string, end: string, sign: number])[]): Decimal | null {
+  // Nos bancos, a CVM publica as colunas da mutação deslocadas: a parte dos acionistas vem na dos minoritários. Vale a que fecha com o balanço.
+  const [refer, end] = periods.find(([r, e]) => r === e && !periods.some(([other]) => other > r))!;
+  const closes = (part: StockAccount["part"]) => rows.some((r) => r.kind === "closing" && r.part === part && r.refer === refer && r.end === end && new Decimal(r.value).minus(equity).abs().lte(equity.abs().times("0.01")));
+  const owners = !closes("own") && closes("minor") ? "minor" : "own";
+  const total = (kind: (typeof DIVIDENDS)[number]) => {
+    const found = periods.map(([r, e, sign]) => {
+      const same = rows.filter((a) => a.kind === kind && a.part === (kind === "declared" ? owners : "own") && a.refer === r && a.end === e);
+      const start = same.map((a) => a.start!).sort()[0]; // o trimestre traz também só os três meses
+      return same.filter((a) => a.start === start).map((a) => new Decimal(a.value).times(sign));
+    });
+    if (found.every((f) => f.length === 0)) return null;
+    // Sem a linha num período, a empresa não teve o que lançar nele. Só a divisão da riqueza vem com sinal positivo.
+    const sum = found.flat().reduce((x, y) => x.plus(y), new Decimal(0)).times(kind === "added" ? 1 : -1);
+    return sum.lt(0) ? null : sum;
+  };
+  return confirmed(DIVIDENDS.map(total));
+}
+
+// Os dividendos declarados, se o pago ou o distribuído confirma: as empresas preenchem de modos diferentes, e nenhum serve sozinho.
+// Os outros dois não bastam: há quem deixe o dividendo adicional fora deles. A folga de 10% é escolha nossa: o pago atrasa.
+function confirmed([declared, ...others]: readonly (Decimal | null)[]): Decimal | null {
+  if (!declared) return null;
+  const known = others.filter((v) => v !== null && v !== undefined);
+  if (declared.isZero()) return known.length > 0 && known.every((v) => v.isZero()) ? declared : null;
+  return known.some((v) => v.minus(declared).abs().lte(Decimal.max(v, declared).times("0.1"))) ? declared : null;
 }
 
 // "Emp. Adm. Part." é a holding de um setor: fica com as empresas dele.
@@ -215,20 +259,23 @@ export function stockMarket(files: StockFiles, prices: ReadonlyMap<string, B3Quo
     const company = cnpj === undefined ? undefined : companies.get(cnpj);
     const base: StockData = {
       ticker, company: company?.name ?? null, sector: company?.sector ?? null, price: quote.price, priceDate: quote.date,
-      until: null, issue: null, equity: null, profit: null, pvp: null, pl: null, roe: null, peers: null,
+      until: null, issue: null, equity: null, profit: null, pvp: null, pl: null, roe: null, dividends: null, yield: null, payout: null, peers: null,
     };
     if (cnpj === undefined || !company) return { ...base, issue: "register" };
     const { balance, shares } = balanceOf(cnpj);
     if (balance === null) return { ...base, issue: "report" };
     // Entre o balanço de setembro e o anual passam seis meses. Com mais de oito, a empresa parou de entregar.
     if (days(balance.until, quote.date) > 245) return { ...base, until: balance.until, issue: "old" };
-    const { equity, profit, until } = balance;
+    const { equity, profit, until, dividends } = balance;
     const value = shares && new Decimal(quote.price).times(shares);
     return {
       ...base, until, issue: value === null ? "shares" : null, equity: equity.toFixed(2), profit: profit.toFixed(2),
       pvp: value !== null && equity.gt(0) ? value.div(equity).toFixed(2) : null,
       pl: value !== null && profit.gt(0) ? value.div(profit).toFixed(2) : null,
       roe: equity.gt(0) ? profit.div(equity).times(100).toFixed(1) : null,
+      dividends: dividends?.toFixed(2) ?? null,
+      yield: value !== null && dividends !== null ? dividends.div(value).times(100).toFixed(1) : null,
+      payout: dividends !== null && profit.gt(0) ? dividends.div(profit).times(100).toFixed(0) : null,
     };
   };
 

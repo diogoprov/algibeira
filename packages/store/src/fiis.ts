@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import { inflateRawSync } from "node:zlib";
+import { Readable } from "node:stream";
+import { createInflateRaw, inflateRawSync } from "node:zlib";
 import { type CvmReports, type FiiData, fiiMarket, type FiiPayment, parseB3Prices, parseCvmNavs, parseFiiPayment, today } from "@finapp/core";
 
 // Fundos imobiliários da carteira e os que o usuário acompanha. Só vai à internet quando ele clica.
@@ -44,28 +45,51 @@ export function followFii(db: DatabaseSync, ticker: string, follow: boolean): vo
   else db.prepare("DELETE FROM setting WHERE name = ?").run(FOLLOW + ticker);
 }
 
-// Arquivos de um .zip, pelo índice que fica no fim dele. `wanted` evita abrir os que não servem: alguns têm quase 100 MB.
-export function unzip(zip: Buffer, wanted: (name: string) => boolean = () => true): Map<string, Buffer> {
+// Arquivos de um .zip, ainda comprimidos, pelo índice que fica no fim dele.
+function* entries(zip: Buffer): Generator<{ name: string; body: Buffer; stored: boolean }> {
   const end = zip.lastIndexOf(Buffer.from("PK\x05\x06", "latin1"));
   if (end === -1) throw new Error("arquivo .zip fora do formato");
-  const files = new Map<string, Buffer>();
   let at = zip.readUInt32LE(end + 16);
   for (let n = zip.readUInt16LE(end + 10); n > 0; n--) {
     const [method, size, nameLength, extra, comment, start] = [zip.readUInt16LE(at + 10), zip.readUInt32LE(at + 20), zip.readUInt16LE(at + 28), zip.readUInt16LE(at + 30), zip.readUInt16LE(at + 32), zip.readUInt32LE(at + 42)];
     const from = start + 30 + zip.readUInt16LE(start + 26) + zip.readUInt16LE(start + 28);
-    const body = zip.subarray(from, from + size);
-    const name = zip.toString("latin1", at + 46, at + 46 + nameLength);
-    if (wanted(name)) files.set(name, method === 0 ? body : inflateRawSync(body));
+    yield { name: zip.toString("latin1", at + 46, at + 46 + nameLength), body: zip.subarray(from, from + size), stored: method === 0 };
     at += 46 + nameLength + extra + comment;
   }
-  return files;
 }
 
-export async function readZip(get: Get, url: string, wanted?: (name: string) => boolean): Promise<Map<string, string> | null> {
+export function unzip(zip: Buffer): Map<string, Buffer> {
+  return new Map([...entries(zip)].map(({ name, body, stored }) => [name, stored ? body : inflateRawSync(body)]));
+}
+
+// Um .csv de um .zip em pedaços de linhas inteiras, cada um com o cabeçalho: há arquivos de 170 MB, que não cabem bem na memória.
+export async function* csvPieces(zip: Buffer, name: string, size = 8_000_000): AsyncGenerator<string> {
+  const entry = [...entries(zip)].find((e) => e.name === name);
+  if (entry === undefined) throw new Error("arquivo da CVM fora do formato");
+  const source = entry.stored ? Readable.from([entry.body]) : Readable.from([entry.body]).pipe(createInflateRaw({ chunkSize: 1_000_000 }));
+  let [head, text] = ["", ""];
+  for await (const chunk of source) {
+    text += (chunk as Buffer).toString("latin1");
+    if (text.length < size) continue;
+    const cut = text.lastIndexOf("\n") + 1;
+    if (cut === 0) continue;
+    yield head + text.slice(0, cut);
+    head ||= text.slice(0, text.indexOf("\n") + 1);
+    text = text.slice(cut);
+  }
+  if (text !== "" || head === "") yield head + text;
+}
+
+export async function readBytes(get: Get, url: string): Promise<Buffer | null> {
   const r = await get(url);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`resposta ${r.status}`);
-  return new Map([...unzip(Buffer.from(await r.arrayBuffer()), wanted)].map(([name, body]) => [name, body.toString("latin1")]));
+  return Buffer.from(await r.arrayBuffer());
+}
+
+async function readZip(get: Get, url: string): Promise<Map<string, string> | null> {
+  const zip = await readBytes(get, url);
+  return zip && new Map([...unzip(zip)].map(([name, body]) => [name, body.toString("latin1")]));
 }
 
 const shiftDay = (day: string, by: number) => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);

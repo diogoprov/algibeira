@@ -76,7 +76,7 @@ para o outro, mais larga ela fica.
 | | Rentabilidade | Rendimento ao lado do CDI, do IPCA e da sua meta; liberdade financeira |
 | | Liquidez e reserva | Em quanto tempo cada investimento vira dinheiro; reserva de emergência |
 | | Fundos imobiliários | Quanto cada fundo paga e quanto custa sobre o patrimônio, ao lado dos fundos do mesmo tipo e dos juros; dívida, vacância e avisos |
-| | Ações | Quanto cada empresa custa sobre o patrimônio e sobre o lucro, e quanto lucra com o que tem, ao lado das empresas do mesmo setor. Só ações brasileiras |
+| | Ações | Quanto cada empresa custa sobre o patrimônio e sobre o lucro, e quanto lucra com o que tem, ao lado das empresas do mesmo setor; dividendos de 12 meses e avisos de prejuízo, dívida maior que os bens e distribuição acima do lucro. Só ações brasileiras |
 | Vida | Aposentadoria | Quanto dá para retirar por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer |
 | | Objetivos | Viagem, reforma, faculdade: quanto guardar por mês até a data |
 | | Ciclo de vida | Renda, despesa e patrimônio por idade |
