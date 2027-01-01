@@ -10,17 +10,18 @@ export interface StockData {
   ticker: string;
   company: string | null;
   sector: string | null; // null = a CVM não informa um setor
+  currency?: "USD"; // ausente = reais
   price: string;
   priceDate: string;
   until: string | null; // data do balanço
   issue: StockIssue | null;
-  equity: string | null; // R$, só a parte dos acionistas da empresa
+  equity: string | null; // na moeda de `currency`, só a parte dos acionistas da empresa
   profit: string | null; // idem, em 12 meses
   pvp: string | null;
   pl: string | null; // null também com prejuízo
   roe: string | null; // lucro ÷ patrimônio, %
   // Dividendos e juros sobre capital próprio de 12 meses, sem descontar imposto. Faltam nos dados gravados até a versão 0.9.0.
-  dividends?: string | null; // R$; null = nenhum outro demonstrativo confirma o declarado
+  dividends?: string | null; // na moeda de `currency`; null = nenhum outro demonstrativo confirma o declarado
   yield?: string | null; // ÷ valor da empresa na bolsa, %
   payout?: string | null; // ÷ lucro, %; null também com prejuízo
   peers: { count: number; pvp: string; pl: string | null; roe: string | null } | null; // medianas das outras do setor
@@ -191,6 +192,19 @@ function groupBy<T>(list: readonly T[], key: (item: T) => string): Map<string, T
 // Código de ação na B3: ordinária (3) ou preferencial (4 a 8). Final 11 é unit, ETF ou fundo.
 export const SHARE = /^[A-Z][A-Z0-9]{3}[3-8]$/;
 
+// Os números de uma empresa que vale `value` na bolsa; null = número de ações duvidoso.
+export function ratios(equity: Decimal, profit: Decimal, dividends: Decimal | null, value: Decimal | null) {
+  return {
+    issue: value === null ? ("shares" as const) : null, equity: equity.toFixed(2), profit: profit.toFixed(2),
+    pvp: value !== null && equity.gt(0) ? value.div(equity).toFixed(2) : null,
+    pl: value !== null && profit.gt(0) ? value.div(profit).toFixed(2) : null,
+    roe: equity.gt(0) ? profit.div(equity).times(100).toFixed(1) : null,
+    dividends: dividends?.toFixed(2) ?? null,
+    yield: value !== null && dividends !== null ? dividends.div(value).times(100).toFixed(1) : null,
+    payout: dividends !== null && profit.gt(0) ? dividends.div(profit).times(100).toFixed(0) : null,
+  };
+}
+
 // Código → números da ação. Quem não tem preço na B3 fica fora do resultado.
 export function stockMarket(files: StockFiles, prices: ReadonlyMap<string, B3Quote>, tickers: readonly string[]): Map<string, StockData> {
   const latest = <T>(texts: readonly string[], names: readonly string[], use: (row: string[]) => [key: string, order: string, value: T]) => {
@@ -268,15 +282,7 @@ export function stockMarket(files: StockFiles, prices: ReadonlyMap<string, B3Quo
     if (days(balance.until, quote.date) > 245) return { ...base, until: balance.until, issue: "old" };
     const { equity, profit, until, dividends } = balance;
     const value = shares && new Decimal(quote.price).times(shares);
-    return {
-      ...base, until, issue: value === null ? "shares" : null, equity: equity.toFixed(2), profit: profit.toFixed(2),
-      pvp: value !== null && equity.gt(0) ? value.div(equity).toFixed(2) : null,
-      pl: value !== null && profit.gt(0) ? value.div(profit).toFixed(2) : null,
-      roe: equity.gt(0) ? profit.div(equity).times(100).toFixed(1) : null,
-      dividends: dividends?.toFixed(2) ?? null,
-      yield: value !== null && dividends !== null ? dividends.div(value).times(100).toFixed(1) : null,
-      payout: dividends !== null && profit.gt(0) ? dividends.div(profit).times(100).toFixed(0) : null,
-    };
+    return { ...base, until, ...ratios(equity, profit, dividends, value) };
   };
 
   // Uma ação por empresa, a mais negociada do dia, para uma empresa com duas não contar em dobro.
