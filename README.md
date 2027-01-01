@@ -80,6 +80,7 @@ para o outro, mais larga ela fica.
 | Vida | Aposentadoria | Quanto dá para retirar por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer |
 | | Objetivos | Viagem, reforma, faculdade: quanto guardar por mês até a data |
 | | Ciclo de vida | Renda, despesa e patrimônio por idade |
+| | Riscos e proteção | Se a renda parar (perda da renda, invalidez ou morte), quanto dinheiro a família precisa, quanto já existe e quanto falta |
 | Patrimônio | Dívidas | Parcelas, pagamentos e cotações do banco; comparação entre amortizar e investir |
 | | Bens | Carro, imóvel e outros, pelo valor que você informar |
 | Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração |
