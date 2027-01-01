@@ -83,7 +83,7 @@ para o outro, mais larga ela fica.
 | | Riscos e proteção | Se a renda parar (perda da renda, invalidez ou morte), quanto dinheiro a família precisa, quanto já existe e quanto falta |
 | Patrimônio | Dívidas | Parcelas, pagamentos e cotações do banco; comparação entre amortizar e investir |
 | | Bens | Carro, imóvel e outros, pelo valor que você informar |
-| Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração |
+| Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração; comparação entre a simplificada e a completa, com o efeito de um PGBL |
 | Ajustes | Contas | Contas de investimento: criar, renomear, digitar o saldo do mês e dar uma meta de rentabilidade |
 | | Categorias | Criar, renomear e esconder; dizer o que é custo fixo, o que aceita corte e o que entra no IR |
 | | Aparência | Modo claro, escuro ou o do sistema |

@@ -599,6 +599,54 @@ describe("Investimentos", () => {
     expect((await card("E se a renda parar", "faltam 35.000,00")).textContent).not.toContain("não está mais nos seus dados");
   });
 
+  it("imposto: compara as duas declarações, simula um PGBL e guarda o que foi digitado", async () => {
+    db.prepare("UPDATE category SET tax = 'health' WHERE name = 'Restaurantes'").run(); // 12 × 100 no cartão
+    db.prepare("UPDATE category SET tax = NULL WHERE name = 'Salário'").run();
+    await open("#ir/2026");
+    const box = await card(/^Simplificada ou completa/, "acrescente abaixo cada lugar que pagou salário");
+    press(box, "Acrescentar fonte pagadora");
+    expect(within(box).queryByRole("alert")).toBeNull(); // em branco ainda não é erro
+    type("Nome", "Empresa Teste", box);
+    expect(box.textContent).toContain("Empresa Teste: use valores como 1.234,00.");
+    for (const [label, value] of [[/^Renda tributável/, "100.000,00"], [/^INSS/, "10.000,00"], [/^Imposto retido/, "12.000,00"]] as const) type(label, value, box);
+    // Simplificada: 82.360 × 27,5% − 10.904,66. Completa: 100.000 − 10.000 − 1.200 = 88.800.
+    await card(/^Simplificada ou completa/, "O imposto é menor na simplificada: R$ 1.771,00 a menos.", "a restituir 255,66", "a pagar 1.515,34", "dependentes e 1 receita para revisar", "Ainda cabem R$ 12.000,00.");
+    type("Salário: é tributável?", "part", box);
+    type("Salário: parte tributável em reais", "2.000,00", box);
+    expect(box.textContent).toContain("O limite é de R$ 12.240,00.");
+    type("Salário: é tributável?", "none", box);
+    type("Dependentes na declaração", "0", box);
+    fireEvent.click(within(box).getAllByLabelText(/^Restaurantes: Restaurante Teste/)[0]!);
+    expect(box.textContent).toContain("11 de 12 entram na conta");
+    expect(box.textContent).not.toContain("Não informado");
+    type("PGBL a simular (R$)", "12.000,00", box);
+    type("Anos até o resgate", "11", box);
+    // Completa: 100.000 − 10.000 − 1.100 − 12.000 = 76.900; 82.360 − 76.900 = 5.460 × 27,5%.
+    expect(box.textContent).toContain("Imposto a menos em 20261.501,50");
+    expect(box.textContent).toContain("tabela regressiva1.200,0010% depois de 11 anos.");
+    goTo("Ano"); // outra tela de Relatórios não pergunta nada, e por isso não pode perder o que foi digitado
+    await card("Relatório de 2026");
+    expect(box.hidden).toBe(true);
+    goTo("Imposto de Renda");
+    press(await card(/^Simplificada ou completa/, "Imposto a menos em 20261.501,50"), "Gravar dados do imposto");
+    await card(/^Simplificada ou completa/, "Dados do imposto gravados.");
+    cleanup();
+    await open("#ir/2026");
+    const again = await card(/^Simplificada ou completa/, "Imposto a menos em 20261.501,50", "11 de 12 entram na conta");
+    expect(again.textContent).not.toContain("tinha desmarcado");
+    type(/^Devolvido/, "1.000,00", again);
+    expect(again.textContent).toContain("Renda recebida100.000,00100.000,00Devolvido ao empregador− 1.000,00");
+    db.prepare("UPDATE txn SET amount = '101' WHERE id = (SELECT min(id) FROM txn WHERE description = 'Restaurante Teste')").run(); // o desmarcado mudou de valor
+    cleanup();
+    await open("#ir/2026");
+    const changed = await card(/^Simplificada ou completa/, "1 item que você tinha desmarcado mudou", "12 de 12 entram na conta");
+    db.prepare("UPDATE txn SET amount = '100.00' WHERE amount = '101'").run();
+    press(changed, "Remover Empresa Teste");
+    expect(changed.textContent).toContain("acrescente abaixo cada lugar");
+    db.prepare("UPDATE category SET tax = NULL WHERE name = 'Restaurantes'").run();
+    db.prepare("UPDATE category SET tax = 'salary' WHERE name = 'Salário'").run();
+  });
+
   it("ciclo financeiro de vida: mudanças mudam o gráfico na hora e só gravam no botão", async () => {
     await open("#aposentadoria/2026");
     await card("Ciclo financeiro de vida", "complete os campos de Quanto dá para retirar");

@@ -13,6 +13,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 | Até que idade vive | Boa base: usa a geração da pessoa, e não a média do ano |
 | Reserva de emergência | A ideia tem apoio; o número certo de meses, não |
 | Se a renda parar | A necessidade da conta tem apoio; o resultado pode ser baixo demais |
+| Simplificada, completa e PGBL | Segue as regras da Receita Federal; o resultado é uma estimativa |
 | Metas, velocímetros e lembretes | Apoio de experimentos, com efeito que varia |
 | Objetivos com valor e prazo | Apoio, com resultados contrários |
 | Amortizar ou investir | Apoio direto |
@@ -70,6 +71,22 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 **Limita:** somar necessidades pode dar menos do que o preciso, porque o padrão de vida da família muda com o tempo ([Hashim e Service 2013](https://doi.org/10.1088/1742-6596/423/1/012058)). Os estudos são de outros países e de outras épocas; não achamos um que teste esta conta no Brasil. De todos, lemos o resumo, e não o texto completo.
 
 **Escolhas nossas:** 12 meses na perda da renda; na invalidez, até a idade de parar de trabalhar; na morte, nenhuma sugestão. Sem rendimento na perda da renda, porque o prazo é curto. O gasto sugerido na invalidez e na morte não traz as parcelas pagas das dívidas em aberto, tiradas de cada mês antes de achar o mês típico, porque a dívida inteira já sai do patrimônio.
+
+## Simplificada, completa e PGBL
+
+**O app faz:** com a renda bruta que você digitou, calcula o imposto do ano nas duas declarações e mostra a diferença. Também mostra quanto cabe no limite de 12% do PGBL, quanto uma aplicação muda o imposto de agora e quanto ela pagaria no resgate. Não diz se vale aplicar.
+
+**De onde vêm as regras:**
+
+- Tabela anual, dependentes, escola, teto do desconto da simplificada e redução para renda até R$ 88.200,00: [Receita Federal, tributação de 2026](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026), conferida em 01/01/2027. Em ano sem tabela nova, o app usa a última e avisa.
+- Limite de 12%, exigência de contribuir para a previdência oficial, fundo do servidor e tabela regressiva do resgate: [Receita Federal, Perguntas e Respostas do IRPF 2026](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/dirpf/p-r-irpf-2026-v1-00-2026-04-23.pdf). Os três exemplos resolvidos do fundo do servidor são testes do app.
+- A tabela do resgate, progressiva ou regressiva, pode ser escolhida até o benefício ou o primeiro resgate: [Lei 14.803/2024](https://www2.camara.leg.br/legin/fed/lei/2024/lei-14803-10-janeiro-2024-795233-publicacaooriginal-170807-pl.html).
+
+**Limita:**
+
+- É estimativa. Ficam fora o 13º, as aplicações, a venda de bens, o carnê-leão, a pensão alimentícia, as doações e o imposto mínimo das rendas altas.
+- O imposto do resgate pela tabela progressiva supõe a renda e as regras de agora. O que a aplicação render, e que também paga imposto, não entra.
+- A reposição ao erário sai da renda, como na base do imposto do contracheque. Não achamos a regra nas Perguntas e Respostas: confira com o informe de rendimentos.
 
 ## Orçamento, metas, velocímetros e lembretes
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
+import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, type TaxReturn, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -30,7 +30,7 @@ import {
   loadDebts,
   loadPositions,
   firstYear,
-  loadProtection, ProtectionError, saveProtection, type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadRetirement, RetirementError, saveRetirement, loadGoals, loadInflation, saveGoals, type SpendingGoal,
+  loadTaxReturn, saveTaxReturn, TaxReturnError, loadProtection, ProtectionError, saveProtection, type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadRetirement, RetirementError, saveRetirement, loadGoals, loadInflation, saveGoals, type SpendingGoal,
   loadRules,
   loadUpcoming,
   openInvoices,
@@ -433,6 +433,26 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           throw e;
         }
         return send(res, 200, loadProtection(db));
+      }
+      const taxYear = /^\/tax-return\/(20\d\d)$/.exec(req.url ?? "");
+      if (req.method === "GET" && taxYear) return send(res, 200, loadTaxReturn(db, Number(taxYear[1])));
+      // Simplificada ou completa: troca tudo o que foi digitado para o ano e devolve o que ficou.
+      if (req.method === "POST" && taxYear) {
+        const { payers, fund, sponsor, pgbl, dependents, students, excluded, others, extra, years } = (await readJson(req)) as Record<string, unknown>;
+        const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+        const text = (v: unknown) => v === null || typeof v === "string";
+        const number = (v: unknown) => v === null || typeof v === "number";
+        const isPayer = (v: unknown) => record(v) && Object.keys(v).length === 7 && typeof v.name === "string" && typeof v.income === "string" && [v.repaid, v.social, v.withheld, v.health, v.healthBack].every(text);
+        if (!Array.isArray(payers) || !payers.every(isPayer) || ![fund, sponsor, pgbl, extra].every(text) || ![dependents, students, years].every(number) || !Array.isArray(excluded) || !excluded.every((k) => typeof k === "string") || !record(others) || !Object.values(others).every((v) => typeof v === "string")) {
+          return send(res, 400, { error: "Faltou parte dos dados do imposto." });
+        }
+        try {
+          saveTaxReturn(db, Number(taxYear[1]), { payers, fund, sponsor, pgbl, dependents, students, excluded, others, extra, years } as TaxReturn);
+        } catch (e) {
+          if (e instanceof TaxReturnError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadTaxReturn(db, Number(taxYear[1])));
       }
       if (req.method === "GET" && req.url === "/allocation") return send(res, 200, loadAllocation(db));
       // Classes dos ativos e metas por classe: troca tudo e devolve o que ficou.

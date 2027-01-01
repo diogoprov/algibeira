@@ -28,3 +28,4 @@ export * from "./upcoming.js";
 export * from "./fiis.js";
 export * from "./stocks.js";
 export * from "./usStocks.js";
+export * from "./taxReturn.js";
