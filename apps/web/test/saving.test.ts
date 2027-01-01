@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { money } from "@finapp/core";
 import { addAccount, setManualCell } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
+import { payslipPdf } from "../../../packages/store/test/pdf.js";
 import { card, click, E, goTo, I, open, shows, start, stop, WAIT } from "./demo";
 
 // O que grava pela tela: cada teste começa com um banco novo e confere o que ficou nele, e que nada muda antes da confirmação.
@@ -215,6 +216,31 @@ describe("Importar", () => {
     await card(/^Prévia da fatura/);
     await card("Arquivos (2)", "estranho.pdfnão gravado", "Fatura2027-01-10.csvna tela");
     expect(everything()).toBe(before);
+  });
+
+  it("holerite: a prévia não grava; gravado, aparece no Imposto de Renda e pode ser corrigido", async () => {
+    await open("#importar/2026");
+    const before = everything();
+    const slip = (date: string, name: string) => new File([new Uint8Array(payslipPdf(date))], name);
+    await drop(slip("30/11/2026", "holerite.pdf"));
+    await card("Prévia: holerite, nada foi gravado ainda", "EMPRESA EXEMPLO LTDA · pago em 11/2026, conta no imposto de 2026", "Renda tributável, com férias e sem 13º10.000,00", "isento ou 13º80,00", "Não muda o orçamento");
+    expect(everything()).toBe(before);
+    click("Gravar holerite");
+    await card("Holerite gravado");
+    click("Importar outro");
+    await drop(slip("15/11/2026", "outro.pdf"));
+    await card(/^Prévia: holerite/, "Já há um holerite deste mês desta fonte.");
+    click("Cancelar");
+    cleanup();
+    await open("#ir/2026");
+    const box = await card(/^Simplificada ou completa/, "Dos holerites e informes", "EMPRESA EXEMPLO LTDA20.000,001.800,003.000,00holerite de nov; dez repete o holerite anterior; sem holerite e fora da conta: jan a out", "é uma previsão");
+    press(box, "Digitar os valores de EMPRESA EXEMPLO LTDA");
+    expect(box.textContent).toContain("Vale o que você digitou abaixo.");
+    expect(box.textContent).toContain("Renda tributável20.000,0020.000,00"); // não soma em dobro
+    type("Nome", "Empresa Exemplo", box);
+    expect(box.textContent).toContain("Confira se a mesma fonte não está duas vezes.");
+    press(box, "Remover Empresa Exemplo");
+    expect(box.textContent).not.toContain("Vale o que você digitou");
   });
 
   it("pasta de entrada: revisa e grava um extrato, sem mudar o arquivo original", async () => {

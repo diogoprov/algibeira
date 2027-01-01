@@ -1,4 +1,4 @@
-import { NO_TAX_RETURN, type TaxReturn } from "@finapp/core";
+import { type ImportedPayer, NO_TAX_RETURN, type TaxReturn } from "@finapp/core";
 import { expect, it } from "vitest";
 import type { BudgetResponse, GridCell } from "../src/grid";
 import { type AccountLine, deductionItems, otherIncome, payments, taxView } from "../src/taxReturn";
@@ -48,6 +48,18 @@ it("junta o que foi digitado com o que o app tem", () => {
   expect(taxView({ ...typed, fund: "100" }, data, paid)!.missing).toEqual(["parte do governo no fundo do servidor"]);
   // Sem fonte pagadora não há conta, só a lista do que falta.
   expect(taxView(NO_TAX_RETURN, data, paid)).toMatchObject({ result: null, missing: ["dependentes", "estudantes", "2 receitas para revisar"] });
+});
+
+it("soma os holerites importados; o que foi digitado vale no lugar", () => {
+  const slip: ImportedPayer = { name: "Órgão Teste", income: "50000.00", repaid: "1000.00", social: "5000.00", withheld: "3000.00", health: null, healthBack: null, fund: "900.00", sponsor: null, yearly: false, known: [1], repeated: [2], absent: [] };
+  const totals = (t: TaxReturn, i: ImportedPayer[]) => { const v = taxView(t, data, paid, i)!; return [v.income, v.social, v.withheld, v.result!.pension].map(String); };
+  // 100.000 + 50.000 − 1.000. O fundo do servidor sem a parte do governo cabe nos 12% e é avisado.
+  expect(totals(typed, [slip])).toEqual(["149000", "15000", "15000", "900"]);
+  expect(taxView(typed, data, paid, [slip])!.missing).toEqual(["parte do governo no fundo do servidor"]);
+  expect(taxView(typed, data, paid, [{ ...slip, sponsor: "900.00" }])!.missing).toEqual([]);
+  expect(totals({ ...typed, fund: "0", sponsor: "0" }, [slip])).toEqual(["149000", "15000", "15000", "0"]);
+  expect(totals(typed, [{ ...slip, name: "Empresa Teste" }]).slice(0, 3)).toEqual(["100000", "10000", "12000"]);
+  expect(taxView(NO_TAX_RETURN, data, paid, [slip])!.result).not.toBeNull();
 });
 
 it("quanto um PGBL muda: o imposto de agora e o do resgate", () => {

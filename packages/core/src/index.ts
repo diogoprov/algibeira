@@ -14,6 +14,8 @@ export * from "./importers/interExtrato.js";
 export * from "./importers/ofx.js";
 export * from "./position.js";
 export * from "./importers/funpresp.js";
+export * from "./payslip.js";
+export * from "./importers/payslip.js";
 export * from "./importers/globalXp.js";
 export * from "./importers/xpPosition.js";
 export * from "./debts.js";

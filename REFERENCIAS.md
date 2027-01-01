@@ -74,7 +74,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 ## Simplificada, completa e PGBL
 
-**O app faz:** com a renda bruta que você digitou, calcula o imposto do ano nas duas declarações e mostra a diferença. Também mostra quanto cabe no limite de 12% do PGBL, quanto uma aplicação muda o imposto de agora e quanto ela pagaria no resgate. Não diz se vale aplicar.
+**O app faz:** com a renda bruta dos holerites e informes importados, ou a que você digitou, calcula o imposto do ano nas duas declarações e mostra a diferença. Também mostra quanto cabe no limite de 12% do PGBL, quanto uma aplicação muda o imposto de agora e quanto ela pagaria no resgate. Não diz se vale aplicar.
 
 **De onde vêm as regras:**
 
@@ -86,6 +86,8 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 - É estimativa. Ficam fora o 13º, as aplicações, a venda de bens, o carnê-leão, a pensão alimentícia, as doações e o imposto mínimo das rendas altas.
 - O imposto do resgate pela tabela progressiva supõe a renda e as regras de agora. O que a aplicação render, e que também paga imposto, não entra.
+- Mês sem holerite repete o anterior, sem as férias nem o que acabava naquele mês, e só se o holerite for do ano ou do ano anterior. É previsão: aumento, hora extra e mudança de jornada não são antecipados. Antes do primeiro holerite, o mês fica fora da conta.
+- O contracheque do servidor conta no mês seguinte ao da folha, porque o informe anual soma de dezembro a novembro.
 - A reposição ao erário sai da renda, como na base do imposto do contracheque. Não achamos a regra nas Perguntas e Respostas: confira com o informe de rendimentos.
 
 ## Orçamento, metas, velocímetros e lembretes

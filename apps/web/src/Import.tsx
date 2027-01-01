@@ -49,6 +49,7 @@ export function Import({ onImported }: { onImported: () => void }) {
           Faturas de cartão: XP (.csv) e Itaú (.xlsx), com o nome original, e
           Inter (.pdf). Extratos de conta: XP e Itaú (.pdf), Inter (.csv) e qualquer banco em OFX (.ofx). Extrato detalhado da FUNPRESP e
           extrato mensal da Global XP (.pdf). Posição detalhada da XP (.xlsx), com o nome original.
+          Holerite e informe de rendimentos (.pdf), para o Imposto de Renda: servidor federal (Sigepe) e um modelo de empresa.
         </p>
         {inbox && <p className="muted small">O que você salvar em {inbox.path} também aparece aqui. O app não muda nem apaga os arquivos.</p>}
         <input

@@ -25,8 +25,11 @@ export async function parsePositionFile(bytes: Buffer): Promise<PositionFile | n
 
 // O arquivo é o retrato oficial dos meses que traz: substitui a posição gravada desses meses.
 export function importPosition(db: DatabaseSync, file: PositionFile, commit: boolean) {
-  if (db.prepare("SELECT 1 FROM import_batch WHERE file_hash = ?").get(file.fileHash)) return { status: "duplicate" as const };
-  const { account, holdings } = file.position;
+  const { account, holdings, sponsors = [] } = file.position;
+  const known = db.prepare("SELECT id FROM import_batch WHERE file_hash = ?").get(file.fileHash) as { id: number } | undefined;
+  // Arquivo importado antes de o app guardar a parte do governo: só ela entra, o saldo fica como está.
+  const onlySponsors = known !== undefined && sponsors.length > 0 && !db.prepare("SELECT 1 FROM sponsor_part LIMIT 1").get();
+  if (known && !onlySponsors) return { status: "duplicate" as const };
   const months = [...new Set(holdings.map((h) => h.month))].sort();
   const value = (list: { month: string; amount: Decimal }[], month: string) =>
     list.filter((x) => x.month === month).reduce((s, x) => s.plus(x.amount), new Decimal(0));
@@ -36,23 +39,26 @@ export function importPosition(db: DatabaseSync, file: PositionFile, commit: boo
   const unchanged = months.filter((m) => stored.some((s) => s.month === m) && value(stored, m).equals(value(incoming, m))).length;
   const last = months.at(-1)!;
   const result = {
-    account, from: months[0]!, to: last, changed: months.length - unchanged, unchanged,
+    account, from: months[0]!, to: last, changed: onlySponsors ? 0 : months.length - unchanged, unchanged: onlySponsors ? months.length : unchanged, onlySponsors,
     asOf: holdings.find((h) => h.month === last)!.asOf, balance: value(incoming, last).toString(), currency: holdings[0]!.value.currency,
   };
   if (!commit) return { status: "preview" as const, ...result };
 
   db.exec("BEGIN");
   try {
-    const { id } = db
+    const { id } = known ?? (db
       .prepare(
         `INSERT INTO import_batch (source, file_hash, imported_at, parsed_count, inserted_count, conflict_count)
          VALUES (?, ?, ?, ?, ?, 0) RETURNING id`,
       )
-      .get(`posição ${account}`, file.fileHash, new Date().toISOString(), holdings.length, result.changed) as { id: number };
+      .get(`posição ${account}`, file.fileHash, new Date().toISOString(), holdings.length, result.changed) as { id: number });
+    const written = onlySponsors ? [] : holdings;
     const clear = db.prepare("DELETE FROM holding WHERE account = ? AND month = ?");
-    for (const m of months) clear.run(account, m);
+    for (const m of onlySponsors ? [] : months) clear.run(account, m);
     const insert = db.prepare("INSERT INTO holding (account, month, as_of, name, quantity, price, value, currency, import_batch_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
-    for (const h of holdings) insert.run(account, h.month, h.asOf, h.name, h.quantity?.toString() ?? null, h.price?.toString() ?? null, h.value.amount.toString(), h.value.currency, id);
+    for (const h of written) insert.run(account, h.month, h.asOf, h.name, h.quantity?.toString() ?? null, h.price?.toString() ?? null, h.value.amount.toString(), h.value.currency, id);
+    const part = db.prepare("INSERT OR REPLACE INTO sponsor_part (month, amount, import_batch_id) VALUES (?, ?, ?)");
+    for (const s of sponsors) part.run(s.month, s.amount.toFixed(2), id);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");

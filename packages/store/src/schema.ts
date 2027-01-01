@@ -265,6 +265,30 @@ export function openStore(path: string): DatabaseSync {
       currency        TEXT NOT NULL DEFAULT 'BRL' CHECK (currency IN ('BRL', 'USD')),
       PRIMARY KEY (account, month, name)
     ) STRICT;
+
+    -- Renda e imposto retido de cada holerite ou informe do ano. Sem CPF, matrícula ou conta.
+    CREATE TABLE IF NOT EXISTS pay_record (
+      payer           TEXT NOT NULL,
+      period          TEXT NOT NULL,  -- AAAA-MM do pagamento, ou AAAA no informe do ano
+      income          TEXT NOT NULL,  -- tributável, com férias e sem 13º
+      repaid          TEXT,           -- NULL = o informe não separa
+      social          TEXT NOT NULL,
+      withheld        TEXT NOT NULL,
+      fund            TEXT NOT NULL,
+      sponsor         TEXT,           -- NULL = o holerite não mostra
+      health_back     TEXT,           -- NULL = o holerite não mostra
+      once_income     TEXT NOT NULL,  -- parte de income que não se repete
+      once_repaid     TEXT NOT NULL,
+      import_batch_id INTEGER NOT NULL REFERENCES import_batch(id),
+      PRIMARY KEY (payer, period)
+    ) STRICT;
+
+    -- Parte do governo no fundo do servidor, por mês em que entrou, sem o 13º. Vem do extrato do fundo.
+    CREATE TABLE IF NOT EXISTS sponsor_part (
+      month           TEXT PRIMARY KEY,  -- AAAA-MM
+      amount          TEXT NOT NULL,
+      import_batch_id INTEGER NOT NULL REFERENCES import_batch(id)
+    ) STRICT;
     COMMIT;
   `);
   migrate(db);
@@ -273,7 +297,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-export const SCHEMA_VERSION = 27;
+export const SCHEMA_VERSION = 28;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -396,6 +420,7 @@ function migrate(db: DatabaseSync): void {
     db.exec("UPDATE category SET origin = 'app' WHERE origin <> 'user'");
     // v26 (29/12/2026): due_day e typed_balance (criadas acima).
     // v27 (30/12/2026): txn_part (criada acima).
+    // v28 (01/01/2027): pay_record e sponsor_part (criadas acima).
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (e) {

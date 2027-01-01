@@ -12,6 +12,7 @@ export * from "./categories.js";
 export * from "./invoice.js";
 export * from "./statement.js";
 export * from "./rates.js";
+export * from "./payslip.js";
 export * from "./position.js";
 export * from "./debts.js";
 export * from "./rules.js";

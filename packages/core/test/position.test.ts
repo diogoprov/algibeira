@@ -29,6 +29,8 @@ describe("extrato da FUNPRESP", () => {
       ["2099-01", "2099-02-03", "151", "2.2", "332.2"],
       ["2099-02", "2099-02-16", "201", "2.5", "502.5"],
     ]);
+    // Parte do governo no mês em que entrou no fundo, sem o 13º.
+    expect(p.sponsors!.map((s) => [s.month, s.amount.toString()])).toEqual([["2099-02", "0"], ["2099-01", "50"], ["2098-12", "50"]]);
   });
 
   it("recusa linha desconhecida ou total que não fecha", () => {
