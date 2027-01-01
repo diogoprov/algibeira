@@ -76,7 +76,7 @@ para o outro, mais larga ela fica.
 | | Rentabilidade | Rendimento ao lado do CDI, do IPCA e da sua meta; liberdade financeira |
 | | Liquidez e reserva | Em quanto tempo cada investimento vira dinheiro; reserva de emergência |
 | | Fundos imobiliários | Quanto cada fundo paga e quanto custa sobre o patrimônio, ao lado dos fundos do mesmo tipo e dos juros; dívida, vacância e avisos |
-| | Ações | Quanto cada empresa custa sobre o patrimônio e sobre o lucro, e quanto lucra com o que tem, ao lado das empresas do mesmo setor; dividendos de 12 meses e avisos de prejuízo, dívida maior que os bens e distribuição acima do lucro. Só ações brasileiras |
+| | Ações | Quanto cada empresa custa sobre o patrimônio e sobre o lucro, e quanto lucra com o que tem, ao lado das empresas do mesmo setor; dividendos de 12 meses e avisos de prejuízo, dívida maior que os bens e distribuição acima do lucro. As americanas do extrato, sem comparação. O peso de cada empresa e setor no que está investido |
 | Vida | Aposentadoria | Quanto dá para retirar por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer |
 | | Objetivos | Viagem, reforma, faculdade: quanto guardar por mês até a data |
 | | Ciclo de vida | Renda, despesa e patrimônio por idade |
@@ -205,9 +205,10 @@ git push origin v1.2.3
 ## Seus dados
 
 - O servidor só aceita conexões do próprio computador (`127.0.0.1`).
-- O app só usa a internet em dois casos, e só quando você clica:
+- O app só usa a internet em três casos, e só quando você clica:
   - **Banco Central:** CDI, IPCA, dólar e inflação esperada (Focus). Nenhum dado seu é enviado.
   - **B3 e CVM:** preço, valor patrimonial, rendimentos, tipo, dívida e vacância dos fundos imobiliários. Quantidades e valores não são enviados, mas os avisos de rendimento são pedidos fundo a fundo, então a B3 pode saber quais fundos você consultou. Das ações, o app baixa os balanços de todas as empresas (de 50 a 100 MB): ninguém fica sabendo quais são as suas.
+  - **SEC**, a CVM americana: balanços das ações americanas. São pedidos empresa por empresa, então a SEC pode saber quais você consultou, mas não quantas ações você tem.
 - Opcional: o botão "Procurar serviços parecidos" (Metas e cortes) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
 - Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.

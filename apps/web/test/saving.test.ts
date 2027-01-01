@@ -5,7 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { cleanup, configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { money } from "@finapp/core";
-import { setManualCell } from "@finapp/store";
+import { addAccount, setManualCell } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
 import { card, click, E, goTo, I, open, shows, start, stop, WAIT } from "./demo";
 
@@ -621,7 +621,7 @@ describe("Investimentos", () => {
 describe("Ações", () => {
   it("acompanhar grava, deixar de acompanhar desfaz; código de ETF explica", async () => {
     await open("#acoes/2026");
-    const box = await card("Preço, lucro e dividendos das ações");
+    const box = await card("Ações brasileiras");
     const before = everything();
     type(/^Acompanhar outra ação/, "DEMO11", box);
     press(box, "Acompanhar");
@@ -629,7 +629,7 @@ describe("Ações", () => {
     expect(everything()).toBe(before);
     type(/^Acompanhar outra ação/, "demo4", box);
     press(box, "Acompanhar");
-    await card("Preço, lucro e dividendos das ações", "DEMO4 acompanhando", "Clique em “Atualizar da B3 e da CVM” para buscar os dados.");
+    await card("Ações brasileiras", "DEMO4 acompanhando", "Clique em “Atualizar da B3 e da CVM” para buscar os dados.");
     press(box, "Deixar de acompanhar DEMO4");
     await until(() => expect(everything()).toBe(before));
   });
@@ -650,7 +650,64 @@ describe("Ações", () => {
     put("GGGG3", { dividends: undefined, yield: undefined, payout: undefined }); // gravada antes de haver dividendos
     db.prepare("INSERT INTO holding (account, month, as_of, name, value, currency, import_batch_id) SELECT 'Conta Teste', '2026-12', '2026-12-14', 'ETFX11 · Ações', '1.00', 'BRL', id FROM import_batch LIMIT 1").run();
     await open("#acoes/2026");
-    await card("Preço, lucro e dividendos das ações", "Menos de cinco empresas com dados e negociação", "falta ou não bate com o capital registrado", "Prejuízo em 12 meses: não há P/L.", "Mesmo assim, distribuiu dividendos.", "Distribuiu mais do que lucrou em 12 meses", "Os dividendos ficam sem dado", "Clique em “Atualizar da B3 e da CVM” para buscar os dividendos.", "Patrimônio negativo", "não informa um setor", "Não encontrei esta ação no cadastro", "Fora da comparação: ETFX11.");
+    await card("Ações brasileiras", "Menos de cinco empresas com dados e negociação", "falta ou não bate com o capital registrado", "Prejuízo em 12 meses: não há P/L.", "Mesmo assim, distribuiu dividendos.", "Distribuiu mais do que lucrou em 12 meses", "Os dividendos ficam sem dado", "Clique em “Atualizar da B3 e da CVM” para buscar os dividendos.", "Patrimônio negativo", "não informa um setor", "Não encontrei esta ação no cadastro", "Fora da comparação: ETFX11.");
+  });
+});
+
+describe("Ações americanas e concentração", () => {
+  // ⚠️ DADOS FICTÍCIOS: conta de US$ 100, com dólar a 5; mais 22.000 da Conta Teste.
+  const hold = () => {
+    const add = db.prepare("INSERT INTO holding (account, month, as_of, name, quantity, price, value, currency, import_batch_id) SELECT 'Conta USD Teste', '2026-11', '2026-11-30', ?, '1', ?, ?, 'USD', id FROM import_batch LIMIT 1");
+    add.run("TSTU · TEST COMPANY COM", "60", "60");
+    add.run("ETFX · TEST ETF", "40", "40");
+    db.exec("INSERT OR REPLACE INTO rate (series, month, value) VALUES ('usd', '2026-11', '5')");
+    db.exec("UPDATE holding SET value = '2200.00' WHERE name = 'TEST3 · Ações'");
+  };
+  const balance = (over = {}) => db.prepare("INSERT INTO setting (name, value) VALUES ('sec-data/TSTU', ?)").run(JSON.stringify({ company: "TEST COMPANY INC", sector: "Testing", issue: null, until: "2026-09-30", equity: "1000.00", profit: "200.00", dividends: "50.00", shares: "100", float: null, ...over }));
+
+  it("grava o número da SEC e a ação entra na concentração", async () => {
+    hold();
+    await open("#acoes/2026");
+    const box = await card("Ações americanas", "Sem número: ETFX e TSTU.");
+    await card("Concentração em empresas e setores", "TEST32.200,00", "não terem número da SEC: ETFX e TSTU");
+    type(/^Ativo/, "TSTU", box);
+    type(/^Número na SEC/, "12x", box);
+    press(box, "Gravar número");
+    await alerts("só algarismos");
+    type(/^Número na SEC/, "123", box);
+    press(box, "Gravar número");
+    await card("Ações americanas", "Clique em “Buscar na SEC” para buscar os dados.", "Sem número: ETFX.");
+    await card("Concentração em empresas e setores", "TSTU (EUA)300,00");
+  });
+
+  it("o peso é sobre o que está investido hoje, qualquer que seja o ano da tela", async () => {
+    hold();
+    addAccount(db, "Conta Só Saldo", { locked: false, goals: {} });
+    for (let m = 1; m <= 12; m++) db.prepare("INSERT INTO budget_cell (year, month, category_id, amount, currency, provenance, status) VALUES (2026, ?, 'investBalance/Investimentos/Conta Só Saldo', '7600.00', 'BRL', 'manual', 'realized')").run(m);
+    await open("#acoes/2027");
+    await card("Concentração em empresas e setores", "As ações somam R$ 2.200,00", "TEST32.200,00", "último saldo lançado: Conta Só Saldo");
+  });
+
+  it("mostra os números e marca a empresa que também paga", async () => {
+    hold();
+    db.exec("INSERT INTO setting (name, value) VALUES ('sec-cik/TSTU', '0000000123')");
+    balance({ dividends: "250.00", sector: "Real Estate Investment Trusts" });
+    await open("#acoes/2026");
+    // 100 ações a 60 = 6.000: P/VP 6; P/L 30; dividendos 4,2%, 125% do lucro.
+    await card("Ações americanas", "TSTU60,00em 30/11/20266,0030,0020,0%4,2%125%30/09/2026", "Distribuiu mais do que lucrou", "(REIT)");
+    const box = await card("Concentração em empresas e setores", "TEST3", "Setor Teste", "Real Estate Investment Trusts (EUA)");
+    const mark = within(box).getByRole("checkbox", { name: "TSTU (EUA) também paga você" });
+    fireEvent.click(mark);
+    await card("Concentração em empresas e setores", "Também paga você: TSTU (EUA)", "podem cair juntos");
+    expect(db.prepare("SELECT count(*) AS n FROM setting WHERE name = 'stock-pays-me/TSTU EUA'").get()).toMatchObject({ n: 1 });
+  });
+
+  it("diz por que falta um número", async () => {
+    hold();
+    db.exec("INSERT INTO setting (name, value) VALUES ('sec-cik/TSTU', '0000000123')");
+    balance({ dividends: null, shares: null });
+    await open("#acoes/2026");
+    await card("Ações americanas", "O número de ações do balanço falta ou não confere", "o balanço não os informa em 12 meses");
   });
 });
 

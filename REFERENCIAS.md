@@ -19,6 +19,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 | Grau de liberdade financeira | Índice popular; não achamos teste |
 | Fundos imobiliários, renda e preço | Cada leitura tem apoio parcial e misto; **não achamos teste das três juntas** |
 | Ações, preço e lucro | Apoio misto, sempre em carteiras; **não vale para uma ação sozinha** |
+| Concentração em poucas empresas | Apoiada; **quanto é demais, o app não diz** |
 | Mês típico, compra atípica, faixa da projeção | Estatística padrão, com limites escolhidos por nós |
 
 ## Ciclo financeiro de vida
@@ -133,9 +134,10 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - **Dividendos em 12 meses:** dividendos e juros sobre capital próprio declarados ÷ valor da empresa na bolsa, sem descontar imposto. **Parte do lucro paga:** dividendos ÷ lucro dos mesmos 12 meses. Estes dois não são comparados com o setor.
 - O dividendo sai da mutação do patrimônio e só vale se a demonstração do valor adicionado ou a dos fluxos de caixa confirma, com até 10% de diferença. Zero só vale se nenhum dos dois mostra valor. Em 31/12/2026, houve confirmação em 175 de 257 ações com balanço válido.
 - **Avisos:** distribuiu mais do que lucrou, prejuízo em 12 meses e patrimônio negativo.
+- **Americanas:** mesmas contas, com o balanço da SEC e o preço do extrato, sem comparação com o setor. O dividendo é o pago no fluxo de caixa; se a empresa também tem ações preferenciais e não separa o delas, fica sem dado. O número de ações é o da capa do balanço, se fica a até 10% da média do trimestre, ou a própria média. Se o valor da empresa fica abaixo de um quinto do que ela declarou em circulação, o número não serve. Também não serve se, depois do balanço, os extratos mostram um desdobramento: preço e quantidade mudando na mesma proporção, com folga de 15%.
 - O app não dá nota, não ordena por "barata" e não diz se vale comprar.
 
-**Escolhas nossas, sem teste que tenhamos achado:** ao menos cinco empresas no setor, contando com ela, com R$ 100 mil negociados no último dia; uma ação por empresa, a mais negociada; 5% de diferença como "parecido"; balanço com mais de oito meses não serve; folga de 1% entre o número de ações do balanço e o capital registrado, e entre as linhas do lucro e o total; de 10% entre o dividendo declarado e o que o confirma. Se não batem, fica sem dado. Todas as ações da empresa contam igual, mesmo quando um tipo dá direito a mais lucro.
+**Escolhas nossas, sem teste que tenhamos achado:** ao menos cinco empresas no setor, contando com ela, com R$ 100 mil negociados no último dia; uma ação por empresa, a mais negociada; 5% de diferença como "parecido"; balanço com mais de oito meses não serve; folga de 1% entre o número de ações do balanço e o capital registrado, e entre as linhas do lucro e o total; de 10% entre o dividendo declarado e o que o confirma. Nas americanas, 10% entre os dois números de ações e um quinto do valor em circulação. Se não batem, fica sem dado. Todas as ações da empresa contam igual, mesmo quando um tipo dá direito a mais lucro.
 
 **Apoia, em parte:**
 
@@ -152,6 +154,16 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 
 **Conclusão:** descrevem quanto a empresa custa e quanto lucra. Usar isso para uma ação só é interpretação nossa, sem teste que tenhamos achado. Desta parte, lemos os resumos, em 31/12/2026.
 
+## Concentração em empresas e setores
+
+**O app faz:** mostra o peso de cada empresa e de cada setor em tudo o que está investido e só nas ações. A pessoa marca a empresa que também paga a ela. Não conta as empresas dentro de fundos e ETFs, códigos de final 11 nem ativo americano sem o número da SEC, e não diz quanto é demais.
+
+- **Dividir reduz o risco** quando os ativos não sobem e caem juntos ([Markowitz 1952](https://doi.org/10.1111/j.1540-6261.1952.tb01525.x)).
+- Na bolsa brasileira, um estudo achou 12 como número de ações em que o ganho de dividir mais empata com o custo ([Oliveira e Paula 2008](https://doi.org/10.12660/rbfin.v6n3.2008.1347)). É antigo, e os custos de corretagem mudaram: o app não usa esse número.
+- **Ação da empresa que paga você:** o salário costuma andar junto com o resultado dela, e dá para perder os dois ao mesmo tempo ([Benartzi et al. 2007](https://doi.org/10.1086/508312)). O estudo é de empregados americanos com mais de 20% da aposentadoria na própria empresa.
+
+Lemos os resumos, em 01/01/2027.
+
 ## Mês típico, compra atípica e faixa da projeção
 
 - **Mês típico pela mediana:** um valor extremo quase não a muda, ao contrário da média ([Leys et al. 2013](https://doi.org/10.1016/j.jesp.2013.03.013)).
@@ -166,6 +178,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - Anderson R, Springer T (2003). REIT Selection and Portfolio Construction: Using Operating Efficiency as an Indicator of Performance. *Journal of Real Estate Portfolio Management* 9(1): 17-28. [10.1080/10835547.2003.12089672](https://doi.org/10.1080/10835547.2003.12089672)
 - Becker TA, Shabani R (2010). Outstanding Debt and the Household Portfolio. *Review of Financial Studies* 23(7): 2900-2934. [10.1093/rfs/hhq023](https://doi.org/10.1093/rfs/hhq023)
 - Bengen WP (1994). Determining Withdrawal Rates Using Historical Data. *Journal of Financial Planning*. Sem DOI; reimpressão de 2004 no site da FPA.
+- Benartzi S, Thaler RH, Utkus SP, Sunstein CR (2007). The Law and Economics of Company Stock in 401(k) Plans. *The Journal of Law and Economics* 50(1): 45-79. [10.1086/508312](https://doi.org/10.1086/508312)
 - Bessembinder H (2018). Do stocks outperform Treasury bills? *Journal of Financial Economics* 129(3): 440-457. [10.1016/j.jfineco.2018.06.004](https://doi.org/10.1016/j.jfineco.2018.06.004)
 - Bhutta N, Blair J, Dettling L (2021). The Smart Money is in Cash? Financial Literacy and Liquid Savings Among U.S. Families. *Finance and Economics Discussion Series* 2021-076. [10.17016/feds.2021.076](https://doi.org/10.17016/feds.2021.076)
 - Browning M, Crossley TF (2001). The Life-Cycle Model of Consumption and Saving. *Journal of Economic Perspectives* 15(3): 3-22. [10.1257/jep.15.3.3](https://doi.org/10.1257/jep.15.3.3)
@@ -208,6 +221,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 - McLean RD, Pontiff J (2016). Does Academic Research Destroy Stock Return Predictability? *The Journal of Finance* 71(1): 5-32. [10.1111/jofi.12365](https://doi.org/10.1111/jofi.12365)
 - Meng C, Pfau WD (2011). Safe withdrawal rates from retirement savings for residents of emerging market countries. *MPRA*, preprint 31080.
 - Modigliani F (1986). Life Cycle, Individual Thrift, and the Wealth of Nations. *Science* 234(4777): 704-712. [10.1126/science.234.4777.704](https://doi.org/10.1126/science.234.4777.704)
+- Oliveira FN, Paula EL (2008). Determinando o grau ótimo de diversificação para investidores usuários de home brokers. *Brazilian Review of Finance* 6(3): 439-463. [10.12660/rbfin.v6n3.2008.1347](https://doi.org/10.12660/rbfin.v6n3.2008.1347)
 - Pereira L, Perlin MS (2023). Qual é a taxa de retirada sustentável para o Brasil? *Brazilian Review of Finance* 21(3): 37-72. [10.12660/rbfin.v21n3.2023.89040](https://doi.org/10.12660/rbfin.v21n3.2023.89040)
 - Pereira MVL, Leles MCR (2024). O prêmio da lucratividade no mercado de capitais brasileiro. *Brazilian Review of Finance* 22(1): 103-139. [10.12660/rbfin.v22n1.2024.90625](https://doi.org/10.12660/rbfin.v22n1.2024.90625)
 - Pettene Dantas G, Pardelinhas Cardoso J, Scharcanski J (2024). Sustainable withdrawal strategies for Brazilian REITs portfolios. *Brazilian Review of Finance* 22(2): 43-67. [10.12660/rbfin.v22n2.2024.91134](https://doi.org/10.12660/rbfin.v22n2.2024.91134)

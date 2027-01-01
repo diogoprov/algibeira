@@ -3,7 +3,9 @@ import { MONTH_ABBR, MONTH_NAME } from "@finapp/core";
 import { Empty, type Go } from "./Empty";
 import { AllocationCard } from "./AllocationCard";
 import { FiiCard } from "./FiiCard";
+import { ConcentrationCard } from "./ConcentrationCard";
 import { StockCard } from "./StockCard";
+import { UsStockCard } from "./UsStockCard";
 import { BalanceChart, Card, ColumnChart, Donut, partsTotal, projNote, RankedBars } from "./figures";
 import { brl, formatBRL, list } from "./format";
 import type { BudgetResponse } from "./grid";
@@ -15,6 +17,8 @@ import { FreedomCard, NetWorthCard, PositionsCard, RatesCard } from "./WealthCar
 // As telas de Investimentos ficam montadas juntas: a classe escolhida na Carteira muda o prazo padrão da Liquidez.
 export function Investments({ view, year, data, onRates, onGo }: { view: View; year: number; data: BudgetResponse; onRates: () => void; onGo: Go }) {
   const [classesVersion, setClassesVersion] = useState(0); // a classe muda o prazo padrão da liquidez
+  const [stocksVersion, setStocksVersion] = useState(0); // número novo da SEC ou setor novo muda a concentração
+  const onStocks = () => setStocksVersion((n) => n + 1);
   const summaries = monthSummaries(data);
   // A carteira é uma foto: mostra o último saldo do ano.
   const latest = lastBalanceMonth(summaries, 12);
@@ -90,7 +94,11 @@ export function Investments({ view, year, data, onRates, onGo }: { view: View; y
       </div>
       <div hidden={view !== "liquidez"}><LiquidityAndReserve version={data} classesVersion={classesVersion} onGo={onGo} /></div>
       <div hidden={view !== "fundos"}><FiiCard version={data} /></div>
-      <div hidden={view !== "acoes"}><StockCard version={data} /></div>
+      <div hidden={view !== "acoes"}>
+        <StockCard version={data} onSaved={onStocks} />
+        <UsStockCard version={data} onSaved={onStocks} />
+        <ConcentrationCard version={data} saved={stocksVersion} />
+      </div>
     </>
   );
 }

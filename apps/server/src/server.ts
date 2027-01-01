@@ -37,7 +37,7 @@ import {
   saveDueDay,
   saveTypedBalance,
   UpcomingError,
-  followFii, FiiError, loadFiis, refreshFiis, followStock, StockError, loadStocks, refreshStocks,
+  followFii, FiiError, loadFiis, refreshFiis, followStock, StockError, loadStocks, refreshStocks, loadPayers, loadUsStocks, refreshUsStocks, setCik, setPayer,
   loadRates,
   loadReconciliation,
   loadReturns,
@@ -489,6 +489,38 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         } catch {
           return send(res, 502, { error: "não consegui ler os dados da B3 e da CVM; os que já estavam gravados continuam valendo" });
         }
+      }
+      if (req.method === "GET" && req.url === "/stocks/us") return send(res, 200, loadUsStocks(db));
+      if (req.method === "GET" && req.url === "/stocks/payers") return send(res, 200, loadPayers(db));
+      if (req.method === "POST" && req.url === "/stocks/us") {
+        const { ticker, cik } = (await readJson(req)) as { ticker?: unknown; cik?: unknown };
+        if (typeof ticker !== "string" || typeof cik !== "string") return send(res, 400, { error: "ticker e cik são obrigatórios" });
+        try {
+          setCik(db, ticker, cik.trim());
+        } catch (e) {
+          if (e instanceof StockError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadUsStocks(db));
+      }
+      if (req.method === "POST" && req.url === "/stocks/payers") {
+        const { company, pays } = (await readJson(req)) as { company?: unknown; pays?: unknown };
+        if (typeof company !== "string" || typeof pays !== "boolean") return send(res, 400, { error: "company e pays são obrigatórios" });
+        try {
+          setPayer(db, company, pays);
+        } catch (e) {
+          if (e instanceof StockError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadPayers(db));
+      }
+      if (req.method === "POST" && req.url === "/stocks/us/refresh") {
+        try {
+          await refreshUsStocks(db);
+        } catch {
+          return send(res, 502, { error: "não consegui ler os dados da SEC; os que já estavam gravados continuam valendo" });
+        }
+        return send(res, 200, loadUsStocks(db));
       }
       if (req.method === "POST" && req.url === "/rates/refresh") {
         try {
