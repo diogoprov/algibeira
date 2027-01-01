@@ -19,14 +19,15 @@ type Draft = { cases: Record<CaseName, Record<keyof CasePlan, string>>; policies
 const EMPTY_POLICY = { name: "", amount: "", until: "", disability: false, death: true };
 const TITLE = "E se a renda parar";
 
+// Valor guardado ⇄ texto do campo. Vazio = não informado.
+export const money = (v: string | null) => (v === null ? "" : Number(v) === 0 ? "0" : typedBRL(v));
 const show = (p: ProtectionPlan): Draft => {
-  const money = (v: string | null) => (v === null ? "" : Number(v) === 0 ? "0" : typedBRL(v));
   const fields = (c: CasePlan) => ({ spending: money(c.spending), length: String(c.length ?? ""), benefit: money(c.benefit), benefitLength: String(c.benefitLength ?? ""), income: money(c.income), once: money(c.once) });
   return { ...p, cases: { job: fields(p.cases.job), disability: fields(p.cases.disability), death: fields(p.cases.death) } };
 };
 // Texto que não dá para ler segue como está, ou vira um número que a regra recusa: ela explica o erro.
-const amount = (t: string) => (t.trim() === "" ? null : (typed(t) ?? (/^0+(,0+)?$/.test(t.trim()) ? "0" : t)));
-const whole = (t: string) => (t.trim() === "" ? null : /^\d{1,3}$/.test(t.trim()) ? Number(t) : 0);
+export const amount = (t: string) => (t.trim() === "" ? null : (typed(t) ?? (/^0+(,0+)?$/.test(t.trim()) ? "0" : t)));
+export const whole = (t: string) => (t.trim() === "" ? null : /^\d{1,3}$/.test(t.trim()) ? Number(t) : 0);
 const planOf = (d: Draft): ProtectionPlan => {
   const fields = (c: Draft["cases"][CaseName]): CasePlan => ({ spending: amount(c.spending), length: whole(c.length), benefit: amount(c.benefit), benefitLength: whole(c.benefitLength), income: amount(c.income), once: amount(c.once) });
   return { ...d, cases: { job: fields(d.cases.job), disability: fields(d.cases.disability), death: fields(d.cases.death) } };

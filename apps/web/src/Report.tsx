@@ -11,6 +11,7 @@ import { annualReport, type CategoryTotal, taxSummary } from "./annualReport";
 import type { View } from "./menu";
 import { MonthSelect } from "./MonthSelect";
 import { StatementTable } from "./MonthStatement";
+import { TaxReturnCard } from "./TaxReturnCard";
 import { ALERT_FACTOR, expenseAlerts, lastBalanceMonth, type MonthSummary, monthStatement, yearSummary } from "./summary";
 import { NetWorthCard, read } from "./WealthCards";
 
@@ -223,7 +224,7 @@ function Tax({ data }: { data: BudgetResponse }) {
           <tbody>
             <tr><th scope="row">Médicos, dentista e plano, menos reembolsos</th><td className="num">{formatBRL(t.health)}</td><td>Junte os recibos. Remédio de farmácia e óculos não entram.</td></tr>
             <tr><th scope="row">Escola</th><td className="num">{formatBRL(t.education)}</td><td>Há limite por pessoa: R$ 3.561,50 na declaração de 2026. Confira o de {year + 1}.</td></tr>
-            <tr><th scope="row">Previdência</th><td className="num">—</td><td>Use o informe do INSS, do fundo de pensão ou do PGBL. O desconto em folha não passa pelo app.</td></tr>
+            <tr><th scope="row">Previdência</th><td className="num">—</td><td>Use o informe do INSS, do fundo de pensão ou do PGBL. O desconto em folha não passa pelo app: digite em Simplificada ou completa, abaixo.</td></tr>
           </tbody>
         </table>
         <p className="card-sub">Para ver cada pagamento, filtre a categoria em Lançamentos.</p>
@@ -288,7 +289,7 @@ export function Report({ view, data, expected, month, onMonth, onGo }: { view: V
       </div>
       {view === "ano" && <Annual data={expected} onMonth={(m) => { onMonth(m); onGo("mes"); }} />}
       {view === "mes" && <StatementTable st={monthStatement(expected, month)} month={month} year={year} />}
-      {view === "ir" && <Tax data={data} />}
+      {view === "ir" && <><Tax data={data} /><TaxReturnCard key={year} data={expected} /></>}
     </>
   );
 }
