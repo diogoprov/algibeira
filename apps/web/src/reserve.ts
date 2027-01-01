@@ -58,7 +58,7 @@ export function monthlySpending(years: readonly BudgetResponse[], current: strin
     const v = [...values].sort((a, b) => a.comparedTo(b));
     return v[Math.floor((v.length - 1) / 2)]!.plus(v[Math.floor(v.length / 2)]!).div(2);
   };
-  return { total: median(months.map((m) => Decimal.max(0, m.total.minus(less(m.key))))), fixed: median(months.map((m) => m.fixed)), months: months.map((m) => m.key) };
+  return { total: median(months.map((m) => m.total.minus(less(m.key)))), fixed: median(months.map((m) => m.fixed)), months: months.map((m) => m.key) };
 }
 
 export interface ReserveStatus {

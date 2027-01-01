@@ -530,7 +530,7 @@ describe("Investimentos", () => {
   it("riscos e proteção: calcula na hora, avisa do seguro que vence antes e só grava no botão", async () => {
     await open("#riscos/2026");
     // Mês típico de 2.600, com 300 de parcelas. 12 × 2.600 na perda da renda.
-    const box = await card("E se a renda parar", "31.200,00", "faltam 31.200,00", "informe por quantos anos", "Benefício públiconão informado——", "Perda da renda: benefício público, outras rendas e reserva de emergência.");
+    const box = await card("E se a renda parar", "31.200,00", "faltam 31.200,00", "informe por quantos anos", "Benefício públiconão informadonão informadonão informado", "Na invalidez e na morte, a dívida inteira sai do patrimônio", "Perda da renda: benefício público, outras rendas e reserva de emergência.");
     const before = everything();
     const death = within(box).getByRole("group", { name: "Morte" });
     expect(within(death).getByLabelText<HTMLInputElement>("Gasto por mês (R$)").placeholder).toBe("usa 2.300,00");
@@ -542,6 +542,10 @@ describe("Investimentos", () => {
     for (const [label, value] of [["Nome do seguro", "Seguro Teste"], ["Quanto ele paga (R$)", "50.000,00"], ["Vence em (mês/ano)", "5/2030"]] as const) type(label, value, box);
     press(box, "Acrescentar seguro");
     await card("E se a renda parar", "− 50.000,00", "faltam 145.800,00", "Morte: Seguro Teste vence antes do fim dos 10 anos.");
+    press(box, "Alterar Seguro Teste");
+    type("Vence em (mês/ano)", "", box);
+    press(box, "Trocar seguro");
+    expect(box.textContent).toContain("Morte: sem a data de vencimento de Seguro Teste, a conta supõe que vale o período todo.");
     fireEvent.click(within(box).getByLabelText(/^Carro Teste/));
     await card("E se a renda parar", "− 62.000,00", "faltam 105.800,00");
     type("Gasto por mês (R$)", "abc", death);
@@ -551,11 +555,17 @@ describe("Investimentos", () => {
     type("Gasto por mês (R$)", "1.000,00", death);
     expect(everything()).toBe(before);
     press(box, "Gravar riscos e proteção");
+    type("Despesas de uma vez só (R$)", "5,00", death); // digitado enquanto grava: fica, e falta gravar
+    await waitFor(() => expect(within(box).getByRole<HTMLButtonElement>("button", { name: "Gravar riscos e proteção" }).disabled).toBe(false), WAIT);
+    expect(within(death).getByLabelText<HTMLInputElement>("Despesas de uma vez só (R$)").value).toBe("5,00");
+    expect(box.textContent).toContain("Há mudanças ainda não gravadas.");
+    type("Despesas de uma vez só (R$)", "", death);
+    press(box, "Gravar riscos e proteção");
     await card("E se a renda parar", "Riscos e proteção gravados.", "sobram 50.200,00"); // 120.000 − 60.000 − 62.000 + 1.800 − 50.000
     cleanup();
     db.prepare("DELETE FROM asset_value").run();
     await open("#riscos/2026");
-    const again = await card("E se a renda parar", "Marcado antes, mas não está mais nos seus dados e não conta: Carro Teste.");
+    const again = await card("E se a renda parar", "Marcado antes, mas não está mais nos seus dados e não conta: Carro Teste. Ao gravar, sai da lista.");
     press(again, "Alterar Seguro Teste");
     fireEvent.click(within(again).getByLabelText("Cobre invalidez"));
     type("Vence em (mês/ano)", "11/2026", again);
@@ -581,6 +591,12 @@ describe("Investimentos", () => {
     const box = await card("E se a renda parar", "faltam 57.000,00", "faltam 23.750,00", "rendendo 5% ao ano acima da inflação", "Sem resgate hoje");
     fireEvent.click(within(box).getByLabelText(/^Conta Teste/));
     await card("E se a renda parar", "faltam 35.000,00");
+    press(box, "Gravar riscos e proteção");
+    await card("E se a renda parar", "Riscos e proteção gravados.");
+    db.prepare("UPDATE category SET locked = 0 WHERE name = 'Conta Teste'").run(); // destravada, entra sem precisar marcar
+    cleanup();
+    await open("#riscos/2026");
+    expect((await card("E se a renda parar", "faltam 35.000,00")).textContent).not.toContain("não está mais nos seus dados");
   });
 
   it("ciclo financeiro de vida: mudanças mudam o gráfico na hora e só gravam no botão", async () => {

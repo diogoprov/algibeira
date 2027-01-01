@@ -16,6 +16,9 @@ it("despesa: mediana dos seis últimos meses fechados e realizados, atravessando
   expect(s.months).toEqual(["2098-09", "2098-10", "2098-11", "2098-12", "2099-01", "2099-03"]); // fevereiro tem projetado; abril está aberto
   expect([s.total.toString(), s.fixed.toString()]).toEqual(["105", "100"]); // 90, 100, 110, 120, 700 e 100; a compra grande de janeiro não pesa
   expect(monthlySpending([year(2099, [cell(1, "Energia", "10"), cell(2, "Energia", "20"), cell(3, "Energia", "90")])], "2099-04")!.total.toString()).toBe("20");
+  const refund = [year(2099, [cell(1, "Energia", "-500"), cell(2, "Energia", "1000")])]; // num mês, voltou mais do que saiu
+  expect(monthlySpending(refund, "2099-04")!.total.toString()).toBe("250");
+  expect(monthlySpending(refund, "2099-04", (m) => new Decimal(m === "2099-02" ? 400 : 0))!.total.toString()).toBe("50"); // (600 − 500) ÷ 2
   expect(monthlySpending([year(2099, [])], "2099-04")).toBeNull();
 });
 

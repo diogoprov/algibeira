@@ -37,7 +37,7 @@ describe("riscos e proteção", () => {
     const policy = { name: "Seguro Teste", amount: "30000", covers: ["death" as const], until: "2030-01" };
     const view = of(withDeath({ policies: [policy, { ...policy, name: "Vencido", until: "2026-11" }, { ...policy, name: "Longo", amount: "1000", until: "2031-12" }, { ...policy, name: "Sem data", amount: "500", until: null }] }));
     expect([text(view.death!.result!.insurance), text(view.death!.result!.missing), view.death!.endsEarly, view.death!.undated]).toEqual(["31500.00", "48500.00", ["Seguro Teste"], ["Sem data"]]);
-    expect([text(view.disability!.result!.insurance), view.disability!.endsEarly]).toEqual(["0.00", []]);
+    expect([text(view.disability!.result!.insurance), view.disability!.endsEarly, view.disability!.unknown]).toEqual(["0.00", [], ["benefício público", "outras rendas"]]); // informou seguros, e nenhum cobre este caso
   });
 
   it("com rendimento, mostra também quanto falta com ele", () => {

@@ -37,7 +37,7 @@ export interface CaseView {
   fields: string[]; // o que falta para calcular
   unknown: string[]; // não informado: fica fora da conta
   endsEarly: string[]; // seguros que vencem antes do fim do período
-  undated: string[];
+  undated: string[]; // seguros sem data: contam, mas podem já ter vencido
   result: CaseResult | null;
 }
 
@@ -82,7 +82,7 @@ export function protectionView(plan: ProtectionPlan, known: KnownForProtection):
       fields: [...(spending === null ? ["o gasto por mês"] : []), ...(months === null ? ["por quantos anos"] : [])],
       unknown: [
         ...(c.benefit === null ? ["benefício público"] : []), ...(c.income === null ? ["outras rendas"] : []),
-        ...(job && known.reserve === null ? ["reserva de emergência"] : []), ...(!job && policies.length === 0 ? ["seguro"] : []),
+        ...(job && known.reserve === null ? ["reserva de emergência"] : []), ...(!job && plan.policies.length === 0 ? ["seguro"] : []),
       ],
       endsEarly: policies.filter((p) => months !== null && p.until !== null && p.until < addMonths(month, months)).map((p) => p.name),
       undated: policies.filter((p) => p.until === null).map((p) => p.name),
