@@ -2,13 +2,13 @@ import { type FormEvent, Fragment, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
 import { level, SHARE, type StockData } from "@finapp/core";
 import { send, useSave } from "./api";
+import type { StockRow } from "./concentration";
 import { LoadError } from "./connection";
 import { comma, formatBRL, list } from "./format";
 import { read } from "./WealthCards";
 
-type StockRow = { ticker: string; held: boolean; data: StockData | null };
-const value = (v: string | null, unit = "") => (v === null ? "—" : `${comma(v)}${unit}`);
-const day = (d: string) => d.split("-").reverse().join("/");
+export const value = (v: string | null, unit = "") => (v === null ? "—" : `${comma(v)}${unit}`);
+export const day = (d: string) => d.split("-").reverse().join("/");
 
 const PRICE = { more: "custa mais", same: "custa parecido", less: "custa menos" };
 const PROFIT = { more: "lucra mais", same: "lucra parecido", less: "lucra menos" };
@@ -26,19 +26,19 @@ const ISSUE = {
   old: "O último balanço na CVM tem mais de oito meses.",
   shares: "O número de ações do balanço falta ou não bate com o capital registrado na CVM, como depois de uma recompra ou de um desdobramento. Sem ele, não dá para calcular P/VP, P/L e os dividendos sobre o preço.",
 };
-function notes(d: StockData): string[] {
-  const result: string[] = d.issue === null ? [] : [ISSUE[d.issue]];
+export function notes(d: StockData, issues = ISSUE, noDividends = "Os dividendos ficam sem dado: o balanço não os traz completos, ou nenhum outro demonstrativo confirma o valor."): string[] {
+  const result: string[] = d.issue === null ? [] : [issues[d.issue]];
   if (d.profit !== null && new Decimal(d.profit).lte(0)) result.push("Prejuízo em 12 meses: não há P/L.");
   if (d.dividends === undefined) result.push("Clique em “Atualizar da B3 e da CVM” para buscar os dividendos.");
   else if (d.dividends === null) {
-    if (d.equity !== null) result.push("Os dividendos ficam sem dado: o balanço não os traz completos, ou nenhum outro demonstrativo confirma o valor.");
+    if (d.equity !== null) result.push(noDividends);
   } else if (d.profit !== null && new Decimal(d.dividends).gt(Decimal.max(d.profit, 0))) result.push(new Decimal(d.profit).gt(0) ? "Distribuiu mais do que lucrou em 12 meses." : "Mesmo assim, distribuiu dividendos.");
   if (d.equity !== null && new Decimal(d.equity).lte(0)) result.push("Patrimônio negativo: deve mais do que tem. Não há P/VP nem lucro sobre o patrimônio.");
   return result;
 }
 
 // Ações brasileiras comparadas com as do mesmo setor. Mostra a conta; não recomenda.
-export function StockCard({ version }: { version: unknown }) {
+export function StockCard({ version, onSaved }: { version: unknown; onSaved: () => void }) {
   const [rows, setRows] = useState<StockRow[] | null>(null);
   const [ticker, setTicker] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
@@ -55,6 +55,7 @@ export function StockCard({ version }: { version: unknown }) {
     const r = (await send("/stocks/refresh")) as { rows: StockRow[]; missing: string[] };
     setRows(r.rows);
     setMissing(r.missing);
+    onSaved();
   });
   if (rows === null) return error ? <LoadError>{error}</LoadError> : null;
 
@@ -63,8 +64,8 @@ export function StockCard({ version }: { version: unknown }) {
   const dates = [...new Set(stocks.flatMap((r) => r.data?.priceDate ?? []))].sort();
   return (
     <section className="card">
-      <h2>Preço, lucro e dividendos das ações</h2>
-      <p className="card-sub">Compara cada empresa com as do mesmo setor: quanto custa sobre o patrimônio e sobre o lucro, quanto lucra com o que tem e quanto distribui. Só ações brasileiras.</p>
+      <h2>Ações brasileiras</h2>
+      <p className="card-sub">Compara cada empresa com as do mesmo setor: quanto custa sobre o patrimônio e sobre o lucro, quanto lucra com o que tem e quanto distribui.</p>
       {stocks.length > 0 && (
         <div className="scroll-x fii-table">
           <table className="mini">

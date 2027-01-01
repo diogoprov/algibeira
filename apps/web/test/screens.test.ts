@@ -92,7 +92,7 @@ describe("cada tela abre com os valores certos", () => {
 
   it("Ações: os três números ao lado do setor", async () => {
     await open("#acoes/2026");
-    await card("Preço, lucro e dividendos das ações", "TEST3 na carteira20,002,00setor 1,0010,00setor 10,2020,0%setor 9,0%5,0%50%30/09/2026",
+    await card("Ações brasileiras", "TEST3 na carteira20,002,00setor 1,0010,00setor 10,2020,0%setor 9,0%5,0%50%30/09/2026",
       "Setor na CVM: Setor Teste, ao lado de outras 8 empresas. Contra a do meio, custa mais sobre o patrimônio, custa parecido sobre o lucro e lucra mais sobre o patrimônio.");
   });
 
