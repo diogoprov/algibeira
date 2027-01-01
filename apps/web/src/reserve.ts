@@ -39,7 +39,8 @@ export interface MonthlySpending {
 const WINDOW = 6;
 
 // Mês típico: a mediana dos últimos seis meses fechados (antes de `current`, AAAA-MM) com despesa toda realizada. null = nenhum.
-export function monthlySpending(years: readonly BudgetResponse[], current: string): MonthlySpending | null {
+// `less`: o que tirar do total de cada mês antes da mediana.
+export function monthlySpending(years: readonly BudgetResponse[], current: string, less: (month: string) => Decimal = () => new Decimal(0)): MonthlySpending | null {
   const months = years
     .flatMap((data) => {
       const cat = new Map(data.categories.map((c) => [c.id, c]));
@@ -57,7 +58,7 @@ export function monthlySpending(years: readonly BudgetResponse[], current: strin
     const v = [...values].sort((a, b) => a.comparedTo(b));
     return v[Math.floor((v.length - 1) / 2)]!.plus(v[Math.floor(v.length / 2)]!).div(2);
   };
-  return { total: median(months.map((m) => m.total)), fixed: median(months.map((m) => m.fixed)), months: months.map((m) => m.key) };
+  return { total: median(months.map((m) => m.total.minus(less(m.key)))), fixed: median(months.map((m) => m.fixed)), months: months.map((m) => m.key) };
 }
 
 export interface ReserveStatus {

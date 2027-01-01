@@ -6,7 +6,7 @@ export const MENU = [
   { group: "Entrada de dados", icon: "importar", screens: { importar: "Importar", extratos: "Conferir extratos" } },
   { group: "Planejar", icon: "planejar", screens: { projecao: "Projeção", metas: "Metas e cortes", esperados: "Renda e gastos esperados" } },
   { group: "Investimentos", icon: "investimentos", screens: { carteira: "Carteira", rentabilidade: "Rentabilidade", liquidez: "Liquidez e reserva", fundos: "Fundos imobiliários", acoes: "Ações" } },
-  { group: "Vida", icon: "vida", screens: { aposentadoria: "Aposentadoria", objetivos: "Objetivos", ciclo: "Ciclo de vida" } },
+  { group: "Vida", icon: "vida", screens: { aposentadoria: "Aposentadoria", objetivos: "Objetivos", ciclo: "Ciclo de vida", riscos: "Riscos e proteção" } },
   { group: "Patrimônio", icon: "dividas", screens: { dividas: "Dívidas", bens: "Bens" } },
   { group: "Relatórios", icon: "relatorio", screens: { ano: "Ano", mes: "Mês", ir: "Imposto de Renda" } },
   { group: "Ajustes", icon: "ajustes", screens: { contas: "Contas", categorias: "Categorias", aparencia: "Aparência" } },

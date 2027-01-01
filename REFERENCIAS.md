@@ -12,6 +12,7 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 | Quanto dá para retirar, quanto guardar | A conta é exata para rendimento constante; o rendimento real varia, e isso muda o resultado |
 | Até que idade vive | Boa base: usa a geração da pessoa, e não a média do ano |
 | Reserva de emergência | A ideia tem apoio; o número certo de meses, não |
+| Se a renda parar | A necessidade da conta tem apoio; o resultado pode ser baixo demais |
 | Metas, velocímetros e lembretes | Apoio de experimentos, com efeito que varia |
 | Objetivos com valor e prazo | Apoio, com resultados contrários |
 | Amortizar ou investir | Apoio direto |
@@ -59,6 +60,16 @@ Como foi feito: busca em 30/12/2026 no Consensus, OpenAlex, Scholar Gateway, Pub
 **Apoia:** quem tem reserva passa menos aperto ([Gjertson 2016](https://doi.org/10.1007/s10834-014-9434-z)), e muitas famílias não conseguiriam cobrir um imprevisto ([Lusardi, Schneider e Tufano 2011](https://doi.org/10.1353/eca.2011.0002)).
 
 **Limita:** a regra de 3 a 6 meses é conselho de planejadores, que mais da metade das famílias dos Estados Unidos não cumpre ([Bhutta, Blair e Dettling 2021](https://doi.org/10.17016/feds.2021.076)). Ela se apoia em parte no tempo para achar outro emprego ([Collins 2015](https://doi.org/10.1057/9781137482372_1)). Para famílias de baixa renda, um valor bem menor, perto de um mês de renda, já apareceu ligado a menos aperto ([Sabat e Gallagher 2019](https://doi.org/10.2139/ssrn.3455696), preprint).
+
+## Se a renda parar
+
+**O app faz:** em três casos (perda da renda, invalidez e morte), soma o gasto do período e as despesas de uma vez só e desconta o benefício público, as outras rendas, o patrimônio sem as dívidas e os seguros que você informar. Cada entrada paga só o gasto do mês em que chega. É a conta conhecida como análise de necessidades (*needs analysis*).
+
+**Apoia:** nos Estados Unidos, ter seguro de vida quase não se relacionava com a vulnerabilidade financeira da família ([Bernheim et al. 2003](https://doi.org/10.1093/ei/cbg026)), e de 25 a 30% das esposas de meia-idade tinham proteção insuficiente ([Auerbach e Kotlikoff 1991](https://doi.org/10.1016/1042-9573%2891%2990008-n)). Fazer a conta mostra isso caso a caso. A invalidez merece um caso próprio: dez anos depois de uma invalidez crônica e grave, a renda do trabalho de chefes de família homens caía em média 79% ([Meyer e Mok 2013](https://doi.org/10.3386/w18869), preprint).
+
+**Limita:** somar necessidades pode dar menos do que o preciso, porque o padrão de vida da família muda com o tempo ([Hashim e Service 2013](https://doi.org/10.1088/1742-6596/423/1/012058)). Os estudos são de outros países e de outras épocas; não achamos um que teste esta conta no Brasil. De todos, lemos o resumo, e não o texto completo.
+
+**Escolhas nossas:** 12 meses na perda da renda; na invalidez, até a idade de parar de trabalhar; na morte, nenhuma sugestão. Sem rendimento na perda da renda, porque o prazo é curto. O gasto sugerido na invalidez e na morte não traz as parcelas pagas das dívidas em aberto, tiradas de cada mês antes de achar o mês típico, porque a dívida inteira já sai do patrimônio.
 
 ## Orçamento, metas, velocímetros e lembretes
 
@@ -176,9 +187,11 @@ Lemos os resumos, em 01/01/2027.
 - Anarkulova A, Cederburg S, O’Doherty MS, Sias R (2025). The safe withdrawal rate: evidence from a broad sample of developed markets. *Journal of Pension Economics and Finance* 24(3): 464-500. [10.1017/s1474747225000010](https://doi.org/10.1017/s1474747225000010)
 - Anderson R, Beracha E, Propper S (2022). The Effect of Interest Rates on REITs Valuation and Future Returns. *The Journal of Investing* 31(5): 87-104. [10.3905/joi.2022.1.222](https://doi.org/10.3905/joi.2022.1.222)
 - Anderson R, Springer T (2003). REIT Selection and Portfolio Construction: Using Operating Efficiency as an Indicator of Performance. *Journal of Real Estate Portfolio Management* 9(1): 17-28. [10.1080/10835547.2003.12089672](https://doi.org/10.1080/10835547.2003.12089672)
+- Auerbach AJ, Kotlikoff LJ (1991). The adequacy of life insurance purchases. *Journal of Financial Intermediation* 1(3): 215-241. [10.1016/1042-9573(91)90008-n](https://doi.org/10.1016/1042-9573%2891%2990008-n)
 - Becker TA, Shabani R (2010). Outstanding Debt and the Household Portfolio. *Review of Financial Studies* 23(7): 2900-2934. [10.1093/rfs/hhq023](https://doi.org/10.1093/rfs/hhq023)
 - Bengen WP (1994). Determining Withdrawal Rates Using Historical Data. *Journal of Financial Planning*. Sem DOI; reimpressão de 2004 no site da FPA.
 - Benartzi S, Thaler RH, Utkus SP, Sunstein CR (2007). The Law and Economics of Company Stock in 401(k) Plans. *The Journal of Law and Economics* 50(1): 45-79. [10.1086/508312](https://doi.org/10.1086/508312)
+- Bernheim BD, Carman KG, Gokhale J, Kotlikoff LJ (2003). Are Life Insurance Holdings Related to Financial Vulnerabilities? *Economic Inquiry* 41(4): 531-554. [10.1093/ei/cbg026](https://doi.org/10.1093/ei/cbg026)
 - Bessembinder H (2018). Do stocks outperform Treasury bills? *Journal of Financial Economics* 129(3): 440-457. [10.1016/j.jfineco.2018.06.004](https://doi.org/10.1016/j.jfineco.2018.06.004)
 - Bhutta N, Blair J, Dettling L (2021). The Smart Money is in Cash? Financial Literacy and Liquid Savings Among U.S. Families. *Finance and Economics Discussion Series* 2021-076. [10.17016/feds.2021.076](https://doi.org/10.17016/feds.2021.076)
 - Browning M, Crossley TF (2001). The Life-Cycle Model of Consumption and Saving. *Journal of Economic Perspectives* 15(3): 3-22. [10.1257/jep.15.3.3](https://doi.org/10.1257/jep.15.3.3)
@@ -203,6 +216,7 @@ Lemos os resumos, em 01/01/2027.
 - Greenhalgh LH, Campani CH (2023). Dividend-yield variation as an asset selection criterion in momentum strategies of Brazilian real estate investment trusts. *Revista Contabilidade & Finanças* 34(91). [10.1590/1808-057x20221667.en](https://doi.org/10.1590/1808-057x20221667.en)
 - Harkin B, Webb TL, Chang BPI, Prestwich A, Conner M, Kellar I et al. (2016). Does monitoring goal progress promote goal attainment? A meta-analysis of the experimental evidence. *Psychological Bulletin* 142(2): 198-229. [10.1037/bul0000025](https://doi.org/10.1037/bul0000025)
 - Harris O, Ngo T, Susnjara J (2020). Implications of Unsustainable Dividends. *The Journal of Financial Research* 43(1): 185-225. [10.1111/jfir.12204](https://doi.org/10.1111/jfir.12204)
+- Hashim H, Service D (2013). Modelling the life insurance needs using the human life value revision method. *Journal of Physics: Conference Series* 423: 012058. [10.1088/1742-6596/423/1/012058](https://doi.org/10.1088/1742-6596/423/1/012058)
 - Heath C, Soll JB (1996). Mental Budgeting and Consumer Decisions. *Journal of Consumer Research* 23(1): 40. [10.1086/209465](https://doi.org/10.1086/209465)
 - Hyndman RJ, Athanasopoulos G (2018). *Forecasting: Principles and Practice*. OTexts.
 - Ibbotson RG, Kaplan PD (2000). Does Asset Allocation Policy Explain 40, 90, or 100 Percent of Performance? *Financial Analysts Journal* 56(1): 26-33. [10.2469/faj.v56.n1.2327](https://doi.org/10.2469/faj.v56.n1.2327)
@@ -220,6 +234,7 @@ Lemos os resumos, em 01/01/2027.
 - McKenzie D, Mohpal A, Yang D (2021). Aspirations and Financial Decisions: Experimental Evidence from the Philippines. *NBER Working Paper*. [10.3386/w28607](https://doi.org/10.3386/w28607)
 - McLean RD, Pontiff J (2016). Does Academic Research Destroy Stock Return Predictability? *The Journal of Finance* 71(1): 5-32. [10.1111/jofi.12365](https://doi.org/10.1111/jofi.12365)
 - Meng C, Pfau WD (2011). Safe withdrawal rates from retirement savings for residents of emerging market countries. *MPRA*, preprint 31080.
+- Meyer BD, Mok WKC (2013). Disability, Earnings, Income and Consumption. *NBER Working Paper* 18869. [10.3386/w18869](https://doi.org/10.3386/w18869)
 - Modigliani F (1986). Life Cycle, Individual Thrift, and the Wealth of Nations. *Science* 234(4777): 704-712. [10.1126/science.234.4777.704](https://doi.org/10.1126/science.234.4777.704)
 - Oliveira FN, Paula EL (2008). Determinando o grau ótimo de diversificação para investidores usuários de home brokers. *Brazilian Review of Finance* 6(3): 439-463. [10.12660/rbfin.v6n3.2008.1347](https://doi.org/10.12660/rbfin.v6n3.2008.1347)
 - Pereira L, Perlin MS (2023). Qual é a taxa de retirada sustentável para o Brasil? *Brazilian Review of Finance* 21(3): 37-72. [10.12660/rbfin.v21n3.2023.89040](https://doi.org/10.12660/rbfin.v21n3.2023.89040)

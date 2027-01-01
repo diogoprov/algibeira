@@ -17,6 +17,7 @@ import { groupOf, OLD_VIEWS, SCREENS, titleOf, type View, VIEWS } from "./menu";
 import { MonthSelect } from "./MonthSelect";
 import { Plan } from "./Plan";
 import { Report } from "./Report";
+import { ProtectionCard } from "./ProtectionCard";
 import { RetirementCard } from "./RetirementCard";
 import { Statements } from "./Statements";
 import { defaultMonth, monthSummaries } from "./summary";
@@ -33,7 +34,7 @@ const HOME: Address<View> = { view: "inicio", year: THIS_YEAR, month: null };
 const here = () => fromHash(location.hash, VIEWS, HOME, LAST_YEAR, OLD_VIEWS);
 // Telas que só abrem com os dados do ano. As de um ano só também têm os botões para trocá-lo.
 const BY_YEAR: View[] = ["planilha", "carteira", "rentabilidade", "ano", "mes", "ir"];
-const NEEDS_DATA: View[] = [...BY_YEAR, "inicio", "liquidez", "fundos", "acoes", "aposentadoria", "objetivos", "ciclo"];
+const NEEDS_DATA: View[] = [...BY_YEAR, "inicio", "liquidez", "fundos", "acoes", "aposentadoria", "objetivos", "ciclo", "riscos"];
 
 tellWindow(); // ao recarregar, a janela esquece os nomes da página anterior
 window.addEventListener("beforeunload", (e) => {
@@ -241,6 +242,7 @@ export function App() {
       {view === "inicio" && data && <Home year={year} month={month} data={data.expected} onMonth={setPicked} onGo={follow} firstUse={year === THIS_YEAR && firstYear === THIS_YEAR} />}
       {group === "Investimentos" && data && <Investments view={view} year={year} data={data.expected} onRates={refresh} onGo={follow} />}
       {group === "Vida" && data && <RetirementCard view={view} version={data} onGo={follow} />}
+      {group === "Vida" && data && <ProtectionCard shown={view === "riscos"} version={data} onGo={follow} />}
       {group === "Relatórios" && data && <Report view={view} data={data.grid} expected={data.expected} month={month} onMonth={setPicked} onGo={follow} />}
       {view === "planilha" && data && sections.length === 0 && (
         <Empty title={`Nada em ${year} ainda`} actions={[["Importar", () => go("importar")]]}>

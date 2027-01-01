@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type RetirementPlan, reviewSpending, similarServices, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
+import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -30,7 +30,7 @@ import {
   loadDebts,
   loadPositions,
   firstYear,
-  type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadRetirement, RetirementError, saveRetirement, loadGoals, loadInflation, saveGoals, type SpendingGoal,
+  loadProtection, ProtectionError, saveProtection, type Allocation, AllocationError, GoalError, loadAllocation, saveAllocation, LiquidityError, type LiquidityTerm, loadLiquidity, saveLiquidity, loadReserve, type ReserveSource, ReserveError, saveReserve, loadRetirement, RetirementError, saveRetirement, loadGoals, loadInflation, saveGoals, type SpendingGoal,
   loadRules,
   loadUpcoming,
   openInvoices,
@@ -412,6 +412,27 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           throw e;
         }
         return send(res, 200, loadRetirement(db));
+      }
+      if (req.method === "GET" && req.url === "/protection") return send(res, 200, loadProtection(db));
+      // Riscos e proteção: troca tudo o que foi digitado e devolve o que ficou.
+      if (req.method === "POST" && req.url === "/protection") {
+        const { cases, policies, assets, locked } = (await readJson(req)) as Record<string, unknown>;
+        const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+        const text = (v: unknown) => v === null || typeof v === "string";
+        const number = (v: unknown) => v === null || typeof v === "number";
+        const texts = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string");
+        const isCase = (v: unknown) => record(v) && Object.keys(v).length === 6 && [v.spending, v.benefit, v.income, v.once].every(text) && [v.length, v.benefitLength].every(number);
+        const isPolicy = (v: unknown) => record(v) && Object.keys(v).length === 4 && typeof v.name === "string" && typeof v.amount === "string" && texts(v.covers) && text(v.until);
+        if (!record(cases) || Object.keys(cases).length !== CASES.length || !CASES.every((c) => isCase(cases[c])) || !Array.isArray(policies) || !policies.every(isPolicy) || !texts(assets) || !texts(locked)) {
+          return send(res, 400, { error: "Faltou parte dos dados de riscos e proteção." });
+        }
+        try {
+          saveProtection(db, { cases, policies, assets, locked } as ProtectionPlan);
+        } catch (e) {
+          if (e instanceof ProtectionError) return send(res, 400, { error: e.message });
+          throw e;
+        }
+        return send(res, 200, loadProtection(db));
       }
       if (req.method === "GET" && req.url === "/allocation") return send(res, 200, loadAllocation(db));
       // Classes dos ativos e metas por classe: troca tudo e devolve o que ficou.

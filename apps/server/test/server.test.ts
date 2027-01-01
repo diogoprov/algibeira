@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { findCategory, money } from "@finapp/core";
+import { findCategory, money, NO_PROTECTION } from "@finapp/core";
 import { openStore } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
 import { type BackupPlace, createApp, listen } from "../src/server.js";
@@ -156,6 +156,18 @@ describe("servidor local", () => {
     }
     expect((await call("127.0.0.1", "POST", "/retirement", { ...plan, untilAge: 50 }, APP)).json).toEqual({ error: "O dinheiro precisa durar até uma idade maior que a de parar." });
     expect((await call("127.0.0.1", "GET", "/retirement")).json).toEqual(plan);
+  });
+
+  it("riscos e proteção: guarda o que foi digitado, explica o erro e exige o cabeçalho do app", async () => {
+    const one = { spending: "1000", length: 10, benefit: null, benefitLength: null, income: null, once: null };
+    const plan = { cases: { job: one, disability: one, death: one }, policies: [{ name: "Seguro Teste", amount: "1000", covers: ["death"], until: null }], assets: [], locked: [] };
+    expect((await call("127.0.0.1", "POST", "/protection", plan)).status).toBe(403);
+    expect(await call("127.0.0.1", "POST", "/protection", plan, APP)).toEqual({ status: 200, json: plan });
+    for (const bad of [{}, { ...plan, cases: { job: one, disability: one } }, { ...plan, cases: { ...plan.cases, death: { ...one, length: "10" } } }, { ...plan, cases: { ...plan.cases, death: { ...one, spending: 1 } } }, { ...plan, cases: { ...plan.cases, death: [] } }, { ...plan, policies: [{ name: "A" }] }, { ...plan, policies: [null] }, { ...plan, policies: {} }, { ...plan, assets: [1] }, { ...plan, locked: undefined }]) {
+      expect(await call("127.0.0.1", "POST", "/protection", bad, APP)).toEqual({ status: 400, json: { error: "Faltou parte dos dados de riscos e proteção." } });
+    }
+    expect((await call("127.0.0.1", "POST", "/protection", { ...plan, assets: ["A", "A"] }, APP)).json).toEqual({ error: "Confira o que entra no patrimônio." });
+    expect((await call("127.0.0.1", "GET", "/protection")).json).toEqual(plan);
   });
 
   it("dívidas e bens: cria, paga, cota e apaga; explica o erro; exige o cabeçalho do app", async () => {
@@ -575,7 +587,7 @@ describe("pedidos que dão errado", () => {
         ["/transactions/category", { ids: [1], categoryId: rule.categoryId }], ["/transactions/parts", { id: 1, parts: [] }], ["/rules", { id: null, ...rule }],
         ["/upcoming/day", { categoryId: rule.categoryId, day: 10, account: null }], ["/goals", { goals: [{ target: "", amount: "500.00" }] }],
         ["/liquidity", { terms: [{ account: "Segredo", asset: "Fundo X", term: "31c" }] }], ["/reserve", { months: 6, sources: [] }], ["/retirement", { birth: null, state: null, stopAge: 60, untilAge: null, monthly: null, spending: null, income: null, pension: null, pensionAge: null, rates: [null, null, null], excluded: [], changes: [], objectives: [] }], ["/allocation", { classes: [], goals: [] }],
-        ["/fiis", { ticker: "TEST11", follow: true }], ["/debts", { name: "Segredo", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 }],
+        ["/protection", NO_PROTECTION], ["/fiis", { ticker: "TEST11", follow: true }], ["/debts", { name: "Segredo", start: "2020-01-01", first: "2099-02-10", count: 2, amount: "100.00", paid: 0 }],
       ] as const) {
         const r = await fetch(`http://127.0.0.1:${own}${path}`, { method: "POST", headers: APP, body: JSON.stringify(body) });
         expect([path, r.status, await r.json()]).toEqual([path, 400, { error: "requisição inválida" }]);

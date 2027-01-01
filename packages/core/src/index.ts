@@ -31,3 +31,4 @@ export * from "./retirement.js";
 export * from "./lifeCycle.js";
 export * from "./lifeExpectancy.js";
 export { STATES } from "./stateRatios.js";
+export * from "./protection.js";

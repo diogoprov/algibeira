@@ -19,6 +19,7 @@ testes novos; **G** = várias entregas.
 - Calculadora de retirada: quanto os investimentos pagam por mês a partir de uma idade, quando dá para viver de renda e quanto guardar por mês para a renda que você quer, com a expectativa de vida pelo ano de nascimento e pelo estado.
 - Ciclo financeiro de vida: renda, despesa e patrimônio por idade, com mudanças com data, ao lado da curva da hipótese do ciclo de vida, de [Franco Modigliani](https://www.nobelprize.org/prizes/economic-sciences/1985/press-release/).
 - Objetivos com valor e prazo: quanto falta, quanto guardar por mês e o efeito no ciclo financeiro de vida, com aviso quando o dinheiro separado também está na reserva de emergência.
+- Riscos e proteção: se a renda parar por perda do trabalho, invalidez ou morte, quanto dinheiro a família precisa, quanto já existe e quanto falta. O app não diz qual seguro contratar.
 - Projeção de dois anos, cenários, metas de custos fixos e lista do que dá para cortar, com aviso de assinatura que subiu de preço.
 - Relatório anual, com aviso de mês possivelmente incompleto que você encerra depois de conferir, e resumo para o Imposto de Renda.
 - Categorias, contas, valores esperados, dívidas e bens editáveis na tela.
@@ -54,13 +55,12 @@ Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertu
 
 ## Planejamento de vida
 
-O app já mostra quanto dá para retirar, o ciclo financeiro de vida e os objetivos com data. Falta ligar isso ao que pode dar errado e ao imposto. Em ordem:
+O app já mostra quanto dá para retirar, o ciclo financeiro de vida, os objetivos com data e o que acontece se a renda parar. Falta ligar isso ao imposto. Em ordem:
 
-1. **Riscos e proteção.** E se a renda parar? Três casos separados: perda da renda, invalidez e morte. Você diz de quanto a família precisa por mês e por quantos anos; o app diz quanto dinheiro isso exige e quanto falta, descontados o patrimônio, o INSS e o seguro que você informar. O app não diz qual seguro contratar. (M)
-2. **Imposto com PGBL.** Compara a declaração simplificada com a completa, mostra quanto do limite de dedução ainda cabe no ano e quanto uma aplicação reduziria do imposto. Antes de começar, conferir as regras do ano na Receita Federal; a tela mostra o ano da regra e lembra que o imposto é cobrado no resgate. (M)
-3. **Divisão da renda.** Quanto da renda vai para gastos fixos, gastos ajustáveis e futuro, ao lado dos percentuais que você escolher. (P)
-4. **Valor da hora de trabalho.** Quantas horas de trabalho por mês pagam o custo de vida e quantas vão para o futuro. (P)
-5. **Rendimento real de um imóvel.** Quanto ele valorizou depois da inflação, do imposto e da comissão, somados os aluguéis. (M)
+1. **Imposto com PGBL.** Compara a declaração simplificada com a completa, mostra quanto do limite de dedução ainda cabe no ano e quanto uma aplicação reduziria do imposto. Antes de começar, conferir as regras do ano na Receita Federal; a tela mostra o ano da regra e lembra que o imposto é cobrado no resgate. (M)
+2. **Divisão da renda.** Quanto da renda vai para gastos fixos, gastos ajustáveis e futuro, ao lado dos percentuais que você escolher. (P)
+3. **Valor da hora de trabalho.** Quantas horas de trabalho por mês pagam o custo de vida e quantas vão para o futuro. (P)
+4. **Rendimento real de um imóvel.** Quanto ele valorizou depois da inflação, do imposto e da comissão, somados os aluguéis. (M)
 
 É conta, não recomendação. As fórmulas nascem com teste, com exemplos conferidos à mão.
 
