@@ -5,7 +5,17 @@ export interface TagName { id: number; name: string }
 // Um marcador que existe, o nome de um novo, ou null para tirar.
 export type TagChoice = TagName | string | null;
 
-export const pickTag = async (choice: TagChoice): Promise<TagName | null> => (typeof choice === "string" ? ((await send("/tags", { id: null, name: choice })) as TagName) : choice);
+// Cria o marcador, se for novo, e marca. Se a marcação for recusada, o novo não fica sobrando.
+export async function applyTag(choice: TagChoice, mark: (tag: TagName | null) => Promise<void>): Promise<void> {
+  if (typeof choice !== "string") return mark(choice);
+  const tag = (await send("/tags", { id: null, name: choice })) as TagName;
+  try {
+    await mark(tag);
+  } catch (e) {
+    await send(`/tags/${tag.id}`, undefined, "DELETE");
+    throw e;
+  }
+}
 export const withTag = (tags: TagName[], tag: TagName | null): TagName[] => (tag === null || tags.some((t) => t.id === tag.id) ? tags : [...tags, tag].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
 
 const NEW = "new";
@@ -32,7 +42,7 @@ export function TagForm({ tags, current, what, action = "Marcar", busy, onApply,
           </select>
         </label>
       )}
-      {picked === NEW && <label>Nome do marcador <input autoFocus required maxLength={60} placeholder="ex.: Viagem à praia" value={name} onChange={(e) => setName(e.target.value)} /></label>}
+      {picked === NEW && <label>Nome do marcador <input autoFocus={tags.length === 0} required maxLength={60} placeholder="ex.: Viagem à praia" value={name} onChange={(e) => setName(e.target.value)} /></label>}
       <button className="primary" disabled={busy || (current !== null && picked === String(current))}>{action}</button>
       {current !== null && <button type="button" disabled={busy} onClick={() => onApply(null)}>Tirar o marcador</button>}
       <button type="button" onClick={onClose}>Cancelar</button>

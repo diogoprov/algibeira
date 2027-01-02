@@ -1,4 +1,4 @@
-import { type Currency, findCategory, isTypedAmount, money, sum, typedDecimal } from "@finapp/core";
+import { type Currency, findCategory, isTypedAmount, money, purchaseDate, sum, typedDecimal } from "@finapp/core";
 import { categoryById } from "./categoryList";
 
 // Lançamento como vem do servidor (GET /transactions). Valor em texto decimal exato.
@@ -44,7 +44,7 @@ export function remainder(t: Txn, typed: readonly string[]): string | null {
 
 export interface Filter {
   search: string;
-  from: string; // data da compra, AAAA-MM-DD; "" = sem limite
+  from: string; // data da compra, AAAA-MM-DD; "" = sem limite. Vale para todas as parcelas dela
   to: string;
   month: string; // AAAA-MM da saída da conta (o mês da grade); "none" = sem fatura; "" = todos
   account: string;
@@ -60,8 +60,8 @@ export function filterTransactions(list: readonly Txn[], f: Filter): Txn[] {
   return list
     .filter(
       (t) =>
-        (f.from === "" || t.date >= f.from) &&
-        (f.to === "" || t.date <= f.to) &&
+        (f.from === "" || purchaseDate(t) >= f.from) &&
+        (f.to === "" || purchaseDate(t) <= f.to) &&
         (f.month === "" || (f.month === "none" ? t.cashDate === null : t.cashDate?.startsWith(f.month) === true)) &&
         (f.account === "" || t.account === f.account) &&
         (f.categoryId === "" || shares(t).some((s) => s.categoryId === f.categoryId)) &&

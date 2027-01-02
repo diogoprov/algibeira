@@ -6,7 +6,7 @@ import { categoryById, categoryGroups } from "./categoryList";
 import { CategoryPicker, type Groups } from "./CategoryPicker";
 import { formatBRL } from "./format";
 import { send, useSave } from "./api";
-import { pickTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
+import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
 import { formatDate } from "./transactionList";
 
 // Tela Extratos: conferência das contas com o orçamento, mês a mês. O extrato não muda o orçamento;
@@ -81,13 +81,12 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
   }
 
   const mark = (line: Line, choice: TagChoice) =>
-    void tagging.save(async () => {
-      const tag = await pickTag(choice);
-      setTags((prev) => withTag(prev, tag));
+    void tagging.save(() => applyTag(choice, async (tag) => {
       await send("/statements/tag", { id: line.id, tagId: tag?.id ?? null });
+      setTags((prev) => withTag(prev, tag));
       setData((prev) => prev && { ...prev, lines: prev.lines.map((l) => (l.id === line.id ? { ...l, tagId: tag?.id ?? null } : l)) });
       setMarking(null);
-    });
+    }));
 
   if (!data) return error ? <LoadError>{error}</LoadError> : <p className="muted">Lendo…</p>;
   if (data.lines.length === 0) {
@@ -169,7 +168,7 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
                   <td>{l.status === "pending" ? <Decide line={l} decide={decide} /> : <Settled line={l} decide={decide} />}
                     {(l.tagId !== null || !NO_TAG.includes(l.status)) && (
                       <div className="small">
-                        {l.tagId !== null && <span className="tag">{tags.find((t) => t.id === l.tagId)?.name}</span>}
+                        {l.tagId !== null && <span className="tag">{tags.find((t) => t.id === l.tagId)?.name}{NO_TAG.includes(l.status) && " (não conta no total)"}</span>}
                         <button className="link" disabled={tagging.busy} aria-expanded={marking === l.id} aria-label={`${l.tagId === null ? "Marcar" : "Mudar o marcador de"} ${l.description}`} onClick={() => { tagging.setError(null); setMarking(marking === l.id ? null : l.id); }}>
                           {l.tagId === null ? "marcar" : "mudar"}
                         </button>

@@ -73,7 +73,7 @@ function TagCard({ tag, onChanged }: { tag: Tag; onChanged: () => Promise<void> 
         return (
           <div key={t.currency}>
             <p>
-              <strong>{money(t.net)}</strong>
+              Total: <strong>{money(t.net)}</strong>
               {t.returned !== "0.00" && <span className="muted"> · gasto {money(t.spent)}, devolvido {money(t.returned)}</span>}
             </p>
             <table className="mini">

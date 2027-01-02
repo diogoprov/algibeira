@@ -54,9 +54,6 @@ export function loadTransactions(db: DatabaseSync): StoredTransaction[] {
   }));
 }
 
-// O lançamento repartido pelas categorias; inteiro, uma parte só.
-export const splitStored = (t: StoredTransaction): TransactionPart[] => splitParts(t).map(({ categoryId, amount }) => ({ categoryId, amount }));
-
 // Os mesmos lançamentos com o sinal da grade, cada parte na sua categoria. Só estorno (negativo) pode estar em
 // receita, e lá ele soma. `whole` não divide: a linha do extrato traz o valor inteiro.
 export function loadEntries(db: DatabaseSync, { whole = false } = {}): Transaction[] {

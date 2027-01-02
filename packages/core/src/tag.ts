@@ -38,21 +38,26 @@ export function tagTotals(items: readonly TagItem[]): TagTotal[] {
 
 type Purchase = Pick<Transaction, "account" | "date" | "amount" | "description" | "installment"> & { readonly bankDescription?: string | null };
 
-// A data de cada parcela anda um mês por vez; aqui ela volta para a da compra.
-function purchaseDay(t: Purchase): number {
-  const [y, m, d] = t.date.split("-").map(Number) as [number, number, number];
-  const month = m - t.installment!.n; // 0 = janeiro
-  return Date.UTC(y, month, Math.min(d, new Date(Date.UTC(y, month + 1, 0)).getUTCDate())) / 86_400_000;
+// Dia da compra: a data de cada parcela anda um mês por vez, e aqui ela volta. Compra do dia 29 ao 31 pode voltar até 3 dias antes.
+export function purchaseDate({ date, installment }: { readonly date: string; readonly installment: { readonly n: number } | null }): string {
+  if (installment === null) return date;
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  const month = m - installment.n; // 0 = janeiro
+  return new Date(Date.UTC(y, month, Math.min(d, new Date(Date.UTC(y, month + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
 }
-const start = (t: Purchase) => (t.bankDescription ?? t.description).replace(/[^\p{L}\d]/gu, "").slice(0, 3).toUpperCase();
+const letters = (t: Purchase) => (t.bankDescription ?? t.description).replace(/\P{L}/gu, "").toUpperCase();
+function sameStart(a: string, b: string): boolean {
+  const size = Math.min(6, a.length, b.length);
+  return size > 0 && a.slice(0, size) === b.slice(0, size);
+}
 
 // Duas parcelas da mesma compra? O nome muda entre as faturas ("LOJA 01/03", "LOJA CIDADE"), e o valor, em centavos: por isso
-// contam o começo do nome, a data da compra (até 3 dias, por causa dos meses curtos) e o valor (até 1,00).
+// contam as 6 primeiras letras, o dia da compra (até 3 dias, por causa dos meses curtos) e o valor (até 0,50).
 export function samePurchase(a: Purchase, b: Purchase): boolean {
   return (
     a.installment !== null && b.installment !== null &&
     a.account === b.account && a.installment.of === b.installment.of && a.installment.n !== b.installment.n &&
-    a.amount.currency === b.amount.currency && a.amount.amount.minus(b.amount.amount).abs().lte(1) &&
-    Math.abs(purchaseDay(a) - purchaseDay(b)) <= 3 && start(a) === start(b)
+    a.amount.currency === b.amount.currency && a.amount.amount.minus(b.amount.amount).abs().lte("0.5") &&
+    Math.abs(Date.parse(purchaseDate(a)) - Date.parse(purchaseDate(b))) <= 3 * 86_400_000 && sameStart(letters(a), letters(b))
   );
 }

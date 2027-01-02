@@ -6,7 +6,7 @@ import { CategoryPicker, type Groups } from "./CategoryPicker";
 import { Empty, type Go } from "./Empty";
 import { allCategories, categoryById, categoryGroups, groupedOptions } from "./categoryList";
 import { send, useSave } from "./api";
-import { pickTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
+import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
 import { brl, inCurrency, typedBRL } from "./format";
 import { byDay, byName, cashMonths, type Filter, filterTransactions, formatDate, isRefund, longDate, NO_FILTER, remainder, reviewReason, shares, totalBRL, type Txn } from "./transactionList";
 
@@ -70,28 +70,27 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
     });
 
   // `before` guarda como estava tudo o que esta escolha mudou, inclusive no passo das outras parcelas.
-  const mark = (txns: readonly { id: number; description: string; tagId: number | null }[], choice: TagChoice, onDone: () => void, before: Mark[] = []) =>
-    void run(async () => {
-      setLast(null);
-      const tag = await pickTag(choice);
-      setTags((prev) => withTag(prev, tag));
+  const mark = (txns: readonly Txn[], choice: TagChoice, onDone: () => void, before: Mark[] = []) =>
+    void run(() => applyTag(choice, async (tag) => {
+      if (before.length === 0) setLast(null); // se as outras parcelas falharem, o primeiro passo ainda se desfaz
       const marks = txns.map((t): Mark => ({ id: t.id, tagId: tag?.id ?? null }));
-      const { others } = (await send("/transactions/tag", { marks })) as { others: Mark[] };
+      const { others } = (await send("/transactions/tag", { marks })) as { others: number[] };
+      setTags((prev) => withTag(prev, tag));
       apply(marks);
       const all = [...before, ...txns.map((t): Mark => ({ id: t.id, tagId: t.tagId }))];
       const what = txns.length === 1 ? txns[0]!.description : `${txns.length} lançamentos`;
       const rest = others.length === 1 ? "a outra parcela" : `as outras ${others.length} parcelas`;
       setLast({
-        text: tag === null ? `Sem marcador: ${what}.` : `Marcado: ${what} em ${tag.name}.${others.length > 0 ? ` Falta${others.length === 1 ? "" : "m"} ${rest}.` : ""}`,
+        text: tag === null ? `Sem marcador: ${what}.${others.length > 0 ? ` Ainda ${others.length === 1 ? "tem" : "têm"}: ${rest}.` : ""}` : `Marcado: ${what} em ${tag.name}.${others.length > 0 ? ` Falta${others.length === 1 ? "" : "m"} ${rest}.` : ""}`,
         undo: () => void run(async () => {
           await send("/transactions/tag", { marks: all });
           apply(all);
           setLast(null);
         }),
-        ...(others.length > 0 && { more: { label: `Marcar ${rest}`, run: () => mark(others.map((o) => ({ id: o.id, tagId: null, description: "a outra parcela" })), tag, () => undefined, all) } }),
+        ...(others.length > 0 && { more: { label: tag === null ? `Tirar d${rest}` : `Marcar ${rest}`, run: () => mark(list!.filter((t) => others.includes(t.id)), tag, () => undefined, all) } }),
       });
       onDone();
-    });
+    }));
   const apply = (marks: Mark[]) => setList((prev) => prev && prev.map((t) => { const m = marks.find((x) => x.id === t.id); return m ? { ...t, tagId: m.tagId } : t; }));
   const tagging: Tagging = { tags, mark };
 
@@ -167,7 +166,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
 
       {picking && (
         <section className="card" aria-label="Marcar várias">
-          <p><strong>{selected.length} de {shown.length} selecionadas.</strong> Use os filtros para achar as compras e desmarque na lista o que não entra.</p>
+          <p><strong>{selected.length} de {shown.length} selecionadas.</strong> Use os filtros para achar as compras e tire a seleção do que não entra.</p>
           {replaced > 0 && <p>{replaced === 1 ? "1 já tem marcador e vai trocar" : `${replaced} já têm marcador e vão trocar`} pelo que você escolher.</p>}
           <TagForm tags={tags} current={null} what="várias compras" action={`Marcar ${selected.length === 1 ? "a selecionada" : `as ${selected.length}`}`} busy={busy || selected.length === 0} onApply={(choice) => mark(selected, choice, stopPicking)} onClose={stopPicking} />
         </section>
@@ -182,8 +181,8 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       {(error || last) && (
         <div className="toast" role={error ? "alert" : "status"}>
           {error ?? last!.text}
-          {!error && last!.more && <button className="link" disabled={busy} onClick={last!.more.run}>{last!.more.label}</button>}
-          {!error && <button className="link" disabled={busy} onClick={() => last!.undo()}>Desfazer</button>}
+          {last?.more && <button className="link" disabled={busy} onClick={last.more.run}>{last.more.label}</button>}
+          {last && <button className="link" disabled={busy} onClick={() => last.undo()}>Desfazer</button>}
         </div>
       )}
       <footer>Valor negativo = estorno ou desconto: numa categoria de despesa, abate o gasto; numa de receita, soma na renda. O mês do Início e da Planilha é o da saída da conta, não o da compra.</footer>

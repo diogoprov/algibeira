@@ -36,6 +36,20 @@ describe("Lançamentos", () => {
     await until(() => expect(marked()).toEqual([]));
   });
 
+  it("se marcar a outra parcela falhar, ainda dá para desfazer a primeira", async () => {
+    putTransactions(db, [hotel(1), hotel(2)]);
+    await open("#lancamentos/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Marcar Hotel Teste 01/02" }, WAIT));
+    type("Nome do marcador", "Viagem Teste");
+    click("Marcar");
+    const more = await screen.findByRole("button", { name: "Marcar a outra parcela" }, WAIT);
+    db.exec("CREATE TRIGGER falha BEFORE UPDATE OF tag_id ON txn WHEN NEW.description = 'Hotel Teste 02/02' BEGIN SELECT RAISE(ABORT, 'falha de teste'); END");
+    fireEvent.click(more);
+    await screen.findByRole("alert", {}, WAIT);
+    click("Desfazer");
+    await until(() => expect(marked()).toEqual([]));
+  });
+
   it("marca várias pela data da compra, menos a que o usuário tirou, e avisa quais trocam", async () => {
     db.exec("INSERT INTO tag (name) VALUES ('Viagem Teste'), ('Outro'); UPDATE txn SET tag_id = 2 WHERE description = 'Mercado Teste' AND date = '2026-10-20'");
     await open("#lancamentos/2026");
@@ -65,6 +79,22 @@ describe("Lançamentos", () => {
   });
 });
 
+it("tirar o marcador de uma parcela oferece tirar da outra; a data da compra vale para as duas", async () => {
+  putTransactions(db, [hotel(1), hotel(2)]);
+  db.exec("INSERT INTO tag (name) VALUES ('Viagem Teste'); UPDATE txn SET tag_id = 1 WHERE installment_n IS NOT NULL");
+  await open("#lancamentos/2026");
+  await screen.findByLabelText("Buscar", {}, WAIT);
+  type(/^Comprado de/, "2026-10-03");
+  type("Comprado até", "2026-10-03");
+  await shows("2 lançamentos");
+  click("Mudar o marcador de Hotel Teste 01/02");
+  click("Tirar o marcador");
+  fireEvent.click(await screen.findByRole("button", { name: "Tirar da outra parcela" }, WAIT));
+  await until(() => expect(marked()).toEqual([]));
+  fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }, WAIT));
+  await until(() => expect(marked()).toHaveLength(2));
+});
+
 describe("Conferir extratos", () => {
   it("marca e tira o marcador de um Pix; pagamento de fatura não oferece", async () => {
     db.exec("INSERT INTO tag (name) VALUES ('Viagem Teste')");
@@ -79,6 +109,16 @@ describe("Conferir extratos", () => {
     click("Tirar o marcador");
     await until(() => expect(tagged()).toEqual([]));
   });
+});
+
+it("recusado pelo servidor: o marcador novo não fica sobrando", async () => {
+  putTransactions(db, [{ ...hotel(1), account: "Conta Exemplo", date: "2026-12-11", cashDate: "2026-12-11", amount: money("50.00", "BRL"), installment: null }]);
+  await open("#extratos/2026");
+  fireEvent.click(await screen.findByRole("button", { name: "Marcar Pix Desconhecido Teste" }, WAIT));
+  type("Nome do marcador", "Viagem Teste");
+  click("Marcar");
+  await until(() => expect(screen.getByRole("alert").textContent).toContain("também está em Lançamentos"));
+  expect(db.prepare("SELECT * FROM tag").all()).toEqual([]);
 });
 
 describe("tela Marcadores", () => {

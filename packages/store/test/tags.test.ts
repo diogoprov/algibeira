@@ -98,37 +98,50 @@ describe("loadTags", () => {
 });
 
 describe("setTransactionTags", () => {
-  it("devolve as outras parcelas sem marcador; marca todos ou nenhum", () => {
+  it("devolve as outras parcelas que ficaram diferentes; marca todos ou nenhum", () => {
     const db = open(part(1, "2099-01-05", "2099-01-10"), part(2, "2099-02-05", "2099-02-10"), part(3, "2099-03-05", "2099-03-10"), t("100"));
     saveTag(db, null, "Viagem");
     saveTag(db, null, "Festa");
     setTransactionTags(db, [{ id: 3, tagId: 2 }]);
-    expect(setTransactionTags(db, [{ id: 1, tagId: 1 }])).toEqual([{ id: 2, tagId: 1 }]); // a 3 já tem outro marcador
-    expect(setTransactionTags(db, [{ id: 1, tagId: null }])).toEqual([]);
+    expect(setTransactionTags(db, [{ id: 1, tagId: 1 }])).toEqual([2, 3]); // a 3 tem outro marcador
+    expect(setTransactionTags(db, [{ id: 2, tagId: 1 }, { id: 3, tagId: 1 }])).toEqual([]);
+    expect(setTransactionTags(db, [{ id: 1, tagId: null }])).toEqual([2, 3]); // e avisa também ao tirar
+    setTransactionTags(db, [{ id: 2, tagId: null }, { id: 3, tagId: 2 }]);
     expect(() => setTransactionTags(db, [{ id: 1, tagId: 1 }, { id: 99, tagId: 1 }])).toThrow("inexistente");
     expect(() => setTransactionTags(db, [{ id: 1, tagId: 9 }])).toThrow("marcador");
     expect(loadTransactions(db).map((x) => x.tagId)).toEqual([null, null, null, 2]); // por data: 1, 4, 2, 3
   });
 });
 
+it("o período do marcador é o das compras, e não o das parcelas", () => {
+  const db = open(part(1, "2099-01-05", "2099-01-10"), part(3, "2099-03-05", "2099-03-10"));
+  saveTag(db, null, "Viagem");
+  setTransactionTags(db, [{ id: 1, tagId: 1 }, { id: 2, tagId: 1 }]);
+  expect(loadTags(db)[0]).toMatchObject({ from: "2099-01-05", to: "2099-01-05", totals: [{ net: "200.00" }] });
+});
+
 describe("setLineTag", () => {
   it("recusa pagamento de fatura, dinheiro entre contas e gasto que também está em Lançamentos", () => {
     const db = open(t("40", { account: "Conta XP", description: "Pix" }));
-    statement(db, [["2099-01-10", "PAGAMENTO DE FATURA", "-100"], ["2099-01-11", "PIX ENVIADO FULANO DE TAL", "-5"], ["2099-01-12", "PIX LOJA", "-40"], ["2099-01-12", "PIX GUIA", "-41"]]);
+    statement(db, [["2099-01-10", "PAGAMENTO DE FATURA", "-100"], ["2099-01-11", "PIX ENVIADO FULANO DE TAL", "-5"], ["2099-01-12", "PIX LOJA", "-40"], ["2099-01-14", "PIX OUTRA", "-40"], ["2099-01-12", "PIX GUIA", "-41"]]);
     saveTag(db, null, "Viagem");
     const ids = Object.fromEntries((db.prepare("SELECT id, description FROM statement_line").all() as { id: number; description: string }[]).map((r) => [r.description, r.id]));
     expect(() => setLineTag(db, { id: ids["PAGAMENTO DE FATURA"]!, tagId: 1 })).toThrow("fatura");
     expect(() => setLineTag(db, { id: ids["PIX ENVIADO FULANO DE TAL"]!, tagId: 1 })).toThrow("entre contas");
     expect(() => setLineTag(db, { id: ids["PIX LOJA"]!, tagId: 1 })).toThrow("Lançamentos");
+    setLineDecision(db, ids["PAGAMENTO DE FATURA"]!, "entry", food); // outra situação não muda o que ele é
+    expect(() => setLineTag(db, { id: ids["PAGAMENTO DE FATURA"]!, tagId: 1 })).toThrow("fatura");
+    setLineTag(db, { id: ids["PIX OUTRA"]!, tagId: 1 }); // só um dos dois iguais está em Lançamentos
+    setLineTag(db, { id: ids["PIX OUTRA"]!, tagId: null });
     setLineTag(db, { id: ids["PIX GUIA"]!, tagId: 1 });
     expect(loadTags(db)[0]!.totals[0]!.net).toBe("41.00");
     setLineTag(db, { id: ids["PIX GUIA"]!, tagId: null });
     expect(loadTags(db)[0]!.entries).toEqual([]);
   });
 
-  it("linha marcada que volta a ser pagamento de fatura sai da conta", () => {
+  it("linha marcada que volta a ser dinheiro entre contas sai do total", () => {
     const db = open();
-    statement(db, [["2099-01-10", "PAGAMENTO DE FATURA", "-100"]]);
+    statement(db, [["2099-01-10", "PIX ENVIADO FULANO DE TAL", "-100"]]);
     saveTag(db, null, "Viagem");
     setLineDecision(db, 1, "entry", food);
     setLineTag(db, { id: 1, tagId: 1 });
