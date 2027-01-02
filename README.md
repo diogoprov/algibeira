@@ -64,7 +64,7 @@ para o outro, mais larga ela fica.
 
 | No menu | Telas | Para quê |
 |---|---|---|
-| Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
+| Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, as compras no cartão até o mesmo dia do mês anterior, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
 | | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, dividir uma compra mista entre categorias, sem mudar o valor da fatura, e marcar as compras de uma viagem ou festa, uma a uma ou várias de uma vez. Uma compra grande pode contar em 12 partes nas médias, ou ficar fora delas |
 | | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar ou para diluir um gasto grande nas médias |
 | Entrada de dados | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |

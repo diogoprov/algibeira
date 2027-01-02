@@ -24,6 +24,7 @@ export * from "./debts.js";
 export * from "./projection.js";
 export * from "./instalments.js";
 export * from "./spending.js";
+export * from "./sameDay.js";
 export * from "./services.js";
 export * from "./uncertainty.js";
 export * from "./upcoming.js";
