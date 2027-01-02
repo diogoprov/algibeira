@@ -15,6 +15,7 @@ interface Item {
   categoryId: string;
   amount: string;
   currency: Currency;
+  tag?: string | null; // só nas novas: o marcador das outras parcelas
 }
 type Result =
   | { status: "duplicate" }
@@ -109,7 +110,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
           {removesBank && (
             <p>
               <strong>Esta fatura já veio do banco, e este arquivo tem compras a menos.</strong> Ele pode ser parcial. As compras que saem
-              perdem a categoria que você escolheu.
+              perdem a categoria e o marcador que você escolheu.
             </p>
           )}
           {result.repeated.length > 0 && (
@@ -132,6 +133,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
           </label>
         </div>
       )}
+      {result.added.some((t) => t.tag) && <p>Parcela de compra que já tem marcador recebe o mesmo.</p>}
       <Items title="Novas compras, com a categoria sugerida" list={result.added} />
       <Items title="Recibos que estavam sem fatura" list={result.resolved} />
       <Items title="Saem: estão no app, mas não neste arquivo" list={result.removed} />
@@ -163,7 +165,7 @@ function Items({ title, list }: { title: string; list: (Item & { billed?: string
             <tr key={i}>
               <td>{formatDate(t.date)}</td>
               <td>{t.description}</td>
-              <td className="muted">{categoryById(t.categoryId)?.name}</td>
+              <td className="muted">{categoryById(t.categoryId)?.name}{t.tag && ` · marcador ${t.tag}`}</td>
               <td className="num">
                 {t.billed && `${t.currency === "USD" ? "US$ " : ""}${formatBRL(t.amount)} → `}
                 {formatBRL(t.billed ?? t.amount)}

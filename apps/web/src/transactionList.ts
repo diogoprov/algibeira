@@ -14,6 +14,7 @@ export interface Txn {
   installment: { n: number; of: number } | null;
   reviewed: boolean;
   parts: { categoryId: string; amount: string }[]; // o que foi para outras categorias; vazio = inteiro
+  tagId: number | null;
 }
 
 const OUTROS = findCategory("expense", "Outros").id;
@@ -43,12 +44,14 @@ export function remainder(t: Txn, typed: readonly string[]): string | null {
 
 export interface Filter {
   search: string;
+  from: string; // data da compra, AAAA-MM-DD; "" = sem limite
+  to: string;
   month: string; // AAAA-MM da saída da conta (o mês da grade); "none" = sem fatura; "" = todos
   account: string;
   categoryId: string;
   onlyReview: boolean;
 }
-export const NO_FILTER: Filter = { search: "", month: "", account: "", categoryId: "", onlyReview: false };
+export const NO_FILTER: Filter = { search: "", from: "", to: "", month: "", account: "", categoryId: "", onlyReview: false };
 
 export const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
@@ -57,6 +60,8 @@ export function filterTransactions(list: readonly Txn[], f: Filter): Txn[] {
   return list
     .filter(
       (t) =>
+        (f.from === "" || t.date >= f.from) &&
+        (f.to === "" || t.date <= f.to) &&
         (f.month === "" || (f.month === "none" ? t.cashDate === null : t.cashDate?.startsWith(f.month) === true)) &&
         (f.account === "" || t.account === f.account) &&
         (f.categoryId === "" || shares(t).some((s) => s.categoryId === f.categoryId)) &&

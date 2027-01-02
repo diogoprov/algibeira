@@ -86,7 +86,14 @@ export function openStore(path: string): DatabaseSync {
       installment_n     INTEGER,
       installment_count INTEGER,
       dedupe_key        TEXT NOT NULL UNIQUE,
-      import_batch_id   INTEGER NOT NULL REFERENCES import_batch(id)
+      import_batch_id   INTEGER NOT NULL REFERENCES import_batch(id),
+      tag_id            INTEGER REFERENCES tag(id) ON DELETE SET NULL
+    ) STRICT;
+
+    -- Marcadores do usuário: cruzam categorias e só somam. Compra e linha de extrato têm no máximo um.
+    CREATE TABLE IF NOT EXISTS tag (
+      id   INTEGER PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE
     ) STRICT;
 
     -- Pedaços de uma compra mista que o usuário pôs em outra categoria. O resto fica na categoria do lançamento.
@@ -126,7 +133,8 @@ export function openStore(path: string): DatabaseSync {
       dedupe_key      TEXT NOT NULL UNIQUE,
       import_batch_id INTEGER NOT NULL REFERENCES import_batch(id),
       decision        TEXT CHECK (decision IN ('budgeted', 'entry', 'outside')),
-      category_id     TEXT
+      category_id     TEXT,
+      tag_id          INTEGER REFERENCES tag(id) ON DELETE SET NULL
     ) STRICT;
 
     -- Séries públicas do Banco Central, por mês. O mês em curso é parcial e muda a cada atualização.
@@ -297,7 +305,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-export const SCHEMA_VERSION = 28;
+export const SCHEMA_VERSION = 29;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -421,6 +429,10 @@ function migrate(db: DatabaseSync): void {
     // v26 (29/12/2026): due_day e typed_balance (criadas acima).
     // v27 (30/12/2026): txn_part (criada acima).
     // v28 (01/01/2027): pay_record e sponsor_part (criadas acima).
+    // v29 (01/01/2027): marcadores (tabela tag, criada acima).
+    for (const table of ["txn", "statement_line"]) {
+      if (!hasColumn(db, table, "tag_id")) db.exec(`ALTER TABLE ${table} ADD COLUMN tag_id INTEGER REFERENCES tag(id) ON DELETE SET NULL`);
+    }
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (e) {

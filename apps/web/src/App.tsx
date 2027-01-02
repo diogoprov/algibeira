@@ -20,6 +20,7 @@ import { Report } from "./Report";
 import { ProtectionCard } from "./ProtectionCard";
 import { RetirementCard } from "./RetirementCard";
 import { Statements } from "./Statements";
+import { Tags } from "./Tags";
 import { defaultMonth, monthSummaries } from "./summary";
 import { ThemeCard } from "./theme";
 import { Transactions } from "./Transactions";
@@ -243,7 +244,8 @@ export function App() {
       {group === "Investimentos" && data && <Investments view={view} year={year} data={data.expected} onRates={refresh} onGo={follow} />}
       {group === "Vida" && data && <RetirementCard view={view} version={data} onGo={follow} />}
       {group === "Vida" && data && <ProtectionCard shown={view === "riscos"} version={data} onGo={follow} />}
-      {group === "Relatórios" && data && <Report view={view} data={data.grid} expected={data.expected} month={month} onMonth={setPicked} onGo={follow} />}
+      {ready && view === "marcadores" && <Tags onGo={follow} />}
+      {group === "Relatórios" && view !== "marcadores" && data && <Report view={view} data={data.grid} expected={data.expected} month={month} onMonth={setPicked} onGo={follow} />}
       {view === "planilha" && data && sections.length === 0 && (
         <Empty title={`Nada em ${year} ainda`} actions={[["Importar", () => go("importar")]]}>
           A Planilha mostra cada categoria, mês a mês. Ela se preenche com as faturas e os extratos que você importar.

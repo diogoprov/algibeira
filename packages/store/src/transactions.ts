@@ -26,12 +26,13 @@ export interface StoredTransaction extends Transaction {
   readonly reviewed: boolean; // o usuário escolheu (ou confirmou) a categoria
   readonly bankDescription: string | null; // como a fatura do banco escreve
   readonly parts: readonly TransactionPart[]; // o que o usuário pôs em outras categorias; vazio = inteiro
+  readonly tagId: number | null;
 }
 
 export function loadTransactions(db: DatabaseSync): StoredTransaction[] {
   const rows = db.prepare("SELECT * FROM txn ORDER BY date, id").all() as unknown as {
     id: number; account: string; date: string; cash_date: string | null; amount: string; currency: Currency;
-    description: string; bank_description: string | null; category_id: string; user_category_id: string | null; installment_n: number | null; installment_count: number | null;
+    description: string; bank_description: string | null; category_id: string; user_category_id: string | null; installment_n: number | null; installment_count: number | null; tag_id: number | null;
   }[];
   const parts = new Map<number, { category_id: string; amount: string }[]>();
   for (const p of db.prepare("SELECT txn_id, category_id, amount FROM txn_part ORDER BY rowid").all() as { txn_id: number; category_id: string; amount: string }[]) {
@@ -49,8 +50,12 @@ export function loadTransactions(db: DatabaseSync): StoredTransaction[] {
     categoryId: r.user_category_id ?? r.category_id,
     installment: r.installment_n === null ? null : { n: r.installment_n, of: r.installment_count! },
     parts: (parts.get(r.id) ?? []).map((p) => ({ categoryId: p.category_id, amount: money(p.amount, r.currency) })),
+    tagId: r.tag_id,
   }));
 }
+
+// O lançamento repartido pelas categorias; inteiro, uma parte só.
+export const splitStored = (t: StoredTransaction): TransactionPart[] => splitParts(t).map(({ categoryId, amount }) => ({ categoryId, amount }));
 
 // Os mesmos lançamentos com o sinal da grade, cada parte na sua categoria. Só estorno (negativo) pode estar em
 // receita, e lá ele soma. `whole` não divide: a linha do extrato traz o valor inteiro.

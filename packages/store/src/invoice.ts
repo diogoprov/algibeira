@@ -12,6 +12,7 @@ import {
   splitParts,
   suggestCategory,
   kindOf,
+  samePurchase,
   sum,
   type Transaction,
 } from "@finapp/core";
@@ -65,6 +66,12 @@ export function importInvoice(
     account, date: l.date, cashDate: dueDate, amount: l.amount, description: l.description,
     categoryId: suggestCategory(l.description, history), installment: l.installment,
   });
+  // Parcela nova de uma compra marcada herda o marcador. Se as que já estão no app divergem, o usuário decide.
+  const tagNames = new Map((db.prepare("SELECT id, name FROM tag").all() as { id: number; name: string }[]).map((t) => [t.id, t.name]));
+  const tagOf = (t: Transaction): number | null => {
+    const tags = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s.tagId));
+    return tags.size === 1 ? [...tags][0]! : null;
+  };
   const keys = dedupeKeys(lines.map(toTxn));
   // Chave já usada por uma linha que fica: passa para a próxima ocorrência livre.
   const leaving = new Set(m.missing.map((r) => r.id));
@@ -80,7 +87,7 @@ export function importInvoice(
     if (other && other !== dueDate) repeated.push({ ...t, otherDueDate: other });
     while (taken.has(key)) key = key.replace(/\d+$/, (n) => String(Number(n) + 1));
     taken.set(key, dueDate);
-    return { t, key };
+    return { t, key, tagId: tagOf(t) };
   });
   const total = sum(lines.map((l) => l.amount), "BRL").amount;
   // Estorno posto em receita não mexe na despesa do mês.
@@ -101,7 +108,7 @@ export function importInvoice(
     month: { before, after },
     matched: m.matched.length,
     resolved: m.resolved.map(({ row, line }) => ({ ...row, billed: line.amount.amount })),
-    added: added.map(({ t }) => t),
+    added: added.map(({ t, tagId }) => ({ ...t, tag: tagId === null ? null : tagNames.get(tagId)! })),
     removed: m.missing,
   };
   if (!commit) return { status: "preview" as const, ...result };
@@ -131,13 +138,13 @@ export function importInvoice(
     for (const { line, row } of m.resolved) resolve.run(account, dueDate, line.amount.amount.toString(), row.id);
     const insert = db.prepare(
       `INSERT INTO txn (account, date, cash_date, amount, currency, description, bank_description, category_id,
-                        installment_n, installment_count, dedupe_key, import_batch_id)
-       VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?)`,
+                        installment_n, installment_count, dedupe_key, import_batch_id, tag_id)
+       VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const { t, key } of added) {
+    for (const { t, key, tagId } of added) {
       insert.run(
         account, t.date, dueDate, t.amount.amount.toString(), t.description, t.description, t.categoryId,
-        t.installment?.n ?? null, t.installment?.of ?? null, key, id,
+        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId,
       );
     }
     // Garantia final: o que ficou gravado tem de somar o total do arquivo; senão, desfaz tudo.
