@@ -237,7 +237,7 @@ const UNUSUAL_TIMES = 2;
 const UNUSUAL_GAP = 100;
 const REPEAT_DAYS = 3;
 
-const median = (values: readonly Decimal[]) => {
+export const median = (values: readonly Decimal[]) => {
   const v = [...values].sort((a, b) => a.comparedTo(b));
   const mid = Math.floor(v.length / 2);
   return v.length % 2 === 1 ? v[mid]! : v[mid - 1]!.plus(v[mid]!).div(2);
