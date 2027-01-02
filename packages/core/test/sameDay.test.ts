@@ -38,8 +38,21 @@ describe("sameDay", () => {
   });
 
   it("estorno abate, e o que foi classificado como receita fica fora", () => {
-    const r = sameDay([start, buy("2026-12-02", "100"), buy("2026-12-03", "-30"), buy("2026-12-04", "-500", { categoryId: "income/Variável/Reembolsos" })], none, "2026-12-20");
+    const r = sameDay([start, buy("2026-12-02", "100"), buy("2026-12-02", "-30"), buy("2026-12-02", "-500", { categoryId: "income/Variável/Reembolsos" })], none, "2026-12-20");
     expect(r).toMatchObject({ total: "70.00" });
+  });
+
+  it("o dia vem da última compra: estorno depois dela não estica a comparação, e só estorno é mês sem compra", () => {
+    const list = [start, buy("2026-11-05", "100"), buy("2026-11-15", "900"), buy("2026-12-05", "100"), buy("2026-12-18", "-10"), buy("2026-12-19", "-5", { categoryId: "income/Variável/Reembolsos" })];
+    expect(sameDay(list, none, "2026-12-20")).toMatchObject({ until: "2026-12-05", total: "100.00", before: "100.00", cards: [{ account: "Cartão A", last: "2026-12-05" }] });
+    expect(sameDay([start, buy("2026-12-03", "-30")], none, "2026-12-20")).toBeNull();
+  });
+
+  it("avisa do cartão que só tem compras desde o mês anterior, porque ele infla a diferença", () => {
+    const B = { account: "Cartão B" };
+    const list = [start, buy("2026-11-05", "100"), buy("2026-11-25", "10", B), buy("2026-12-05", "100"), buy("2026-12-05", "500", B)];
+    expect(sameDay(list, none, "2026-12-20")).toMatchObject({ total: "600.00", before: "100.00", newCards: ["Cartão B"] });
+    expect(sameDay([...list, buy("2026-10-05", "10", B)], none, "2026-12-20")).toMatchObject({ newCards: [] });
   });
 
   it("o normal é a mediana dos seis meses anteriores até o mesmo dia, com três ou mais", () => {
@@ -52,7 +65,7 @@ describe("sameDay", () => {
   });
 
   it("o primeiro mês do histórico pode estar pela metade: não serve de comparação", () => {
-    expect(sameDay([buy("2026-11-25", "100"), buy("2026-12-26", "50")], none, "2026-12-28")).toMatchObject({ total: "50.00", before: null, usual: null, rose: [] });
+    expect(sameDay([buy("2026-11-25", "100"), buy("2026-12-26", "50")], none, "2026-12-28")).toMatchObject({ total: "50.00", before: null, usual: null, rose: [], newCards: [] });
   });
 
   it("sem compra no mês anterior, não há com o que comparar", () => {
@@ -62,7 +75,7 @@ describe("sameDay", () => {
   it("gasto diluído sai dos dois lados, e diz quanto saiu", () => {
     const [insurance, old] = [buy("2026-12-04", "5000"), buy("2026-11-04", "700")];
     const r = sameDay([start, buy("2026-11-03", "40"), old, insurance, buy("2026-12-03", "60")], new Set([insurance.id, old.id]), "2026-12-20");
-    expect(r).toMatchObject({ until: "2026-12-04", total: "60.00", before: "40.00", left: "5000.00", leftBefore: "700.00" });
+    expect(r).toMatchObject({ until: "2026-12-04", total: "60.00", before: "40.00", spread: "5000.00", spreadBefore: "700.00" });
   });
 
   it("as três categorias que mais subiram, contando a compra dividida em cada parte", () => {

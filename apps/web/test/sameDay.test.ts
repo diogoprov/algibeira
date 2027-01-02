@@ -38,7 +38,7 @@ describe("Compras no cartão", () => {
     await card(
       "Compras no cartão", "De 1º a 10 de dezembro", "R$ 490,00R$ 140,00 a mais que em novembro até esse dia.", "Novembro, até o mesmo dia350,00",
       "mediana de 6 meses50,00", "Supermercado: de R$ 350,00 para R$ 450,00", "Restaurantes: de R$ 0,00 para R$ 40,00",
-      "Fora da conta, por serem gastos diluídos: R$ 1.200,00 em dezembro.", "Última compra no app: Dois, nenhuma em dezembro; Exemplo, 10/12.",
+      "Sem compras no app antes de novembro: Dois.", "Fora da conta, por serem gastos diluídos: R$ 1.200,00 em dezembro.", "Última compra no app: Dois, nenhuma em dezembro; Exemplo, 10/12.",
     );
   });
 

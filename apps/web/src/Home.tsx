@@ -17,7 +17,7 @@ import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult,
 import { priceRises } from "./Spending";
 import { evened } from "./spreads";
 import { treemap } from "./treemap";
-import { UpcomingCard } from "./Upcoming";
+import { dayMonth, UpcomingCard } from "./Upcoming";
 import { formatDate, reviewReason, type Txn } from "./transactionList";
 import { read, useNetWorth } from "./WealthCards";
 
@@ -216,7 +216,6 @@ function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number;
 }
 
 // Compras do mês corrente até a última importada, ao lado das feitas até o mesmo dia do mês anterior. `r` null = nenhuma compra no app.
-const dayMonth = (iso: string) => formatDate(iso).slice(0, 5);
 function PurchasesCard({ r, month, onImport }: { r: SameDay | null; month: number; onImport: () => void }) {
   const [name, previous] = [MONTH_NAME[month - 1]!, MONTH_NAME[(month + 10) % 12]!];
   if (r === null) {
@@ -228,12 +227,13 @@ function PurchasesCard({ r, month, onImport }: { r: SameDay | null; month: numbe
   }
   const day = Number(r.until.slice(8));
   const change = r.before === null ? null : new Decimal(r.total).minus(r.before);
-  const left = [[r.left, name], [r.leftBefore, previous]].filter(([v]) => !new Decimal(v!).isZero());
+  const spread = [[r.spread, name], [r.spreadBefore ?? "0", previous]].filter(([v]) => !new Decimal(v!).isZero());
+  const cardName = (account: string) => account.replace("Cartão ", "");
   return (
     <Card title="Compras no cartão" sub={`De 1º a ${day} de ${name}, pela data da compra. A maior parte só é paga na próxima fatura. De cada compra parcelada, conta a primeira parcela.`}>
       <div className="stat-value">{brl(r.total)}</div>
       <p>
-        {change === null ? "Falta um mês inteiro de compras para comparar."
+        {change === null ? `Não há um mês inteiro de compras em ${previous} para comparar.`
           : change.isZero() ? `O mesmo que em ${previous} até esse dia.`
           : <><strong>{brl(change.abs().toFixed(2))} {change.gt(0) ? "a mais" : "a menos"}</strong> que em {previous} até esse dia.</>}
       </p>
@@ -251,8 +251,9 @@ function PurchasesCard({ r, month, onImport }: { r: SameDay | null; month: numbe
           </ul>
         </>
       )}
-      {left.length > 0 && <p className="muted small">Fora da conta, por serem gastos diluídos: {left.map(([v, m]) => `${brl(v!)} em ${m}`).join(" e ")}.</p>}
-      <p className="muted small">Última compra no app: {r.cards.map((c) => `${c.account.replace("Cartão ", "")}, ${c.last === null ? `nenhuma em ${name}` : dayMonth(c.last)}`).join("; ")}.</p>
+      {spread.length > 0 && <p className="muted small">Fora da conta, por serem gastos diluídos: {list(spread.map(([v, m]) => `${brl(v!)} em ${m}`))}.</p>}
+      {r.newCards.length > 0 && <p className="muted small">Sem compras no app antes de {previous}: {list(r.newCards.map(cardName))}. Parte da diferença pode vir só disso.</p>}
+      <p className="muted small">Última compra no app: {r.cards.map((c) => `${cardName(c.account)}, ${c.last === null ? `nenhuma em ${name}` : dayMonth(c.last)}`).join("; ")}.</p>
     </Card>
   );
 }
