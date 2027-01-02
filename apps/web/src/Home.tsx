@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { MONTH_NAME, reviewSpending, today } from "@finapp/core";
+import { MONTH_NAME, reviewSpending, type SameDay, sameDay, today } from "@finapp/core";
+import { categoryById } from "./categoryList";
 import { LoadError } from "./connection";
 import { Empty, Welcome } from "./Empty";
 import { Card, ColumnChart, GroupItems, NegativeNote, partsTotal, projNote, px, share } from "./figures";
@@ -16,7 +17,7 @@ import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult,
 import { priceRises } from "./Spending";
 import { evened } from "./spreads";
 import { treemap } from "./treemap";
-import { UpcomingCard } from "./Upcoming";
+import { dayMonth, UpcomingCard } from "./Upcoming";
 import { formatDate, reviewReason, type Txn } from "./transactionList";
 import { read, useNetWorth } from "./WealthCards";
 
@@ -214,6 +215,49 @@ function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number;
   );
 }
 
+// Compras do mês corrente até a última importada, ao lado das feitas até o mesmo dia do mês anterior. `r` null = nenhuma compra no app.
+function PurchasesCard({ r, month, onImport }: { r: SameDay | null; month: number; onImport: () => void }) {
+  const [name, previous] = [MONTH_NAME[month - 1]!, MONTH_NAME[(month + 10) % 12]!];
+  if (r === null) {
+    return (
+      <Card title="Compras no cartão" sub={`Nenhuma compra de ${name} no app ainda. Importe a fatura parcial para comparar com ${previous} até o mesmo dia.`}>
+        <div className="actions"><button onClick={onImport}>Importar fatura</button></div>
+      </Card>
+    );
+  }
+  const day = Number(r.until.slice(8));
+  const change = r.before === null ? null : new Decimal(r.total).minus(r.before);
+  const spread = [[r.spread, name], [r.spreadBefore ?? "0", previous]].filter(([v]) => !new Decimal(v!).isZero());
+  const cardName = (account: string) => account.replace("Cartão ", "");
+  return (
+    <Card title="Compras no cartão" sub={`De 1º a ${day} de ${name}, pela data da compra. A maior parte só é paga na próxima fatura. De cada compra parcelada, conta a primeira parcela.`}>
+      <div className="stat-value">{brl(r.total)}</div>
+      <p>
+        {change === null ? `Não há um mês inteiro de compras em ${previous} para comparar.`
+          : change.isZero() ? `O mesmo que em ${previous} até esse dia.`
+          : <><strong>{brl(change.abs().toFixed(2))} {change.gt(0) ? "a mais" : "a menos"}</strong> que em {previous} até esse dia.</>}
+      </p>
+      <table className="mini">
+        <tbody>
+          {r.before !== null && <tr><th scope="row">{previous[0]!.toUpperCase() + previous.slice(1)}, até o mesmo dia</th><td className="num">{formatBRL(r.before)}</td></tr>}
+          {r.usual !== null && <tr><th scope="row">Normal até esse dia, mediana de {r.usualMonths} meses</th><td className="num">{formatBRL(r.usual)}</td></tr>}
+        </tbody>
+      </table>
+      {r.rose.length > 0 && (
+        <>
+          <p className="muted small">Onde mais subiu:</p>
+          <ul className="queue">
+            {r.rose.map((c) => <li key={c.categoryId}>{categoryById(c.categoryId)?.name ?? c.categoryId}: de {brl(c.before)} para {brl(c.now)}</li>)}
+          </ul>
+        </>
+      )}
+      {spread.length > 0 && <p className="muted small">Fora da conta, por serem gastos diluídos: {list(spread.map(([v, m]) => `${brl(v!)} em ${m}`))}.</p>}
+      {r.newCards.length > 0 && <p className="muted small">Sem compras no app antes de {previous}: {list(r.newCards.map(cardName))}. Parte da diferença pode vir só disso.</p>}
+      <p className="muted small">Última compra no app: {r.cards.map((c) => `${cardName(c.account)}, ${c.last === null ? `nenhuma em ${name}` : dayMonth(c.last)}`).join("; ")}.</p>
+    </Card>
+  );
+}
+
 const monthOf = (m: string) => `${MONTH_NAME[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}`;
 function SurplusCard({ m }: { m: MonthlySurplus }) {
   const short = m.surplus.startsWith("-");
@@ -291,6 +335,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   const [pending, setPending] = useState(0);
   const [rises, setRises] = useState<ReturnType<typeof priceRises>>([]);
   const [plan, setPlan] = useState<ReturnType<typeof baseProjection> | null>(null);
+  const [purchases, setPurchases] = useState<{ r: SameDay | null } | null>(null);
   const [goals, setGoals] = useState<SpendingGoal[] | null>(null);
   const [closing, setClosing] = useState<{ period: string; list: ClosingItem[] } | null>(null);
   const [error, setError] = useState(false);
@@ -311,6 +356,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
       if (!active) return;
       setPending(txns.filter((t) => reviewReason(t) !== null).length);
       setRises(priceRises(reviewSpending(loaded.txns, today())));
+      setPurchases({ r: sameDay(loaded.txns, new Set(loaded.spreads.flatMap((s) => s.txnId ?? [])), today()) });
       setPlan(loaded.rules.length > 0 ? baseProjection(loaded, today().slice(0, 7)) : null);
       setGoals(saved);
       setError(false);
@@ -364,6 +410,7 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
       <section className="when-group">
         <h2 className="when">{MONTH_NAME[month - 1]} de {year}</h2>
         <Result s={s} prior={summaries[month - 2]} done={{ income: doneInMonth(data, month, "income"), expense: doneInMonth(data, month, "expense") }} />
+        {purchases && period === today().slice(0, 7) && <PurchasesCard r={purchases.r} month={month} onImport={() => onGo("importar")} />}
         {goals && <GoalsCard list={goalStatus(data, goals, month)} month={month} onEdit={() => onGo("metas")} />}
         {alert && (
           <button className="card notice" onClick={() => onGo("ano")}>

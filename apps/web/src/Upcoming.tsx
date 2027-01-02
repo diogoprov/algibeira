@@ -11,7 +11,7 @@ import { calendarEvents, DAYS, expectedOf, importReminder, typedBalance, type Up
 import { read } from "./WealthCards";
 import { loadYear } from "./yearData";
 
-const dayMonth = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
+export const dayMonth = (d: string) => d.split("-").reverse().slice(0, 2).join("/");
 const nameOf = (i: UpcomingItem) => i.name ?? categoryById(i.categoryId ?? "")?.name ?? "Sem nome";
 const signed = (v: string) => `${v.startsWith("-") ? "" : "+"}${formatBRL(v)}`;
 
