@@ -4,6 +4,7 @@ import { budgetCells, type ExpectedInflation, inflationByYear } from "./annualRe
 import type { StoredRule } from "./Expected";
 import { median } from "./goals";
 import type { BudgetResponse } from "./grid";
+import { leveledCells, type StoredSpread } from "./spreads";
 import { read } from "./WealthCards";
 
 // Dados da projeção, usados em Planejar e no resumo do Início.
@@ -13,6 +14,8 @@ export const [FROM, TO] = [`${YEARS[0]}-01`, `${YEARS[1]}-12`];
 export type SplitTransaction = ReviewTransaction & { readonly parts: readonly TransactionPart[] };
 export interface PlanData {
   cells: BudgetCell[];
+  even: BudgetCell[]; // com os gastos diluídos: só para médias e variação
+  spreads: StoredSpread[];
   rules: StoredRule[];
   txns: SplitTransaction[];
   inflation: ExpectedInflation[];
@@ -26,7 +29,12 @@ export async function loadPlan(): Promise<PlanData> {
   const [budgets, rules, rows, inflation] = await Promise.all([
     Promise.all(years.map((y) => read<BudgetResponse>(`/budget/${y}`))), read<StoredRule[]>("/rules"), read<Row[]>("/transactions"), read<ExpectedInflation[]>("/inflation"),
   ]);
-  return { cells: budgets.flatMap(budgetCells), rules, txns: rows.map((t) => ({ ...t, amount: money(t.amount, t.currency), parts: t.parts.map((p) => ({ ...p, amount: money(p.amount, t.currency) })) })), inflation };
+  const cells = budgets.flatMap(budgetCells);
+  const spreads = budgets[0]!.spreads ?? [];
+  return {
+    cells, even: leveledCells(cells, spreads, today().slice(0, 7)), spreads,
+    rules, txns: rows.map((t) => ({ ...t, amount: money(t.amount, t.currency), parts: t.parts.map((p) => ({ ...p, amount: money(p.amount, t.currency) })) })), inflation,
+  };
 }
 
 // Quanto deve sobrar por mês nos próximos 12 meses abertos, depois de todos os gastos esperados.
@@ -51,11 +59,11 @@ export function monthlySurplus(rows: readonly ProjectedMonth[]): MonthlySurplus 
 }
 
 // Sobra acumulada no fim da projeção, sem cenário: o mesmo número que o Planejar mostra ao abrir.
-export function baseProjection({ cells, rules, txns, inflation }: PlanData, current: string) {
+export function baseProjection({ cells, even, rules, txns, inflation }: PlanData, current: string) {
   const stored = inflationByYear(inflation);
   const missing = YEARS.filter((y) => stored[y] === undefined);
   const prices = { ...stored, ...Object.fromEntries(missing.map((y) => [y, "0"])) };
   const rows = project(cells, rules, current, FROM, TO, undefined, prices);
-  const band = projectionBand(rows, rules, variableTotals(cells, rules, itemizedMonths(txns, current)), null, prices);
+  const band = projectionBand(rows, rules, variableTotals(even, rules, itemizedMonths(txns, current)), null, prices);
   return { surplus: rows.at(-1)!.accumulated, low: band?.low.at(-1) ?? null, high: band?.high.at(-1) ?? null, missing, monthly: monthlySurplus(rows) };
 }

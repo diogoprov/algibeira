@@ -5,6 +5,7 @@ export * from "./sheet.js";
 export * from "./transactions.js";
 export * from "./invoice.js";
 export * from "./tag.js";
+export * from "./spread.js";
 export * from "./importers/xpFatura.js";
 export * from "./importers/interFatura.js";
 export * from "./importers/itauFatura.js";

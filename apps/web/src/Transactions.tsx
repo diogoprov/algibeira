@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { Decimal } from "decimal.js";
-import { MONTH_ABBR } from "@finapp/core";
+import { MONTH_ABBR, type SpreadKind } from "@finapp/core";
 import { LoadError, reach } from "./connection";
 import { CategoryPicker, type Groups } from "./CategoryPicker";
 import { Empty, type Go } from "./Empty";
 import { allCategories, categoryById, categoryGroups, groupedOptions } from "./categoryList";
 import { send, useSave } from "./api";
 import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
+import { SpreadForm } from "./SpreadForm";
+import { SPREAD_LABEL, type StoredSpread } from "./spreads";
 import { brl, inCurrency, typedBRL } from "./format";
 import { byDay, byName, cashMonths, type Filter, filterTransactions, formatDate, isRefund, longDate, NO_FILTER, remainder, reviewReason, shares, totalBRL, type Txn } from "./transactionList";
 
@@ -20,6 +22,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
   const [list, setList] = useState<Txn[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tags, setTags] = useState<TagName[]>([]);
+  const [spreads, setSpreads] = useState<ReadonlyMap<number, SpreadKind>>(new Map()); // por compra
   // Marcar várias: começa com todas as da lista filtrada, menos as que o usuário tirar.
   const [picking, setPicking] = useState(false);
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
@@ -31,8 +34,8 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
 
   useEffect(() => {
     const read = (path: string) => reach(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
-    Promise.all([read("/api/transactions"), read("/api/tags")])
-      .then(([txns, names]) => { setTags(names as TagName[]); setList(txns as Txn[]); })
+    Promise.all([read("/api/transactions"), read("/api/tags"), read("/api/spreads")])
+      .then(([txns, names, spread]) => { setSpreads(new Map((spread as StoredSpread[]).flatMap((s) => (s.txnId === null ? [] : [[s.txnId, s.kind] as const])))); setTags(names as TagName[]); setList(txns as Txn[]); })
       .catch(() => setFailed(true));
   }, []);
 
@@ -93,6 +96,17 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
     }));
   const apply = (marks: Mark[]) => setList((prev) => prev && prev.map((t) => { const m = marks.find((x) => x.id === t.id); return m ? { ...t, tagId: m.tagId } : t; }));
   const tagging: Tagging = { tags, mark };
+  const dilute = (t: Txn, kind: SpreadKind | null, onDone: () => void) =>
+    void run(async () => {
+      const before = spreads.get(t.id) ?? null;
+      setLast(null);
+      await send("/spreads", { txnId: t.id, kind });
+      setSpreads((prev) => { const next = new Map(prev); if (kind === null) next.delete(t.id); else next.set(t.id, kind); return next; });
+      setLast({ text: kind === null ? `${t.description} voltou a contar inteiro nas médias.` : `${t.description}: ${SPREAD_LABEL[kind]}.`, undo: () => spreading.dilute(t, before, () => setLast(null)) });
+      onDone();
+      onChanged();
+    });
+  const spreading: Spreading = { spreads, dilute };
 
   const shown = useMemo(() => (list ? filterTransactions(list, filter) : []), [list, filter]);
   if (!list) return failed ? <LoadError>Não consegui ler os lançamentos.</LoadError> : <p className="muted">Lendo…</p>;
@@ -175,7 +189,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       {shown.length === 0 ? (
         <p className="muted">{filter.onlyReview && !filtered ? "Nada para revisar." : "Nenhum lançamento com esses filtros."}</p>
       ) : (
-        filter.onlyReview ? <Queue list={shown} save={save} split={split} tagging={tagging} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} tagging={tagging} busy={busy} pick={picking ? { skipped, toggle: (id) => setSkipped((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; }) } : undefined} />
+        filter.onlyReview ? <Queue list={shown} save={save} split={split} tagging={tagging} spreading={spreading} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} tagging={tagging} spreading={spreading} busy={busy} pick={picking ? { skipped, toggle: (id) => setSkipped((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; }) } : undefined} />
       )}
       {/* Preso embaixo da janela: quem rolou a lista também vê, e pode desfazer. */}
       {(error || last) && (
@@ -197,7 +211,8 @@ type Save = (txns: Txn[], categoryId: string) => void;
 type Split = (t: Txn, parts: { categoryId: string; amount: string }[], onDone: () => void) => void;
 interface Mark { id: number; tagId: number | null }
 interface Tagging { tags: TagName[]; mark: (txns: readonly Txn[], choice: TagChoice, onDone: () => void) => void }
-interface Saving { save: Save; split: Split; tagging: Tagging; busy: boolean; pick?: Picking | undefined }
+interface Spreading { spreads: ReadonlyMap<number, SpreadKind>; dilute: (t: Txn, kind: SpreadKind | null, onDone: () => void) => void }
+interface Saving { save: Save; split: Split; tagging: Tagging; spreading: Spreading; busy: boolean; pick?: Picking | undefined }
 interface Picking { skipped: ReadonlySet<number>; toggle: (id: number) => void } // só ao marcar várias
 
 function Total({ txns, categoryId }: { txns: Txn[]; categoryId?: string }) {
@@ -234,11 +249,11 @@ function Day({ date, txns, categoryId, ...saving }: { date: string; txns: Txn[];
 }
 
 // Primeiro o que dá para resolver aqui: a categoria. Sem fatura, só a importação resolve.
-function Queue({ list, save, split, tagging, busy }: { list: Txn[] } & Saving) {
+function Queue({ list, save, split, tagging, spreading, busy }: { list: Txn[] } & Saving) {
   const groups = byName(list.filter((t) => reviewReason(t) === "category"));
   const single = groups.filter((g) => g.txns.length === 1).flatMap((g) => g.txns);
   const noInvoice = list.filter((t) => reviewReason(t) === "invoice");
-  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} tagging={tagging} busy={busy} dated keep={keep} />)}</ul>;
+  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} tagging={tagging} spreading={spreading} busy={busy} dated keep={keep} />)}</ul>;
   return (
     <>
       {groups.length > 0 && <p className="muted small">Estes estão em “Outros”. Escolha a categoria certa ou mantenha em Outros: nos dois casos, saem da fila.</p>}
@@ -276,9 +291,15 @@ function Together({ txns, save, busy }: { txns: Txn[] } & Pick<Saving, "save" | 
   );
 }
 
-function Row({ t, save, split, tagging, busy, pick, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
+// Abaixo disto, 1/12 quase não muda a média, e o botão só encheria a lista.
+const SPREAD_FROM = 500;
+
+function Row({ t, save, split, tagging, spreading, busy, pick, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
   const [splitting, setSplitting] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [diluting, setDiluting] = useState(false);
+  const spread = spreading.spreads.get(t.id) ?? null;
+  const large = t.installment === null && t.cashDate !== null && t.currency === "BRL" && new Decimal(t.amount).gte(SPREAD_FROM);
   const tag = tagging.tags.find((x) => x.id === t.tagId);
   const symbol = t.currency === "USD" ? "US$" : "R$";
   const details = [
@@ -297,6 +318,7 @@ function Row({ t, save, split, tagging, busy, pick, dated = false, keep = false 
           {details.filter(Boolean).join(" · ")}
           {tag && <> · <span className="tag">{tag.name}</span></>}
           {!pick && <button className="link keep" disabled={busy} aria-expanded={marking} aria-label={`${tag ? "Mudar o marcador de" : "Marcar"} ${t.description}`} onClick={() => setMarking(!marking)}>{tag ? "mudar" : "marcar"}</button>}
+          {!pick && (large || spread) && <button className="link keep" disabled={busy} aria-expanded={diluting} aria-label={spread ? `${t.description}: ${SPREAD_LABEL[spread]}. Mudar` : `Diluir ${t.description}`} onClick={() => setDiluting(!diluting)}>{spread ? SPREAD_LABEL[spread] : "diluir"}</button>}
         </span>
         {t.parts.length > 0 && <span className="txn-details">Dividido: {shares(t).map((s) => `${categoryById(s.categoryId)?.name ?? s.categoryId} ${inCurrency(symbol, s.amount)}`).join(" + ")}</span>}
       </span>
@@ -308,6 +330,7 @@ function Row({ t, save, split, tagging, busy, pick, dated = false, keep = false 
       </span>
       <span className="txn-value">{inCurrency(symbol, t.amount)}</span>
       {marking && <TagForm tags={tagging.tags} current={t.tagId} what={t.description} busy={busy} onApply={(choice) => tagging.mark([t], choice, () => setMarking(false))} onClose={() => setMarking(false)} />}
+      {diluting && <SpreadForm what={t.description} amount={t.amount} current={spread} busy={busy} onApply={(kind) => spreading.dilute(t, kind, () => setDiluting(false))} onClose={() => setDiluting(false)} />}
       {splitting && <SplitForm t={t} symbol={symbol} split={split} busy={busy} onClose={() => setSplitting(false)} />}
     </li>
   );

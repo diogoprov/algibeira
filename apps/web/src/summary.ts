@@ -198,14 +198,15 @@ export interface ItemDetail {
   n: number;
 }
 
-export function groupDetail(data: BudgetResponse, group: string, month: number): ItemDetail[] {
+// `even`: o ano com os gastos diluídos, só para a média.
+export function groupDetail(data: BudgetResponse, group: string, month: number, even = data): ItemDetail[] {
   const cats = data.categories.filter((c) => c.kind === "expense" && c.group === group);
   const order = (d: ItemDetail) => new Decimal(d.amount ?? "-Infinity");
   return cats
     .filter((c) => data.cells.some((x) => x.categoryId === c.id))
     .map((c): ItemDetail => {
       const cells = data.cells.filter((x) => x.categoryId === c.id);
-      const realized = cells.filter((x) => x.status === "realized");
+      const realized = even.cells.filter((x) => x.categoryId === c.id && x.status === "realized");
       const current = cells.find((x) => x.month === month);
       return {
         name: c.name,

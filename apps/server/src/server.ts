@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, type TaxReturn, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
+import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, kindOf, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, spreadTotal, type TaxReturn, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -58,10 +58,13 @@ import {
   setTransactionParts,
   deleteTag,
   lineTags,
+  accountValues,
+  loadSpreads,
   loadTags,
   type Mark,
   saveTag,
   setLineTag,
+  setSpread,
   setTransactionTags,
   TransactionError,
   importPay,
@@ -125,7 +128,7 @@ const isMark = (m: unknown): m is Mark => {
   const { id, tagId } = (m ?? {}) as { id?: unknown; tagId?: unknown };
   return Number.isInteger(id) && (tagId === null || Number.isInteger(tagId));
 };
-function tagAnswer(res: ServerResponse, action: () => unknown): void {
+function transactionAnswer(res: ServerResponse, action: () => unknown): void {
   try {
     return send(res, 200, action());
   } catch (e) {
@@ -304,24 +307,33 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           throw e;
         }
       }
+      // Gastos diluídos: a lista, e diluir ou parar de diluir uma compra ou o valor de uma categoria num mês.
+      if (req.method === "GET" && req.url === "/spreads") return send(res, 200, loadSpreads(db));
+      if (req.method === "POST" && req.url === "/spreads") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        const target = Number.isInteger(b.txnId) ? { txnId: b.txnId as number }
+          : typeof b.categoryId === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(b.month)) ? { categoryId: b.categoryId, month: String(b.month) } : null;
+        if (target === null || !["yearly", "once", "none", null].includes(b.kind as string | null)) return send(res, 400, { error: "Escolha o gasto e como diluir." });
+        return transactionAnswer(res, () => (setSpread(db, target, b.kind as "yearly" | "once" | "none" | null), { ok: true }));
+      }
       // Marcadores: a lista com os totais, criar ou renomear, apagar, e pôr ou tirar de compras e de uma linha do extrato.
       if (req.method === "GET" && req.url === "/tags") return send(res, 200, loadTags(db));
       const tag = req.method === "DELETE" ? /^\/tags\/(\d+)$/.exec(req.url ?? "") : null;
-      if (tag) return tagAnswer(res, () => (deleteTag(db, Number(tag[1])), { ok: true }));
+      if (tag) return transactionAnswer(res, () => (deleteTag(db, Number(tag[1])), { ok: true }));
       if (req.method === "POST" && req.url === "/tags") {
         const { id, name } = (await readJson(req)) as { id?: unknown; name?: unknown };
         if ((id !== null && !Number.isInteger(id)) || typeof name !== "string") return send(res, 400, { error: "id e name são obrigatórios" });
-        return tagAnswer(res, () => saveTag(db, id as number | null, name));
+        return transactionAnswer(res, () => saveTag(db, id as number | null, name));
       }
       if (req.method === "POST" && req.url === "/transactions/tag") {
         const { marks } = (await readJson(req)) as { marks?: unknown };
         if (!Array.isArray(marks) || marks.length === 0 || !marks.every(isMark)) return send(res, 400, { error: "marks é obrigatório" });
-        return tagAnswer(res, () => ({ others: setTransactionTags(db, marks) }));
+        return transactionAnswer(res, () => ({ others: setTransactionTags(db, marks) }));
       }
       if (req.method === "POST" && req.url === "/statements/tag") {
         const mark = await readJson(req);
         if (!isMark(mark)) return send(res, 400, { error: "id e tagId são obrigatórios" });
-        return tagAnswer(res, () => (setLineTag(db, mark), { ok: true }));
+        return transactionAnswer(res, () => (setLineTag(db, mark), { ok: true }));
       }
       if (req.method === "GET" && req.url === "/accounts") {
         return send(res, 200, accountBalances(db).map((b) => ({ ...b, amount: b.amount.amount.toString() })));
@@ -634,6 +646,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         const year = Number(budget[1]);
         const done = loadHappened(db);
         const own = loadOwnCells(db);
+        const account = accountValues(db);
         const cells = loadGrid(db)
           .filter((c) => c.year === year)
           .map((c) => ({
@@ -644,11 +657,12 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
             provenance: c.provenance,
             status: c.status,
             own: own.get(cellKey(c))?.amount.amount.toString() ?? null, // a parte editável; o resto vem de faturas e extratos
+            ...(kindOf(c.categoryId) === "expense" ? { account: spreadTotal(account(c.categoryId, `${year}-${String(c.month).padStart(2, "0")}`)).toString() } : {}), // tudo o que não é compra do cartão
             // Mês aberto: quanto do valor já aconteceu; o resto é previsão.
             ...(c.status === "projected" && done.has(cellKey(c)) ? { done: done.get(cellKey(c))!.toString() } : {}),
           }));
         // Orçado congelado do ano (vazio se o ano não foi congelado).
-        return send(res, 200, { year, categories: loadCategories(db), cells, plan: loadPlan(db, year) });
+        return send(res, 200, { year, categories: loadCategories(db), cells, plan: loadPlan(db, year), spreads: loadSpreads(db) });
       }
       return send(res, 404, { error: "não encontrado" });
     } catch {
@@ -662,6 +676,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
 // POST /import/invoice?nome=<arquivo>&confirmar=1 — fatura de cartão no arquivo do banco (CSV da XP,
 // PDF do Inter). O nome só serve para achar o vencimento no CSV. Sem confirmar, só prévia.
 // aceito=1: o usuário leu o aviso de compra que sai, repetida ou de mês fechado.
+// diluir=1: a compra que parece repetir um gasto anual também conta em 12 partes.
 async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const q = new URL(req.url ?? "", "http://127.0.0.1").searchParams;
   const bytes = await readBody(req, MAX_UPLOAD);
@@ -674,7 +689,7 @@ async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: S
   }
   let r;
   try {
-    r = importInvoice(db, parsed, q.get("confirmar") === "1", { accepted: q.get("aceito") === "1" });
+    r = importInvoice(db, parsed, q.get("confirmar") === "1", { accepted: q.get("aceito") === "1", spread: q.get("diluir") === "1" });
   } catch (e) {
     if (e instanceof UnconfirmedError) return send(res, 409, { error: e.message });
     throw e;
@@ -692,7 +707,7 @@ async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: S
     total: r.total.toString(),
     month: { before: r.month.before.toString(), after: r.month.after.toString() },
     resolved: r.resolved.map((t) => ({ ...item(t), billed: t.billed.toString() })),
-    added: r.added.map(item),
+    added: r.added.map((t) => ({ ...item(t), tag: t.tag, yearly: t.yearly })),
     repeated: r.repeated.map((t) => ({ ...item(t), otherDueDate: t.otherDueDate })),
     removed: r.removed.map(item),
   });

@@ -16,6 +16,8 @@ import { MonthSelect } from "./MonthSelect";
 import type { MonthRates } from "./netWorth";
 import { FROM, loadPlan, type PlanData, type SplitTransaction, TO, YEARS } from "./projection";
 import { type Drop, Spending } from "./Spending";
+import { SpreadCard } from "./SpreadCard";
+import { undilutedPurchases, type StoredSpread } from "./spreads";
 import { read } from "./WealthCards";
 
 const EXTRA_KEY = "finapp-renda-extra"; // o último valor digitado, só neste computador
@@ -27,8 +29,8 @@ const percentTyped = (text: string) => {
   return v && new Decimal(v).lte(100) ? v : null;
 };
 
-function Projection({ view, cells, rules, txns, expected, onInflation }: {
-  view: View; cells: BudgetCell[]; rules: RecurringRule[]; txns: SplitTransaction[]; expected: ExpectedInflation[]; onInflation: (list: ExpectedInflation[]) => void;
+function Projection({ view, cells, even, spreads, rules, txns, expected, onInflation, onSpread }: {
+  view: View; cells: BudgetCell[]; even: BudgetCell[]; spreads: StoredSpread[]; onSpread: () => Promise<void>; rules: RecurringRule[]; txns: SplitTransaction[]; expected: ExpectedInflation[]; onInflation: (list: ExpectedInflation[]) => void;
 }) {
   const current = today().slice(0, 7);
   const start = FROM > current ? FROM : addMonths(current, 1); // primeiro mês em que um cenário ainda muda algo
@@ -67,7 +69,7 @@ function Projection({ view, cells, rules, txns, expected, onInflation }: {
   const shown = active ? scenario : base;
   const saved = new Decimal(project(cells, rules, current, FROM, TO, { cut: null, extra: null, drops: dropped }, inflation).at(-1)!.accumulated).minus(base.at(-1)!.accumulated);
   const months = itemizedMonths(txns, current);
-  const band = projectionBand(shown, rules, variableTotals(cells, rules, months), cutOn && cutValue ? { percent: cutValue, from: cutFrom } : null, inflation);
+  const band = projectionBand(shown, rules, variableTotals(even, rules, months), cutOn && cutValue ? { percent: cutValue, from: cutFrom } : null, inflation);
   const june = `${YEARS[`${YEARS[0]}-06` >= start ? 0 : 1]}-06`;
   const typical = base.find((r) => r.month === june)!; // longe das contas de começo e fim de ano
   const yearSum = (rows: ProjectedMonth[], y: number, key: "income" | "expense" | "surplus") =>
@@ -189,10 +191,12 @@ function Projection({ view, cells, rules, txns, expected, onInflation }: {
       <div hidden={view !== "metas"}>
       <Spending
         review={reviewSpending(txns, today())}
-        unusual={unusualMonths(txns.flatMap(splitParts), cells, months)}
+        unusual={unusualMonths(undilutedPurchases(txns, spreads).flatMap(splitParts), even, months)}
         repeated={repeatedCharges(txns)}
-        spending={categorySpending(cells, months)}
+        spending={categorySpending(even, months)}
         months={months}
+        spreads={spreads}
+        onSpread={onSpread}
         rules={rules}
         base={typical}
         saved={saved.toFixed(2)}
@@ -249,19 +253,22 @@ function Instalments({ cdi }: { cdi: { percent: string; months: number } | null 
 export function Plan({ view, onChanged, onGo }: { view: View; onChanged: () => void; onGo: Go }) {
   const [loaded, setLoaded] = useState<(PlanData & { rates: MonthRates[] }) | null>(null);
   const [error, setError] = useState(false);
-  useEffect(() => {
-    Promise.all([loadPlan(), read<MonthRates[]>("/rates")]).then(
-      ([plan, rates]) => setLoaded({ ...plan, rates }),
-      () => setError(true),
-    );
-  }, []);
+  const load = async () => {
+    const [plan, rates] = await Promise.all([loadPlan(), read<MonthRates[]>("/rates")]);
+    setLoaded({ ...plan, rates });
+  };
+  useEffect(() => void load().catch(() => setError(true)), []);
+  const onSpread = async () => {
+    await load();
+    onChanged();
+  };
   if (error) return <LoadError>Não consegui ler os dados da projeção.</LoadError>;
   if (!loaded) return null;
   return (
     <>
-      <div hidden={view !== "metas"}><GoalsForm cells={loaded.cells} /></div>
+      <div hidden={view !== "metas"}><GoalsForm cells={loaded.cells} spreads={loaded.spreads} /><SpreadCard spreads={loaded.spreads} onChanged={onSpread} /></div>
       {loaded.rules.length > 0 ? (
-        <Projection view={view} cells={loaded.cells} rules={loaded.rules} txns={loaded.txns} expected={loaded.inflation} onInflation={(inflation) => { setLoaded({ ...loaded, inflation }); onChanged(); }} />
+        <Projection view={view} cells={loaded.cells} even={loaded.even} spreads={loaded.spreads} onSpread={onSpread} rules={loaded.rules} txns={loaded.txns} expected={loaded.inflation} onInflation={(inflation) => { setLoaded({ ...loaded, inflation }); onChanged(); }} />
       ) : view !== "esperados" && (
         <Empty title="Ainda não dá para projetar" actions={[["Preencher renda e gastos", () => onGo("esperados")]]}>
           Diga quanto espera receber e gastar por mês. Com isso, o app calcula a sobra dos próximos dois anos e mostra onde dá para cortar.
@@ -269,7 +276,7 @@ export function Plan({ view, onChanged, onGo }: { view: View; onChanged: () => v
       )}
       <div hidden={view !== "projecao"}><Instalments cdi={yearlyCdi(loaded.rates, today())} /></div>
       <div hidden={view !== "esperados"}>
-        <Expected cells={loaded.cells} rules={loaded.rules} until={TO} onChange={(rules) => { setLoaded({ ...loaded, rules }); onChanged(); }} />
+        <Expected cells={loaded.even} rules={loaded.rules} until={TO} onChange={(rules) => { setLoaded({ ...loaded, rules }); onChanged(); }} />
       </div>
     </>
   );

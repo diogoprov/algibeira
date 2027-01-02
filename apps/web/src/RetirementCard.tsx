@@ -15,6 +15,7 @@ import type { View } from "./menu";
 import { LifeCycleCard } from "./LifeCycleCard";
 import { ObjectivesCard } from "./ObjectivesCard";
 import { Unsaved } from "./Unsaved";
+import { typicalNote } from "./spreads";
 import { read } from "./WealthCards";
 
 interface Loaded { years: BudgetResponse[]; returns: AccountReturn[]; rates: MonthRates[] }
@@ -68,7 +69,7 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
 
   const plan = planOf(draft);
   const typical = monthlySpending(loaded.years, on.slice(0, 7));
-  const spending = plan.spending !== null && retirementProblem(plan) === null ? { total: new Decimal(plan.spending), fixed: new Decimal(0), months: [] } : typical;
+  const spending = plan.spending !== null && retirementProblem(plan) === null ? { total: new Decimal(plan.spending), fixed: new Decimal(0), yearly: new Decimal(0), months: [] } : typical;
   const known = measured(loaded.years, loaded.returns, loaded.rates, invested, plan.excluded, on);
   const view = retirementView(plan, known, invested, spending, on);
   const closed = known.monthly?.months === 1 ? "um mês fechado" : `${known.monthly?.months} meses fechados`;
@@ -191,7 +192,7 @@ export function RetirementCard({ view: screen, version, onGo }: { view: View; ve
             {known.monthly && (known.monthly.amount.gte(0)
               ? `Aplicação: em média ${brl(known.monthly.amount.toFixed(2))} por mês, já descontados os resgates, em ${closed}. `
               : `Aplicação: em ${closed}, você resgatou mais do que aplicou, ${brl(known.monthly.amount.abs().toFixed(2))} por mês em média; digite quanto pretende aplicar. `)}
-            {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. A renda ao parar, vazia, é igual à despesa. `}
+            {typical && `Despesa: a do meio entre ${typical.months.length === 1 ? "um mês fechado" : `${typical.months.length} meses fechados`}, ${brl(typical.total.toFixed(2))}; troque se eles tiveram gastos que não se repetem. ${typicalNote(typical, loaded.years[0]!.spreads ?? [])} A renda ao parar, vazia, é igual à despesa. `}
             {known.rate
               ? `Rendimento médio: ${comma(known.rate.percent.toString())}% ao ano em ${list(known.rate.accounts)}, já sem a inflação e com 15% de Imposto de Renda sobre o ganho, medido em ${known.rate.months === 1 ? "um mês" : `${known.rate.months} meses`}. ${known.rate.percent.gt(0) ? "É pouco tempo para prever décadas: troque se achar alto ou baixo demais." : "Como não passou da inflação, digite um valor."}`
               : "Rendimento médio: falta a rentabilidade de alguma conta ou o IPCA dos mesmos meses; digite um valor."}

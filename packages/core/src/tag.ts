@@ -45,8 +45,10 @@ export function purchaseDate({ date, installment }: { readonly date: string; rea
   const month = m - installment.n; // 0 = janeiro
   return new Date(Date.UTC(y, month, Math.min(d, new Date(Date.UTC(y, month + 1, 0)).getUTCDate()))).toISOString().slice(0, 10);
 }
-const letters = (t: Purchase) => (t.bankDescription ?? t.description).replace(/\P{L}/gu, "").toUpperCase();
-function sameStart(a: string, b: string): boolean {
+const letters = (name: string) => name.replace(/\P{L}/gu, "").toUpperCase();
+// O nome do lugar muda entre as faturas: valem as 6 primeiras letras.
+export function samePlace(nameA: string, nameB: string): boolean {
+  const [a, b] = [letters(nameA), letters(nameB)];
   const size = Math.min(6, a.length, b.length);
   return size > 0 && a.slice(0, size) === b.slice(0, size);
 }
@@ -58,6 +60,6 @@ export function samePurchase(a: Purchase, b: Purchase): boolean {
     a.installment !== null && b.installment !== null &&
     a.account === b.account && a.installment.of === b.installment.of && a.installment.n !== b.installment.n &&
     a.amount.currency === b.amount.currency && a.amount.amount.minus(b.amount.amount).abs().lte("0.5") &&
-    Math.abs(Date.parse(purchaseDate(a)) - Date.parse(purchaseDate(b))) <= 3 * 86_400_000 && sameStart(letters(a), letters(b))
+    Math.abs(Date.parse(purchaseDate(a)) - Date.parse(purchaseDate(b))) <= 3 * 86_400_000 && samePlace(a.bankDescription ?? a.description, b.bankDescription ?? b.description)
   );
 }

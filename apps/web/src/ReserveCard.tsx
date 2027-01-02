@@ -7,6 +7,7 @@ import type { BudgetResponse } from "./grid";
 import { bandOf, type LiquidityRow, termText, WITHIN_MONTH } from "./liquidity";
 import { monthlySpending, type Reserve, type ReserveSource, reserveStatus, sameSource } from "./reserve";
 import { Unsaved } from "./Unsaved";
+import { typicalNote } from "./spreads";
 import { read } from "./WealthCards";
 
 const label = (s: ReserveSource) => (s.asset === null ? s.account : `${s.asset} (${s.account})`);
@@ -68,7 +69,7 @@ export function ReserveCard({ options, years, version }: { options: LiquidityRow
       )}
       {spending ? (
         <p className="card-sub">
-          {sources.length > 0 && `${brl(s.saved.toFixed(2))} separados. `}Despesa de um mês típico: {brl(spending.total.toFixed(2))}. É a mediana de {spending.months.length === 1 ? "um mês fechado" : `${spending.months.length} meses fechados`}, de {short(spending.months[0]!)} a {short(spending.months.at(-1)!)}: uma compra grande isolada quase não a muda.
+          {sources.length > 0 && `${brl(s.saved.toFixed(2))} separados. `}Despesa de um mês típico: {brl(spending.total.toFixed(2))}. É a mediana de {spending.months.length === 1 ? "um mês fechado" : `${spending.months.length} meses fechados`}, de {short(spending.months[0]!)} a {short(spending.months.at(-1)!)}: uma compra grande isolada quase não a muda. {typicalNote(spending, years[0]!.spreads ?? [])}
           {sources.length > 0 && s.coversFixed !== null && ` Só com os custos fixos, de ${brl(spending.fixed.toFixed(2))}, a reserva dura ${monthsText(s.coversFixed)}.`}
         </p>
       ) : <p className="card-sub">Ainda não há um mês fechado, com todas as despesas realizadas, para comparar.</p>}

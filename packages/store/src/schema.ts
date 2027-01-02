@@ -96,6 +96,18 @@ export function openStore(path: string): DatabaseSync {
       name TEXT NOT NULL UNIQUE
     ) STRICT;
 
+    -- Gasto grande fora das médias: uma compra, ou o que a conta pagou numa categoria em um mês.
+    -- yearly = conta em 12 partes; once = não conta; none = o usuário disse que o gasto parecido não é para diluir.
+    CREATE TABLE IF NOT EXISTS spread (
+      id          INTEGER PRIMARY KEY,
+      txn_id      INTEGER UNIQUE REFERENCES txn(id) ON DELETE CASCADE,
+      category_id TEXT,
+      month       TEXT,
+      kind        TEXT NOT NULL CHECK (kind IN ('yearly', 'once', 'none')),
+      UNIQUE (category_id, month),
+      CHECK ((txn_id IS NULL) = (category_id IS NOT NULL) AND (txn_id IS NULL) = (month IS NOT NULL))
+    ) STRICT;
+
     -- Pedaços de uma compra mista que o usuário pôs em outra categoria. O resto fica na categoria do lançamento.
     CREATE TABLE IF NOT EXISTS txn_part (
       txn_id      INTEGER NOT NULL REFERENCES txn(id) ON DELETE CASCADE,
@@ -305,7 +317,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-export const SCHEMA_VERSION = 29;
+export const SCHEMA_VERSION = 30;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -433,6 +445,7 @@ function migrate(db: DatabaseSync): void {
     for (const table of ["txn", "statement_line"]) {
       if (!hasColumn(db, table, "tag_id")) db.exec(`ALTER TABLE ${table} ADD COLUMN tag_id INTEGER REFERENCES tag(id) ON DELETE SET NULL`);
     }
+    // v30 (01/01/2027): spread (criada acima).
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (e) {
