@@ -67,11 +67,11 @@ export function importInvoice(
     account, date: l.date, cashDate: dueDate, amount: l.amount, description: l.description,
     categoryId: suggestCategory(l.description, history), installment: l.installment,
   });
-  // Parcela nova de uma compra marcada herda o marcador. Se as que já estão no app divergem, o usuário decide.
+  // Parcela nova herda o marcador e a nota da compra. Se as que já estão no app divergem, o usuário decide.
   const tagNames = new Map((db.prepare("SELECT id, name FROM tag").all() as { id: number; name: string }[]).map((t) => [t.id, t.name]));
-  const tagOf = (t: Transaction): number | null => {
-    const tags = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s.tagId));
-    return tags.size === 1 ? [...tags][0]! : null;
+  const inherited = (t: Transaction, key: "tagId" | "noteId"): number | null => {
+    const ids = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s[key]));
+    return ids.size === 1 ? [...ids][0]! : null;
   };
   const keys = dedupeKeys(lines.map(toTxn));
   // Chave já usada por uma linha que fica: passa para a próxima ocorrência livre.
@@ -88,7 +88,7 @@ export function importInvoice(
     if (other && other !== dueDate) repeated.push({ ...t, otherDueDate: other });
     while (taken.has(key)) key = key.replace(/\d+$/, (n) => String(Number(n) + 1));
     taken.set(key, dueDate);
-    return { t, key, tagId: tagOf(t) };
+    return { t, key, tagId: inherited(t, "tagId"), noteId: inherited(t, "noteId") };
   });
   const total = sum(lines.map((l) => l.amount), "BRL").amount;
   // Estorno posto em receita não mexe na despesa do mês.
@@ -131,7 +131,12 @@ export function importInvoice(
        ON CONFLICT (account, due_date) DO UPDATE SET total = excluded.total, import_batch_id = excluded.import_batch_id`,
     ).run(account, dueDate, total.toString(), id);
     const remove = db.prepare("DELETE FROM txn WHERE id = ?");
-    for (const r of m.missing) remove.run(r.id);
+    // A nota não sai com a compra: fica solta em Lançamentos, dizendo de onde veio.
+    const loosen = db.prepare("UPDATE note SET origin = ? WHERE id = ?");
+    for (const r of m.missing) {
+      if (r.noteId !== null) loosen.run(`${r.description}, ${r.date.split("-").reverse().join("/")}, R$ ${r.amount.amount.toFixed(2).replace(".", ",")}`, r.noteId);
+      remove.run(r.id);
+    }
     // A data do banco também vale: o app já teve compra com o mês trocado.
     const learn = db.prepare("UPDATE txn SET bank_description = ?, date = ? WHERE id = ?");
     for (const { line, row } of [...m.matched, ...m.resolved]) learn.run(line.description, line.date, row.id);
@@ -140,13 +145,13 @@ export function importInvoice(
     for (const { line, row } of m.resolved) resolve.run(account, dueDate, line.amount.amount.toString(), row.id);
     const insert = db.prepare(
       `INSERT INTO txn (account, date, cash_date, amount, currency, description, bank_description, category_id,
-                        installment_n, installment_count, dedupe_key, import_batch_id, tag_id)
-       VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        installment_n, installment_count, dedupe_key, import_batch_id, tag_id, note_id)
+       VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const [i, { t, key, tagId }] of added.entries()) {
+    for (const [i, { t, key, tagId, noteId }] of added.entries()) {
       const { lastInsertRowid } = insert.run(
         account, t.date, dueDate, t.amount.amount.toString(), t.description, t.description, t.categoryId,
-        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId,
+        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId, noteId,
       );
       if (spread && yearly[i] !== null) setSpread(db, { txnId: Number(lastInsertRowid) }, "yearly");
     }

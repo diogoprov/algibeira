@@ -87,13 +87,28 @@ export function openStore(path: string): DatabaseSync {
       installment_count INTEGER,
       dedupe_key        TEXT NOT NULL UNIQUE,
       import_batch_id   INTEGER NOT NULL REFERENCES import_batch(id),
-      tag_id            INTEGER REFERENCES tag(id) ON DELETE SET NULL
+      tag_id            INTEGER REFERENCES tag(id) ON DELETE SET NULL,
+      note_id           INTEGER REFERENCES note(id) ON DELETE SET NULL
     ) STRICT;
 
     -- Marcadores do usuário: cruzam categorias e só somam. Compra e linha de extrato têm no máximo um.
     CREATE TABLE IF NOT EXISTS tag (
       id   INTEGER PRIMARY KEY,
       name TEXT NOT NULL UNIQUE
+    ) STRICT;
+
+    -- Nota do usuário, a mesma em todas as parcelas da compra, e os arquivos dela, que ficam na pasta anexos/.
+    CREATE TABLE IF NOT EXISTS note (
+      id     INTEGER PRIMARY KEY,
+      text   TEXT NOT NULL,
+      origin TEXT  -- a compra que uma fatura tirou do app, para a nota que ficou solta
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS attachment (
+      id      INTEGER PRIMARY KEY,
+      note_id INTEGER NOT NULL REFERENCES note(id) ON DELETE CASCADE,
+      name    TEXT NOT NULL,  -- como o usuário o chamava
+      file    TEXT NOT NULL,  -- nome na pasta; o mesmo arquivo pode servir a mais de uma nota
+      size    INTEGER NOT NULL
     ) STRICT;
 
     -- Gasto grande fora das médias: uma compra, ou o que a conta pagou numa categoria em um mês.
@@ -146,7 +161,8 @@ export function openStore(path: string): DatabaseSync {
       import_batch_id INTEGER NOT NULL REFERENCES import_batch(id),
       decision        TEXT CHECK (decision IN ('budgeted', 'entry', 'outside')),
       category_id     TEXT,
-      tag_id          INTEGER REFERENCES tag(id) ON DELETE SET NULL
+      tag_id          INTEGER REFERENCES tag(id) ON DELETE SET NULL,
+      note_id         INTEGER REFERENCES note(id) ON DELETE SET NULL
     ) STRICT;
 
     -- Séries públicas do Banco Central, por mês. O mês em curso é parcial e muda a cada atualização.
@@ -317,7 +333,7 @@ export function openStore(path: string): DatabaseSync {
 
 // Versão do schema em PRAGMA user_version. Banco novo já nasce na versão atual (as tabelas acima
 // têm todas as colunas); banco antigo recebe as migrações em ordem, cada uma numa transação.
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 
 function hasColumn(db: DatabaseSync, table: string, column: string): boolean {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
@@ -446,6 +462,10 @@ function migrate(db: DatabaseSync): void {
       if (!hasColumn(db, table, "tag_id")) db.exec(`ALTER TABLE ${table} ADD COLUMN tag_id INTEGER REFERENCES tag(id) ON DELETE SET NULL`);
     }
     // v30 (01/01/2027): spread (criada acima).
+    // v31 (02/01/2027): note e attachment (criadas acima).
+    for (const table of ["txn", "statement_line"]) {
+      if (!hasColumn(db, table, "note_id")) db.exec(`ALTER TABLE ${table} ADD COLUMN note_id INTEGER REFERENCES note(id) ON DELETE SET NULL`);
+    }
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec("COMMIT");
   } catch (e) {

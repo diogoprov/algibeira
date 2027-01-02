@@ -23,9 +23,10 @@ export const I = (name: string) => findCategory("income", name)!.id;
 const realFetch = globalThis.fetch;
 let App: () => React.ReactNode;
 let server: Server;
+export const opened: string[] = []; // anexos que a tela mandou abrir no programa do sistema
 
 // Liga o servidor com um banco novo, cheio ou vazio. Chame `stop` no fim.
-export async function start(filled = true): Promise<{ db: DatabaseSync; inbox: string }> {
+export async function start(filled = true): Promise<{ db: DatabaseSync; inbox: string; attachments: string }> {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T15:00:00Z") });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined }));
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
@@ -36,11 +37,13 @@ export async function start(filled = true): Promise<{ db: DatabaseSync; inbox: s
   const db = openStore(":memory:");
   if (filled) seed(db);
   const inbox = mkdtempSync(join(tmpdir(), "finapp-entrada-"));
-  server = createApp(db, undefined, undefined, inbox);
+  const attachments = join(mkdtempSync(join(tmpdir(), "finapp-anexos-")), "anexos");
+  opened.length = 0;
+  server = createApp(db, undefined, undefined, inbox, [], { dir: attachments, open: async (path) => void opened.push(path) });
   const port = await listen(server, 0);
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => realFetch(`http://127.0.0.1:${port}${path.replace(/^\/api/, "")}`, init));
   ({ App } = await import("../src/App")); // só agora: o App lê a data e o modo do sistema ao carregar
-  return { db, inbox };
+  return { db, inbox, attachments };
 }
 export function stop(): void {
   cleanup();

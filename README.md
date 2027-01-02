@@ -65,10 +65,10 @@ para o outro, mais larga ela fica.
 | No menu | Telas | Para quê |
 |---|---|---|
 | Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
-| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, dividir uma compra mista entre categorias, sem mudar o valor da fatura, e marcar as compras de uma viagem ou festa, uma a uma ou várias de uma vez. Uma compra grande pode contar em 12 partes nas médias, ou ficar fora delas |
+| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, dividir uma compra mista entre categorias, sem mudar o valor da fatura, marcar as compras de uma viagem ou festa, uma a uma ou várias de uma vez, e guardar uma nota e a nota fiscal (PDF ou foto) junto da compra. Uma compra grande pode contar em 12 partes nas médias, ou ficar fora delas |
 | | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar ou para diluir um gasto grande nas médias |
 | Entrada de dados | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
-| | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento; um Pix também pode receber marcador |
+| | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento; um Pix também pode receber marcador, nota e anexo |
 | Planejar | Projeção | Sobra dos próximos dois anos, com faixa provável e cenários; à vista ou parcelado |
 | | Metas e cortes | Metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço; os gastos diluídos, com a pergunta quando um deles volta |
 | | Renda e gastos esperados | O que você espera receber e gastar por mês: a base da projeção |
@@ -217,6 +217,7 @@ git push origin v1.2.3
 - Opcional: o botão "Procurar serviços parecidos" (Metas e cortes) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
 - Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
+- Os anexos das compras são cópias guardadas em `~/FinApp/anexos`, e não no banco. Cada um vai uma vez para a pasta FinApp da nuvem, assim que é anexado. Uma nota fiscal pode trazer seu CPF e endereço, e os arquivos não são criptografados. Os que você remove ficam em `anexos/removidos` até você apagar a pasta; a cópia na nuvem também fica.
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.
 - O `.gitignore` bloqueia bancos, planilhas, PDFs, CSVs e OFX. Confira o que vai enviar mesmo assim.
 
@@ -231,7 +232,7 @@ Se o banco estragar ou você quiser desfazer o que gravou depois de um dia:
 5. Abra o app e confira os últimos lançamentos.
 
 A cópia é a primeira abertura do app naquele dia: o que você gravou depois dela não volta. Num computador novo, instale o app, abra uma vez,
-feche e faça o mesmo com a cópia que está na pasta FinApp do iCloud Drive ou do OneDrive. Um teste automático repete essa troca a cada mudança no app.
+feche e faça o mesmo com a cópia que está na pasta FinApp do iCloud Drive ou do OneDrive. Copie também a pasta `anexos` de lá para a pasta `FinApp`. Um teste automático repete essa troca a cada mudança no app.
 
 ## Recomendações oficiais
 

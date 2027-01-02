@@ -57,6 +57,7 @@ import {
   setTransactionCategory,
   setTransactionParts,
   deleteTag,
+  addAttachment, attachmentPath, loadNotes, MAX_ATTACHMENT, type NoteTarget, removeAttachment, removeLooseNote, setNoteText,
   lineTags,
   accountValues,
   loadSpreads,
@@ -124,6 +125,12 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 
 const partJson = (p: TransactionPart) => ({ categoryId: p.categoryId, amount: p.amount.amount.toString() });
 
+// Uma compra ou uma linha do extrato, nunca as duas.
+function noteTarget(txnId: unknown, lineId: unknown): NoteTarget | null {
+  if (Number.isInteger(txnId) && lineId === undefined) return { txnId: txnId as number };
+  return Number.isInteger(lineId) && txnId === undefined ? { lineId: lineId as number } : null;
+}
+
 const isMark = (m: unknown): m is Mark => {
   const { id, tagId } = (m ?? {}) as { id?: unknown; tagId?: unknown };
   return Number.isInteger(id) && (tagId === null || Number.isInteger(tagId));
@@ -154,11 +161,18 @@ async function sendPage(res: ServerResponse, webDir: string, url: string): Promi
 }
 
 // Onde a cópia de segurança de hoje falhou.
-export type BackupPlace = "local" | "icloud" | "onedrive";
+export type BackupPlace = "local" | "icloud" | "onedrive" | "attachments";
+
+// Pasta dos anexos. `open` mostra o arquivo no programa do sistema; `added` avisa que há arquivo novo para levar à nuvem.
+export interface Attachments {
+  dir: string;
+  open: (path: string) => Promise<void>;
+  added?: () => void;
+}
 
 // webDir: pasta das telas. Os dados respondem com ou sem /api na frente (o Vite tira o prefixo).
 // inbox: pasta de entrada. failedBackups: main.ts preenche, e a da nuvem pode chegar com o servidor já aberto. ask: pergunta ao modelo local; os testes trocam.
-export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel, inbox?: string, failedBackups: readonly BackupPlace[] = []): Server {
+export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel, inbox?: string, failedBackups: readonly BackupPlace[] = [], attachments?: Attachments): Server {
   return createServer(async (req, res) => {
     // Outra página não pode abrir o app dentro dela e levar o usuário a clicar sem ver onde.
     res.setHeader("content-security-policy", "frame-ancestors 'none'");
@@ -334,6 +348,44 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         const mark = await readJson(req);
         if (!isMark(mark)) return send(res, 400, { error: "id e tagId são obrigatórios" });
         return transactionAnswer(res, () => (setLineTag(db, mark), { ok: true }));
+      }
+      // Notas e anexos: toda mudança devolve a lista nova. Os endereços de anexo só existem com a pasta deles.
+      if (req.method === "GET" && req.url === "/notes") return send(res, 200, loadNotes(db));
+      if (req.method === "POST" && req.url === "/notes") {
+        const b = (await readJson(req)) as Record<string, unknown>;
+        const target = noteTarget(b.txnId, b.lineId);
+        if (target === null || typeof b.text !== "string") return send(res, 400, { error: "a compra e o texto são obrigatórios" });
+        return transactionAnswer(res, () => (setNoteText(db, target, b.text as string), loadNotes(db)));
+      }
+      if (attachments && req.url?.startsWith("/notes/")) {
+        const { dir } = attachments;
+        const [, kind, id, action] = /^\/notes\/(loose|files)\/(\d+)(\/open)?$/.exec(req.url) ?? [];
+        if (req.method === "POST" && req.url.startsWith("/notes/files?")) {
+          const q = new URL(req.url, "http://127.0.0.1").searchParams;
+          const number = (key: string) => (q.has(key) ? Number(q.get(key)) : undefined);
+          const target = noteTarget(number("txnId"), number("lineId"));
+          const bytes = await readBody(req, MAX_ATTACHMENT);
+          if (bytes === null) return send(res, 413, { error: "O anexo pode ter até 10 MB." });
+          if (target === null) return send(res, 400, { error: "a compra é obrigatória" });
+          return transactionAnswer(res, () => {
+            addAttachment(db, dir, target, q.get("nome") ?? "", bytes);
+            attachments.added?.();
+            return loadNotes(db);
+          });
+        }
+        if (req.method === "POST" && kind === "files" && action) {
+          const path = attachmentPath(db, dir, Number(id));
+          if (path === null) return send(res, 404, { error: `O arquivo não está em ${shortPath(dir)}. Veja se ele está na pasta removidos ou na cópia da nuvem.` });
+          try {
+            await attachments.open(path);
+          } catch {
+            return send(res, 500, { error: `Não consegui abrir o arquivo. Ele está em ${shortPath(path)}.` });
+          }
+          return send(res, 200, { ok: true });
+        }
+        if (req.method === "DELETE" && kind && !action) {
+          return transactionAnswer(res, () => ((kind === "files" ? removeAttachment : removeLooseNote)(db, dir, Number(id)), loadNotes(db)));
+        }
       }
       if (req.method === "GET" && req.url === "/accounts") {
         return send(res, 200, accountBalances(db).map((b) => ({ ...b, amount: b.amount.amount.toString() })));
@@ -709,7 +761,7 @@ async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: S
     resolved: r.resolved.map((t) => ({ ...item(t), billed: t.billed.toString() })),
     added: r.added.map((t) => ({ ...item(t), tag: t.tag, yearly: t.yearly })),
     repeated: r.repeated.map((t) => ({ ...item(t), otherDueDate: t.otherDueDate })),
-    removed: r.removed.map(item),
+    removed: r.removed.map((t) => ({ ...item(t), noted: t.noteId !== null })),
   });
 }
 

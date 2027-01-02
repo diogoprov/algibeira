@@ -8,6 +8,7 @@ export * from "./readers.js";
 export * from "./plan.js";
 export * from "./transactions.js";
 export * from "./tags.js";
+export * from "./notes.js";
 export * from "./spreads.js";
 export * from "./manual.js";
 export * from "./categories.js";

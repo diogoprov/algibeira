@@ -16,6 +16,7 @@ interface Item {
   amount: string;
   currency: Currency;
   tag?: string | null; // só nas novas: o marcador das outras parcelas
+  noted?: boolean; // só nas que saem: tem nota ou anexo
   yearly?: string | null; // só nas novas: mês do gasto anual que ela parece repetir
 }
 type Result =
@@ -174,7 +175,7 @@ function Items({ title, list }: { title: string; list: (Item & { billed?: string
             <tr key={i}>
               <td>{formatDate(t.date)}</td>
               <td>{t.description}</td>
-              <td className="muted">{categoryById(t.categoryId)?.name}{t.tag && ` · marcador ${t.tag}`}</td>
+              <td className="muted">{categoryById(t.categoryId)?.name}{t.tag && ` · marcador ${t.tag}`}{t.noted && " · a nota fica em Lançamentos, sem compra"}</td>
               <td className="num">
                 {t.billed && `${t.currency === "USD" ? "US$ " : ""}${formatBRL(t.amount)} → `}
                 {formatBRL(t.billed ?? t.amount)}
