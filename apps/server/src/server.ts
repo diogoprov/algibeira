@@ -761,7 +761,7 @@ async function importInvoiceRoute(db: DatabaseSync, req: IncomingMessage, res: S
     resolved: r.resolved.map((t) => ({ ...item(t), billed: t.billed.toString() })),
     added: r.added.map((t) => ({ ...item(t), tag: t.tag, yearly: t.yearly })),
     repeated: r.repeated.map((t) => ({ ...item(t), otherDueDate: t.otherDueDate })),
-    removed: r.removed.map((t) => ({ ...item(t), noted: t.noteId !== null })),
+    removed: r.removed.map((t) => ({ ...item(t), noted: t.loosens })),
   });
 }
 

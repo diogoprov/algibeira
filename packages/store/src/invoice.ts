@@ -47,6 +47,9 @@ export async function parseInvoiceFile(bytes: Buffer, name: string): Promise<Inv
 // igual a uma de outra fatura (vencimento errado no nome do arquivo, ou duas compras de verdade).
 export class UnconfirmedError extends Error {}
 
+// Como a nota solta diz de que compra era.
+const originOf = (t: Transaction): string => `${t.description}, ${t.date.split("-").reverse().join("/")}, R$ ${t.amount.amount.toFixed(2).replace(".", ",")}`;
+
 export function importInvoice(
   db: DatabaseSync, file: InvoiceFile, commit: boolean, { accepted = false, spread = false, now = new Date() }: { accepted?: boolean; spread?: boolean; now?: Date } = {},
 ) {
@@ -73,6 +76,12 @@ export function importInvoice(
     const ids = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s[key]));
     return ids.size === 1 ? [...ids][0]! : null;
   };
+  // Duas parcelas iguais na mesma fatura: não dá para saber de qual compra é a nota.
+  const twin = (t: Transaction) => t.installment !== null && lines.filter((l) => l.installment?.n === t.installment!.n && stored.some((s) => samePurchase(s, t) && samePurchase(s, toTxn(l)))).length > 1;
+  const inUse = new Set(
+    (db.prepare("SELECT id, note_id FROM txn WHERE note_id IS NOT NULL").all() as { id: number; note_id: number }[])
+      .filter((r) => !m.missing.some((x) => x.id === r.id)).map((r) => r.note_id),
+  );
   const keys = dedupeKeys(lines.map(toTxn));
   // Chave já usada por uma linha que fica: passa para a próxima ocorrência livre.
   const leaving = new Set(m.missing.map((r) => r.id));
@@ -88,7 +97,7 @@ export function importInvoice(
     if (other && other !== dueDate) repeated.push({ ...t, otherDueDate: other });
     while (taken.has(key)) key = key.replace(/\d+$/, (n) => String(Number(n) + 1));
     taken.set(key, dueDate);
-    return { t, key, tagId: inherited(t, "tagId"), noteId: inherited(t, "noteId") };
+    return { t, key, tagId: inherited(t, "tagId"), noteId: twin(t) ? null : inherited(t, "noteId") };
   });
   const total = sum(lines.map((l) => l.amount), "BRL").amount;
   // Estorno posto em receita não mexe na despesa do mês.
@@ -111,7 +120,7 @@ export function importInvoice(
     matched: m.matched.length,
     resolved: m.resolved.map(({ row, line }) => ({ ...row, billed: line.amount.amount })),
     added: added.map(({ t, tagId }, i) => ({ ...t, tag: tagId === null ? null : tagNames.get(tagId)!, yearly: yearly[i]! })),
-    removed: m.missing,
+    removed: m.missing.map((r) => ({ ...r, loosens: r.noteId !== null && !inUse.has(r.noteId) })), // a nota fica solta
   };
   if (!commit) return { status: "preview" as const, ...result };
   if (!accepted && (warnings.removesBank || warnings.closedMonth || repeated.length > 0)) throw new UnconfirmedError("esta fatura precisa de confirmação");
@@ -134,7 +143,7 @@ export function importInvoice(
     // A nota não sai com a compra: fica solta em Lançamentos, dizendo de onde veio.
     const loosen = db.prepare("UPDATE note SET origin = ? WHERE id = ?");
     for (const r of m.missing) {
-      if (r.noteId !== null) loosen.run(`${r.description}, ${r.date.split("-").reverse().join("/")}, R$ ${r.amount.amount.toFixed(2).replace(".", ",")}`, r.noteId);
+      if (r.noteId !== null) loosen.run(originOf(r), r.noteId);
       remove.run(r.id);
     }
     // A data do banco também vale: o app já teve compra com o mês trocado.
@@ -148,10 +157,12 @@ export function importInvoice(
                         installment_n, installment_count, dedupe_key, import_batch_id, tag_id, note_id)
        VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
+    // A compra que volta igual recupera a nota que tinha ficado solta.
+    const loose = db.prepare(`SELECT id FROM note WHERE origin = ? AND NOT EXISTS (SELECT 1 FROM txn WHERE note_id = note.id) AND NOT EXISTS (SELECT 1 FROM statement_line WHERE note_id = note.id)`);
     for (const [i, { t, key, tagId, noteId }] of added.entries()) {
       const { lastInsertRowid } = insert.run(
         account, t.date, dueDate, t.amount.amount.toString(), t.description, t.description, t.categoryId,
-        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId, noteId,
+        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId, noteId ?? (loose.get(originOf(t)) as { id: number } | undefined)?.id ?? null,
       );
       if (spread && yearly[i] !== null) setSpread(db, { txnId: Number(lastInsertRowid) }, "yearly");
     }

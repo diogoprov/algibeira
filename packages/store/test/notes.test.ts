@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findCategory, type InvoiceLine, money, type Transaction } from "@finapp/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { importInvoice } from "../src/invoice.js";
-import { addAttachment, attachmentPath, copyAttachments, loadNotes, removeAttachment, removeLooseNote, setNoteText } from "../src/notes.js";
+import { addAttachment, attachmentPath, attachmentsDir, copyAttachments, loadNotes, removeAttachment, removeLooseNote, setNoteText } from "../src/notes.js";
 import { openStore } from "../src/schema.js";
 import { importStatement } from "../src/statement.js";
 import { loadGrid, loadTransactions } from "../src/transactions.js";
@@ -70,6 +70,14 @@ describe("texto da nota", () => {
     expect(loadNotes(db)).toMatchObject([{ txns: [1, 2, 4] }]);
   });
 
+  it("fatura com duas parcelas iguais: nenhuma herda a nota, porque não dá para saber qual é", () => {
+    const db = open(part(1));
+    setNoteText(db, { txnId: 1 }, "qual delas?");
+    const line: InvoiceLine = { date: "2099-02-05", description: "HOTEL 02/04", amount: money("100", "BRL"), installment: { n: 2, of: 4 } };
+    importInvoice(db, { fileHash: "a", invoice: { account: CARD, dueDate: "2099-02-10", lines: [line, { ...line }], ignoredPayments: [] } } as never, true, { accepted: true });
+    expect(loadNotes(db)).toMatchObject([{ txns: [1] }]);
+  });
+
   it("com duas compras parceladas iguais, fica só na parcela escolhida", () => {
     const db = open(part(1), part(1), part(2), part(2));
     setNoteText(db, { txnId: 1 }, "qual delas?");
@@ -85,7 +93,7 @@ describe("anexos", () => {
     const [note] = loadNotes(db);
     expect(note).toMatchObject({ text: "", files: [{ id: 1, name: "../Nota: fiscal?.PDF", size: 11 }] });
     const files = readdirSync(dir);
-    expect(files).toEqual([expect.stringMatching(/^Nota fiscal-[0-9a-f]{12}\.pdf$/)]);
+    expect(files).toEqual([expect.stringMatching(/^nota fiscal-[0-9a-f]{12}\.pdf$/)]);
     expect(readFileSync(attachmentPath(db, dir, 1)!)).toEqual(pdf());
   });
 
@@ -115,6 +123,38 @@ describe("anexos", () => {
     expect(() => removeAttachment(db, dir, 2)).toThrow("inexistente");
   });
 
+  it("o mesmo arquivo com outro nome em maiúsculas é um só, e remover de uma compra não tira da outra", () => {
+    const db = open(t("10"), t("20"));
+    addAttachment(db, dir, { txnId: 1 }, "Nota.pdf", pdf());
+    addAttachment(db, dir, { txnId: 2 }, "nota.pdf", pdf());
+    expect(readdirSync(dir)).toHaveLength(1);
+    removeAttachment(db, dir, 1);
+    expect(attachmentPath(db, dir, 2)).not.toBeNull();
+  });
+
+  it("anexar de novo o arquivo que sumiu da pasta traz ele de volta", () => {
+    const db = open(t("10"));
+    addAttachment(db, dir, { txnId: 1 }, "nota.pdf", pdf());
+    rmSync(dir, { recursive: true });
+    addAttachment(db, dir, { txnId: 1 }, "nota.pdf", pdf());
+    expect(attachmentPath(db, dir, 1)).not.toBeNull();
+    expect(loadNotes(db)[0]!.files).toHaveLength(1);
+  });
+
+  it("sem conseguir mover o arquivo removido, ele fica onde está e a nota sai", () => {
+    const db = open(t("10"));
+    addAttachment(db, dir, { txnId: 1 }, "nota.pdf", pdf());
+    writeFileSync(join(dir, "removidos"), "um arquivo no lugar da pasta");
+    removeAttachment(db, dir, 1);
+    expect(loadNotes(db)).toEqual([]);
+    expect(readdirSync(dir)).toHaveLength(2);
+  });
+
+  it("outro banco na mesma pasta usa outra pasta de anexos", () => {
+    expect(attachmentsDir(join("x", "finapp.db"))).toBe(join("x", "anexos"));
+    expect(attachmentsDir(join("x", "teste.db"))).toBe(join("x", "anexos-teste"));
+  });
+
   it("arquivo que sumiu da pasta: o caminho volta nulo, e remover ainda funciona", () => {
     const db = open(t("10"));
     expect(attachmentPath(db, dir, 1)).toBeNull();
@@ -131,7 +171,7 @@ it("fatura que tira a compra avisa e não perde a nota: ela fica solta, com o no
   addAttachment(db, dir, { txnId: 1 }, "nota.pdf", pdf());
   const other: InvoiceLine = { date: "2099-01-06", description: "OUTRA", amount: money("7", "BRL"), installment: null };
   const file = { fileHash: "b", invoice: { account: CARD, dueDate: "2099-01-10", lines: [other], ignoredPayments: [] } } as never;
-  expect(importInvoice(db, file, false)).toMatchObject({ removed: [{ noteId: 1 }] });
+  expect(importInvoice(db, file, false)).toMatchObject({ removed: [{ noteId: 1, loosens: true }] });
   importInvoice(db, file, true, { accepted: true });
   expect(loadNotes(db)).toMatchObject([{ txns: [], lines: [], origin: "Loja Antiga, 05/01/2099, R$ 80,00", files: [{ name: "nota.pdf" }] }]);
   removeLooseNote(db, dir, 1);
@@ -141,7 +181,36 @@ it("fatura que tira a compra avisa e não perde a nota: ela fica solta, com o no
   expect(() => removeLooseNote(db, dir, loadNotes(db)[0]!.id)).toThrow("compra");
 });
 
+it("a compra que volta numa fatura seguinte recupera a nota solta", () => {
+  const db = open(t("80", { description: "LOJA" }));
+  setNoteText(db, { txnId: 1 }, "garantia");
+  const line = (description: string, date: string, amount: string): InvoiceLine => ({ date, description, amount: money(amount, "BRL"), installment: null });
+  const bring = (fileHash: string, lines: InvoiceLine[]) => importInvoice(db, { fileHash, invoice: { account: CARD, dueDate: "2099-01-10", lines, ignoredPayments: [] } } as never, true, { accepted: true });
+  bring("a", [line("OUTRA", "2099-01-06", "7")]);
+  expect(loadNotes(db)).toMatchObject([{ txns: [] }]);
+  bring("b", [line("OUTRA", "2099-01-06", "7"), line("LOJA", "2099-01-05", "80")]);
+  const back = loadTransactions(db).find((x) => x.description === "LOJA")!;
+  expect(loadNotes(db)).toMatchObject([{ text: "garantia", txns: [back.id] }]);
+});
+
+it("parcela que sai, com outra ainda no app, não solta a nota", () => {
+  const db = open(part(1), part(2));
+  setNoteText(db, { txnId: 1 }, "x");
+  const other: InvoiceLine = { date: "2099-02-06", description: "OUTRA", amount: money("7", "BRL"), installment: null };
+  expect(importInvoice(db, { fileHash: "b", invoice: { account: CARD, dueDate: "2099-02-10", lines: [other], ignoredPayments: [] } } as never, false)).toMatchObject({ removed: [{ noteId: 1, loosens: false }] });
+});
+
 describe("copyAttachments", () => {
+  it("um arquivo que falha não impede os outros, e o erro aparece", async () => {
+    const db = open(t("10"));
+    const cloud = join(mkdtempSync(join(tmpdir(), "finapp-nuvem-")), "FinApp");
+    for (const x of ["a", "b"]) addAttachment(db, dir, { txnId: 1 }, `${x}.pdf`, pdf(x));
+    const [first, second] = readdirSync(dir).sort();
+    mkdirSync(join(cloud, "anexos", `${first}.parcial`, "x"), { recursive: true }); // uma pasta no lugar da cópia
+    await expect(copyAttachments(dir, cloud)).rejects.toThrow();
+    expect(existsSync(join(cloud, "anexos", second!))).toBe(true);
+  });
+
   it("copia cada arquivo uma vez, sem os removidos, e refaz a cópia interrompida", async () => {
     const db = open(t("10"));
     const cloud = join(mkdtempSync(join(tmpdir(), "finapp-nuvem-")), "FinApp");

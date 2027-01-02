@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { send, useSave } from "./api";
 import { reach } from "./connection";
 import { Unsaved } from "./Unsaved";
@@ -34,21 +34,30 @@ export interface Notes {
   list: Note[];
   byTxn: ReadonlyMap<number, Note>;
   byLine: ReadonlyMap<number, Note>;
+  ready: boolean; // antes de ler as notas ninguém anota: gravaria por cima da que existe
   failed: boolean;
   set: (list: Note[]) => void;
+  drafts: ReadonlyMap<string, string>; // texto ainda não gravado: fechar a nota ou filtrar a lista não o perde
+  draft: (target: NoteTarget, text: string | null) => void;
 }
+export const keyOf = (target: NoteTarget) => ("txnId" in target ? `t${target.txnId}` : `l${target.lineId}`);
 export function useNotes(): Notes {
-  const [list, set] = useState<Note[]>([]);
+  const [list, set] = useState<Note[] | null>(null);
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     reach("/api/notes").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((notes) => set(notes as Note[]), () => setFailed(true));
   }, []);
-  const by = (key: "txns" | "lines") => new Map(list.flatMap((n) => n[key].map((id) => [id, n] as const)));
-  return { list, byTxn: by("txns"), byLine: by("lines"), failed, set };
+  const by = (key: "txns" | "lines") => new Map((list ?? []).flatMap((n) => n[key].map((id) => [id, n] as const)));
+  const draft = (target: NoteTarget, text: string | null) => setDrafts((prev) => { const next = new Map(prev); if (text === null) next.delete(keyOf(target)); else next.set(keyOf(target), text); return next; });
+  return { list: useMemo(() => list ?? [], [list]), byTxn: by("txns"), byLine: by("lines"), ready: list !== null, failed, set, drafts, draft };
 }
 
 // O botão da linha: "anotar", ou o começo da nota e quantos anexos há.
-export function NoteButton({ note, what, open, onClick }: { note: Note | undefined; what: string; open: boolean; onClick: () => void }) {
+export function NoteButton({ notes, target, what, open, onClick }: { notes: Notes; target: NoteTarget; what: string; open: boolean; onClick: () => void }) {
+  if (!notes.ready) return null;
+  const note = "txnId" in target ? notes.byTxn.get(target.txnId) : notes.byLine.get(target.lineId);
+  if (notes.drafts.has(keyOf(target))) return <button className="link keep" aria-expanded={open} aria-label={`Nota não gravada de ${what}`} onClick={onClick}>nota não gravada</button>;
   if (!note) return <button className="link keep" aria-expanded={open} aria-label={`Anotar ${what}`} onClick={onClick}>anotar</button>;
   const start = note.text.length > 40 ? `${note.text.slice(0, 40).trimEnd()}…` : note.text;
   const label = [start, note.files.length > 0 && filesLabel(note.files.length)].filter(Boolean).join(" · ");
@@ -79,25 +88,28 @@ function Files({ note, onChange }: { note: Note; onChange: (list: Note[]) => voi
   );
 }
 
-export function NoteForm({ target, note, what, parts = false, onChange, onSaved, onClose }: {
-  target: NoteTarget; note: Note | undefined; what: string; parts?: boolean; onChange: (list: Note[]) => void; onSaved: (before: string) => void; onClose: () => void;
+export function NoteForm({ notes, target, what, parts = false, onSaved, onClose }: {
+  notes: Notes; target: NoteTarget; what: string; parts?: boolean; onSaved: (before: string) => void; onClose: () => void;
 }) {
+  const note = "txnId" in target ? notes.byTxn.get(target.txnId) : notes.byLine.get(target.lineId);
   const saved = note?.text ?? "";
-  const [text, setText] = useState(saved);
+  const text = notes.drafts.get(keyOf(target)) ?? saved;
+  const write = (typed: string) => notes.draft(target, typed.trim() === saved && typed.length <= saved.length ? null : typed);
   const { busy, error, save } = useSave();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void save(async () => {
-      onChange((await send("/notes", { ...target, text })) as Note[]);
+      notes.set((await send("/notes", { ...target, text })) as Note[]);
+      notes.draft(target, null);
       onSaved(saved);
     });
   };
   // Um por vez: se um for recusado, os anteriores já estão gravados.
-  const attach = (files: File[]) => save(async () => { for (const f of files) onChange(await upload(target, f)); });
+  const attach = (files: File[]) => save(async () => { for (const f of files) notes.set(await upload(target, f)); });
   return (
     <form className="split note" aria-label={`Nota de ${what}`} onSubmit={submit} onKeyDown={(e) => e.key === "Escape" && text === saved && onClose()}>
-      <label>Nota <textarea autoFocus rows={3} maxLength={2000} placeholder="ex.: garantia até março de 2028" value={text} onChange={(e) => setText(e.target.value)} /></label>
-      {note && note.files.length > 0 && <Files note={note} onChange={onChange} />}
+      <label>Nota <textarea autoFocus rows={3} maxLength={2000} placeholder="ex.: garantia até março de 2028" value={text} onChange={(e) => write(e.target.value)} /></label>
+      {note && note.files.length > 0 && <Files note={note} onChange={notes.set} />}
       <label>Anexar PDF, JPG, PNG ou HEIC, até {MAX_MB} MB cada{" "}
         <input type="file" multiple accept={ACCEPT} disabled={busy} onChange={(e) => { void attach([...(e.target.files ?? [])]); e.target.value = ""; }} />
       </label>
@@ -105,12 +117,14 @@ export function NoteForm({ target, note, what, parts = false, onChange, onSaved,
       {error && <p role="alert">{error}</p>}
       <div className="actions">
         <button className="primary" disabled={busy || text.trim() === saved}>Gravar nota</button>
-        <button type="button" onClick={onClose}>{text === saved ? "Fechar" : "Descartar mudanças"}</button>
-        <Unsaved card={`Nota de ${what}`} when={text.trim() !== saved} />
+        <button type="button" onClick={() => { notes.draft(target, null); onClose(); }}>{text === saved ? "Fechar" : "Descartar mudanças"}</button>
       </div>
     </form>
   );
 }
+
+// Uma vez por tela: avisa antes de sair com alguma nota por gravar, mesmo fechada.
+export const UnsavedNotes = ({ notes }: { notes: Notes }) => <Unsaved card="Notas" when={notes.drafts.size > 0} />;
 
 // Notas de compras que uma fatura tirou do app. Ficam aqui até o usuário remover.
 export function LooseNotes({ notes, onChange }: { notes: Note[]; onChange: (list: Note[]) => void }) {

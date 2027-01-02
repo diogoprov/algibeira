@@ -217,7 +217,7 @@ git push origin v1.2.3
 - Opcional: o botão "Procurar serviços parecidos" (Metas e cortes) usa um modelo de IA na própria máquina, pelo Bionic ou LM Studio, com o modelo
   `qwen/qwen3.8-27b`. Ele recebe só nomes e categorias de serviços. Sem ele, o resto do app funciona igual.
 - Ao abrir, o app guarda uma cópia do banco por dia em `~/FinApp/backup`. Com o iCloud Drive (Mac) ou o OneDrive pessoal (Windows) ligado, leva a cópia também para a pasta FinApp dele. O OneDrive do trabalho não é usado. O Início avisa se uma delas falhar. Antes de uma versão nova mudar o formato do banco, ele guarda mais uma cópia nessa pasta.
-- Os anexos das compras são cópias guardadas em `~/FinApp/anexos`, e não no banco. Cada um vai uma vez para a pasta FinApp da nuvem, assim que é anexado. Uma nota fiscal pode trazer seu CPF e endereço, e os arquivos não são criptografados. Os que você remove ficam em `anexos/removidos` até você apagar a pasta; a cópia na nuvem também fica.
+- Os anexos das compras são cópias guardadas em `~/FinApp/anexos`, e não no banco. Com a nuvem ligada, cada um vai uma vez para a pasta FinApp dela, ao anexar ou na próxima abertura do app, e o Início avisa se falhar. Uma nota fiscal pode trazer seu CPF e endereço, e os arquivos não são criptografados. Os que você remove ficam em `anexos/removidos` até você apagar a pasta; a cópia na nuvem também fica.
 - O banco **não é criptografado** e não vai para o git. Proteja o computador e faça backup da pasta `~/FinApp`.
 - O `.gitignore` bloqueia bancos, planilhas, PDFs, CSVs e OFX. Confira o que vai enviar mesmo assim.
 
@@ -232,7 +232,9 @@ Se o banco estragar ou você quiser desfazer o que gravou depois de um dia:
 5. Abra o app e confira os últimos lançamentos.
 
 A cópia é a primeira abertura do app naquele dia: o que você gravou depois dela não volta. Num computador novo, instale o app, abra uma vez,
-feche e faça o mesmo com a cópia que está na pasta FinApp do iCloud Drive ou do OneDrive. Copie também a pasta `anexos` de lá para a pasta `FinApp`. Um teste automático repete essa troca a cada mudança no app.
+feche e faça o mesmo com a cópia que está na pasta FinApp do iCloud Drive ou do OneDrive. Copie também a pasta `anexos` de lá para a pasta `FinApp`. Um teste automático repete a troca do banco a cada mudança no app.
+
+Os anexos não voltam no tempo com o banco. O que você anexou depois da cópia continua na pasta `anexos`, mas precisa ser anexado de novo; o que removeu depois dela está em `anexos/removidos`: copie de volta para `anexos`.
 
 ## Recomendações oficiais
 

@@ -24,7 +24,10 @@ let copying = Promise.resolve();
 function copyToCloud(): void {
   if (!cloud) return;
   copying = copying.then(() => copyAttachments(attachments, cloud.folder)).then(
-    () => void failedBackups.splice(0, Infinity, ...failedBackups.filter((p) => p !== "attachments")),
+    () => {
+      const failed = failedBackups.indexOf("attachments");
+      if (failed >= 0) failedBackups.splice(failed, 1);
+    },
     () => {
       if (!failedBackups.includes("attachments")) failedBackups.push("attachments");
       console.error("Não consegui levar os anexos para a nuvem.");

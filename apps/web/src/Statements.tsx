@@ -6,7 +6,7 @@ import { categoryById, categoryGroups } from "./categoryList";
 import { CategoryPicker, type Groups } from "./CategoryPicker";
 import { formatBRL } from "./format";
 import { send, useSave } from "./api";
-import { NoteButton, NoteForm, useNotes } from "./Notes";
+import { NoteButton, NoteForm, UnsavedNotes, useNotes } from "./Notes";
 import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
 import { formatDate } from "./transactionList";
 
@@ -119,6 +119,7 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
       </nav>
       {error && <p role="alert">{error}</p>}
       {notes.failed && <LoadError>Não consegui ler as notas.</LoadError>}
+      <UnsavedNotes notes={notes} />
       {open.length > 0 && (
         <section className="card">
           <h2>No orçamento, mas não nos extratos</h2>
@@ -177,9 +178,9 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
                           {l.tagId === null ? "marcar" : "mudar"}
                         </button>
                       </>)}
-                      <NoteButton note={notes.byLine.get(l.id)} what={l.description} open={writing === l.id} onClick={() => setWriting(writing === l.id ? null : l.id)} />
+                      <NoteButton notes={notes} target={{ lineId: l.id }} what={l.description} open={writing === l.id} onClick={() => setWriting(writing === l.id ? null : l.id)} />
                     </div>
-                    {writing === l.id && <NoteForm target={{ lineId: l.id }} note={notes.byLine.get(l.id)} what={l.description} onChange={notes.set} onSaved={() => setWriting(null)} onClose={() => setWriting(null)} />}
+                    {writing === l.id && <NoteForm notes={notes} target={{ lineId: l.id }} what={l.description} onSaved={() => setWriting(null)} onClose={() => setWriting(null)} />}
                     {marking === l.id && <TagForm tags={tags} current={l.tagId} what={l.description} busy={tagging.busy} onApply={(choice) => mark(l, choice)} onClose={() => setMarking(null)} />}
                     {marking === l.id && tagging.error && <p role="alert">{tagging.error}</p>}
                   </td>

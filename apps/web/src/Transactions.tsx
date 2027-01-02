@@ -7,7 +7,7 @@ import { Empty, type Go } from "./Empty";
 import { allCategories, categoryById, categoryGroups, groupedOptions } from "./categoryList";
 import { send, useSave } from "./api";
 import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
-import { LooseNotes, NoteButton, NoteForm, type Notes, useNotes } from "./Notes";
+import { LooseNotes, NoteButton, NoteForm, type Notes, UnsavedNotes, useNotes } from "./Notes";
 import { SpreadForm } from "./SpreadForm";
 import { SPREAD_LABEL, type StoredSpread } from "./spreads";
 import { brl, inCurrency, typedBRL } from "./format";
@@ -189,6 +189,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       </p>
 
       {notes.failed && <LoadError>Não consegui ler as notas.</LoadError>}
+      <UnsavedNotes notes={notes} />
       <LooseNotes notes={notes.list} onChange={notes.set} />
       {picking && (
         <section className="card" aria-label="Marcar várias">
@@ -312,7 +313,6 @@ function Row({ t, save, split, tagging, spreading, noting, busy, pick, dated = f
   const [marking, setMarking] = useState(false);
   const [diluting, setDiluting] = useState(false);
   const [writing, setWriting] = useState(false);
-  const note = noting.notes.byTxn.get(t.id);
   const spread = spreading.spreads.get(t.id) ?? null;
   const large = t.installment === null && t.cashDate !== null && t.currency === "BRL" && new Decimal(t.amount).gte(SPREAD_FROM);
   const tag = tagging.tags.find((x) => x.id === t.tagId);
@@ -334,7 +334,7 @@ function Row({ t, save, split, tagging, spreading, noting, busy, pick, dated = f
           {tag && <> · <span className="tag">{tag.name}</span></>}
           {!pick && <button className="link keep" disabled={busy} aria-expanded={marking} aria-label={`${tag ? "Mudar o marcador de" : "Marcar"} ${t.description}`} onClick={() => setMarking(!marking)}>{tag ? "mudar" : "marcar"}</button>}
           {!pick && (large || spread) && <button className="link keep" disabled={busy} aria-expanded={diluting} aria-label={spread ? `${t.description}: ${SPREAD_LABEL[spread]}. Mudar` : `Diluir ${t.description}`} onClick={() => setDiluting(!diluting)}>{spread ? SPREAD_LABEL[spread] : "diluir"}</button>}
-          {!pick && <NoteButton note={note} what={t.description} open={writing} onClick={() => setWriting(!writing)} />}
+          {!pick && <NoteButton notes={noting.notes} target={{ txnId: t.id }} what={t.description} open={writing} onClick={() => setWriting(!writing)} />}
         </span>
         {t.parts.length > 0 && <span className="txn-details">Dividido: {shares(t).map((s) => `${categoryById(s.categoryId)?.name ?? s.categoryId} ${inCurrency(symbol, s.amount)}`).join(" + ")}</span>}
       </span>
@@ -347,7 +347,7 @@ function Row({ t, save, split, tagging, spreading, noting, busy, pick, dated = f
       <span className="txn-value">{inCurrency(symbol, t.amount)}</span>
       {marking && <TagForm tags={tagging.tags} current={t.tagId} what={t.description} busy={busy} onApply={(choice) => tagging.mark([t], choice, () => setMarking(false))} onClose={() => setMarking(false)} />}
       {diluting && <SpreadForm what={t.description} amount={t.amount} current={spread} busy={busy} onApply={(kind) => spreading.dilute(t, kind, () => setDiluting(false))} onClose={() => setDiluting(false)} />}
-      {writing && <NoteForm target={{ txnId: t.id }} note={note} what={t.description} parts={t.installment !== null} onChange={noting.notes.set} onSaved={(before) => { noting.saved(t, before); setWriting(false); }} onClose={() => setWriting(false)} />}
+      {writing && <NoteForm notes={noting.notes} target={{ txnId: t.id }} what={t.description} parts={t.installment !== null} onSaved={(before) => { noting.saved(t, before); setWriting(false); }} onClose={() => setWriting(false)} />}
       {splitting && <SplitForm t={t} symbol={symbol} split={split} busy={busy} onClose={() => setSplitting(false)} />}
     </li>
   );

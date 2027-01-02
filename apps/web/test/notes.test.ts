@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { money } from "@finapp/core";
 import { importInvoice, loadNotes, setNoteText } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
+import { unsavedCards } from "../src/Unsaved";
 import { card, click, E, open, opened, shows, start, stop, WAIT } from "./demo";
 
 // Nota e anexo pela tela, com o servidor de verdade. ⚠️ DADOS FICTÍCIOS.
@@ -26,6 +27,29 @@ const fridge = (n: number) => ({
 });
 
 describe("Lançamentos", () => {
+  it("fechar a nota ou filtrar não perde o texto, e sair da tela pergunta", async () => {
+    putTransactions(db, [fridge(1)]);
+    await open("#lancamentos/2026");
+    fireEvent.click(await button("Anotar Geladeira Teste 01/02"));
+    write("ainda escrevendo");
+    fireEvent.click(await button("Nota não gravada de Geladeira Teste 01/02"));
+    expect(screen.queryByLabelText("Nota")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Buscar"), { target: { value: "geladeira" } });
+    fireEvent.click(await button("Nota não gravada de Geladeira Teste 01/02"));
+    expect((screen.getByLabelText("Nota") as HTMLTextAreaElement).value).toBe("ainda escrevendo");
+    expect(unsavedCards()).toEqual(["Notas"]);
+    click("Descartar mudanças");
+    await button("Anotar Geladeira Teste 01/02");
+    expect(unsavedCards()).toEqual([]);
+  });
+
+  it("sem conseguir ler as notas, avisa e não deixa anotar", async () => {
+    db.exec("ALTER TABLE note RENAME TO note_fora");
+    await open("#lancamentos/2026");
+    await shows("Não consegui ler as notas.");
+    expect(screen.queryByRole("button", { name: /^Anotar/ })).toBeNull();
+  });
+
   it("anota uma parcela, mostra nas duas, acha pela busca e desfaz", async () => {
     putTransactions(db, [fridge(1), fridge(2)]);
     await open("#lancamentos/2026");
@@ -48,8 +72,9 @@ describe("Lançamentos", () => {
     fireEvent.click(await button("Anotar Geladeira Teste 01/02"));
     write("ainda não gravei");
     attach(pdf("nota.pdf"), pdf("recibo.pdf", "%PDF-1.4 outro"));
-    await button("Nota de Geladeira Teste 01/02: 2 anexos");
+    await button("Abrir recibo.pdf");
     expect((screen.getByLabelText("Nota") as HTMLTextAreaElement).value).toBe("ainda não gravei");
+    click("Descartar mudanças");
     fireEvent.click(screen.getByLabelText("Com anexo"));
     await shows("1 lançamento · R$ 300,00");
     fireEvent.click(await button("Nota de Geladeira Teste 01/02: 2 anexos")); // o filtro remonta a lista
