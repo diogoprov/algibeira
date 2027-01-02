@@ -1,6 +1,6 @@
 # Roadmap
 
-O que vem a seguir no app, em ordem. Atualizado em 30/12/2026.
+O que vem a seguir no app, em ordem. Atualizado em 01/01/2027.
 
 Tamanho: **P** = um ou dois arquivos; **M** = vários arquivos e
 testes novos; **G** = várias entregas.
@@ -53,6 +53,17 @@ dados ficaram.
 Falta uma pessoa usá-lo em um computador com Windows: importar arquivos, imprimir e atualizar de uma versão para outra. (P)
 
 Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertura, parecido com o bloqueio do Mac.
+
+## Dia a dia
+
+Ideias tiradas da comparação com o [iFinance](https://www.syniumsoftware.com/ifinance), pelas páginas e pelo manual do site, sem testar o programa. Em ordem:
+
+1. **Marcadores.** Um rótulo que cruza categorias, como uma viagem ou uma festa, com o total de cada um. A categoria da compra não muda. (M)
+2. **Diluir gasto grande.** Um gasto anual ou fora do comum conta em 12 partes nas médias e nos alertas. O valor do mês na Planilha não muda. (M)
+3. **Comparar até o mesmo dia.** O que já foi gasto no mês, ao lado do gasto até o mesmo dia do mês anterior. (P)
+4. **Nota e anexo.** Um comentário ou a nota fiscal guardados na compra. O anexo fica no computador e precisa entrar na cópia de segurança. (M)
+5. **Busca por valor.** Achar uma compra em Lançamentos pelo valor, além da descrição e da categoria. (P)
+6. **Exportar em CSV.** Baixar os lançamentos e a planilha, só quando você pedir. (P)
 
 ## Planejamento de vida
 
