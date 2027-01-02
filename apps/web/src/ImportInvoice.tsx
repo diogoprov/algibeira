@@ -16,6 +16,7 @@ interface Item {
   amount: string;
   currency: Currency;
   tag?: string | null; // só nas novas: o marcador das outras parcelas
+  yearly?: string | null; // só nas novas: mês do gasto anual que ela parece repetir
 }
 type Result =
   | { status: "duplicate" }
@@ -39,6 +40,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const [spread, setSpread] = useState(false);
 
   async function send(confirm: boolean) {
     setBusy(true);
@@ -46,6 +48,7 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
     const q = new URLSearchParams({ nome: file.name });
     if (confirm) q.set("confirmar", "1");
     if (confirm && accepted) q.set("aceito", "1");
+    if (confirm && spread) q.set("diluir", "1");
     try {
       const r = await reach(`/api/import/invoice?${q}`, {
         method: "POST",
@@ -131,6 +134,12 @@ export function ImportInvoice({ file, more, onImported, onReset }: ImportProps) 
           <label>
             <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> Conferi e quero gravar
           </label>
+        </div>
+      )}
+      {result.added.some((t) => t.yearly) && (
+        <div className="skip-box">
+          <p>{result.added.filter((t) => t.yearly).map((t) => `${t.description}, ${brl(t.amount)}, parece o gasto anual de ${t.yearly!.split("-").reverse().join("/")}.`).join(" ")}</p>
+          {result.status === "preview" && <label><input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} /> Contar também em 12 partes nas médias</label>}
         </div>
       )}
       {result.added.some((t) => t.tag) && <p>Parcela de compra que já tem marcador recebe o mesmo.</p>}

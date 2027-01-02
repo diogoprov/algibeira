@@ -11,8 +11,9 @@ import { annualReport, type CategoryTotal, taxSummary } from "./annualReport";
 import type { View } from "./menu";
 import { MonthSelect } from "./MonthSelect";
 import { StatementTable } from "./MonthStatement";
+import { evened, leftOut, yearSpan } from "./spreads";
 import { TaxReturnCard } from "./TaxReturnCard";
-import { ALERT_FACTOR, expenseAlerts, lastBalanceMonth, type MonthSummary, monthStatement, yearSummary } from "./summary";
+import { ALERT_FACTOR, expenseAlerts, lastBalanceMonth, type MonthSummary, monthStatement, monthSummaries, yearSummary } from "./summary";
 import { NetWorthCard, read } from "./WealthCards";
 
 const day = (iso: string) => iso.split("-").reverse().join("/");
@@ -63,14 +64,17 @@ function Realized({ data, summaries }: { data: BudgetResponse; summaries: MonthS
   );
 }
 
-function Unusual({ data, summaries, onMonth }: { data: BudgetResponse; summaries: MonthSummary[]; onMonth: (month: number) => void }) {
-  const alerts = expenseAlerts(data, summaries);
+// Gasto diluído conta aqui em 12 partes, ou não conta: a despesa pode ser menor que a do mês na Planilha.
+function Unusual({ data, onMonth }: { data: BudgetResponse; onMonth: (month: number) => void }) {
+  const even = evened(data, today().slice(0, 7));
+  const alerts = expenseAlerts(even, monthSummaries(even));
+  const out = leftOut(data.spreads ?? [], ...yearSpan(data.year));
   if (alerts.length === 0) return null;
   return (
     <section className="card alerts">
       <h2>Meses atípicos</h2>
       <p className="card-sub">
-        Despesa realizada acima de {comma(String(ALERT_FACTOR))}× a mediana dos meses realizados em {data.year}. Meses projetados ficam de fora.
+        Despesa realizada acima de {comma(String(ALERT_FACTOR))}× a mediana dos meses realizados em {data.year}. Meses projetados ficam de fora.{(data.spreads ?? []).some((s) => s.kind === "yearly") && " Gastos anuais diluídos contam em 12 partes."} {out}
       </p>
       <ul>
         {alerts.map((a) => (
@@ -171,7 +175,7 @@ function Annual({ data, onMonth }: { data: BudgetResponse; onMonth: (month: numb
         </div>
       </section>
       {open && <Realized data={data} summaries={r.summaries} />}
-      <Unusual data={data} summaries={r.summaries} onMonth={onMonth} />
+      <Unusual data={data} onMonth={onMonth} />
       {last && `${year}-01-01` <= today() && <NetWorthCard invested={last.balance.amount!} year={year} month={last.month} version={data} />}
       <Totals title="Receitas" rows={r.incomeRows} total={r.income} />
       <Totals title="Despesas" rows={r.expenseRows} total={r.expense} />

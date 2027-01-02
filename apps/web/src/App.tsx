@@ -307,6 +307,7 @@ export function App() {
                           key={cellId(editing.categoryId, editing.month)}
                           category={r.category} year={year} month={editing.month}
                           cell={data!.grid.cells.find((c) => c.categoryId === editing.categoryId && c.month === editing.month)}
+                          spreads={data!.grid.spreads ?? []} onSpread={refresh}
                           onSaved={() => { closeCell(); refresh(); }}
                           onClose={closeCell}
                         />

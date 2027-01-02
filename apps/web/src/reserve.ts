@@ -1,4 +1,4 @@
-import { money, sum } from "@finapp/core";
+import { money, spreadIn, sum, yearlyPerMonth } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { classedAssets } from "./allocation";
 import { isFixed } from "./freedom";
@@ -34,13 +34,18 @@ export function reserveOptions(accounts: readonly AccountBalance[], positions: r
 export interface MonthlySpending {
   total: Decimal; // mediana dos meses: uma compra grande isolada não a muda
   fixed: Decimal; // só os custos fixos
+  yearly: Decimal; // parte de `total` que vem dos gastos anuais diluídos
   months: string[]; // AAAA-MM usados
 }
 const WINDOW = 6;
 
 // Mês típico: a mediana dos últimos seis meses fechados (antes de `current`, AAAA-MM) com despesa toda realizada. null = nenhum.
+// Gasto diluído sai do mês em que foi pago; o anual volta como 1/12, somado depois da mediana, para valer assim que o mês fecha.
 // `less`: o que tirar do total de cada mês antes da mediana.
 export function monthlySpending(years: readonly BudgetResponse[], current: string, less: (month: string) => Decimal = () => new Decimal(0)): MonthlySpending | null {
+  const spreads = years[0]?.spreads ?? [];
+  const fixedIds = new Set(years.flatMap((y) => y.categories.filter(isFixed).map((c) => c.id)));
+  const isFixedId = (id: string) => fixedIds.has(id);
   const months = years
     .flatMap((data) => {
       const cat = new Map(data.categories.map((c) => [c.id, c]));
@@ -58,7 +63,12 @@ export function monthlySpending(years: readonly BudgetResponse[], current: strin
     const v = [...values].sort((a, b) => a.comparedTo(b));
     return v[Math.floor((v.length - 1) / 2)]!.plus(v[Math.floor(v.length / 2)]!).div(2);
   };
-  return { total: median(months.map((m) => m.total.minus(less(m.key)))), fixed: median(months.map((m) => m.fixed)), months: months.map((m) => m.key) };
+  const yearly = yearlyPerMonth(spreads, current);
+  return {
+    total: median(months.map((m) => m.total.minus(less(m.key)).minus(spreadIn(spreads, m.key)))).plus(yearly),
+    fixed: median(months.map((m) => m.fixed.minus(spreadIn(spreads, m.key, isFixedId)))).plus(yearlyPerMonth(spreads, current, isFixedId)),
+    yearly, months: months.map((m) => m.key),
+  };
 }
 
 export interface ReserveStatus {

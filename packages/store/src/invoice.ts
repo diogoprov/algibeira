@@ -17,6 +17,7 @@ import {
   type Transaction,
 } from "@finapp/core";
 import { lastClosedMonth } from "./closedMonth.js";
+import { returningSpread, setSpread } from "./spreads.js";
 import { readPdfLines, readXlsxGrid } from "./readers.js";
 import { loadGrid, loadTransactions, type StoredTransaction } from "./transactions.js";
 
@@ -47,7 +48,7 @@ export async function parseInvoiceFile(bytes: Buffer, name: string): Promise<Inv
 export class UnconfirmedError extends Error {}
 
 export function importInvoice(
-  db: DatabaseSync, file: InvoiceFile, commit: boolean, { accepted = false, now = new Date() }: { accepted?: boolean; now?: Date } = {},
+  db: DatabaseSync, file: InvoiceFile, commit: boolean, { accepted = false, spread = false, now = new Date() }: { accepted?: boolean; spread?: boolean; now?: Date } = {},
 ) {
   const known = db.prepare("SELECT id FROM import_batch WHERE file_hash = ?").get(file.fileHash) as { id: number } | undefined;
   const { account, dueDate, lines, ignoredPayments } = file.invoice;
@@ -72,6 +73,7 @@ export function importInvoice(
     const tags = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s.tagId));
     return tags.size === 1 ? [...tags][0]! : null;
   };
+  const back = returningSpread(db); // o gasto anual que esta compra parece repetir
   const keys = dedupeKeys(lines.map(toTxn));
   // Chave já usada por uma linha que fica: passa para a próxima ocorrência livre.
   const leaving = new Set(m.missing.map((r) => r.id));
@@ -87,7 +89,7 @@ export function importInvoice(
     if (other && other !== dueDate) repeated.push({ ...t, otherDueDate: other });
     while (taken.has(key)) key = key.replace(/\d+$/, (n) => String(Number(n) + 1));
     taken.set(key, dueDate);
-    return { t, key, tagId: tagOf(t) };
+    return { t, key, tagId: tagOf(t), yearly: back(t) };
   });
   const total = sum(lines.map((l) => l.amount), "BRL").amount;
   // Estorno posto em receita não mexe na despesa do mês.
@@ -108,7 +110,7 @@ export function importInvoice(
     month: { before, after },
     matched: m.matched.length,
     resolved: m.resolved.map(({ row, line }) => ({ ...row, billed: line.amount.amount })),
-    added: added.map(({ t, tagId }) => ({ ...t, tag: tagId === null ? null : tagNames.get(tagId)! })),
+    added: added.map(({ t, tagId, yearly }) => ({ ...t, tag: tagId === null ? null : tagNames.get(tagId)!, yearly })),
     removed: m.missing,
   };
   if (!commit) return { status: "preview" as const, ...result };
@@ -141,11 +143,12 @@ export function importInvoice(
                         installment_n, installment_count, dedupe_key, import_batch_id, tag_id)
        VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const { t, key, tagId } of added) {
-      insert.run(
+    for (const { t, key, tagId, yearly } of added) {
+      const { lastInsertRowid } = insert.run(
         account, t.date, dueDate, t.amount.amount.toString(), t.description, t.description, t.categoryId,
         t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId,
       );
+      if (spread && yearly !== null) setSpread(db, { txnId: Number(lastInsertRowid) }, "yearly");
     }
     // Garantia final: o que ficou gravado tem de somar o total do arquivo; senão, desfaz tudo.
     const after = loadTransactions(db).filter((t) => t.account === account && t.cashDate === dueDate);

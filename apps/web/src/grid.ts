@@ -1,4 +1,5 @@
 import { type Category, type CategoryKind, KIND_LABEL, KINDS, money, sum } from "@finapp/core";
+import type { StoredSpread } from "./spreads";
 
 export interface GridCell {
   month: number;
@@ -18,6 +19,7 @@ export interface BudgetResponse {
   cells: GridCell[];
   // Orçado congelado do ano (fin congelar-orcado); vazio se o ano não foi congelado.
   plan: { month: number; categoryId: string; amount: string; currency: "BRL" | "USD" }[];
+  spreads?: StoredSpread[]; // gastos diluídos, de todos os anos
 }
 
 export interface GridRow {

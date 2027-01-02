@@ -14,6 +14,7 @@ import { ownedAndOwed } from "./netWorth";
 import { baseProjection, loadPlan, type MonthlySurplus, TO } from "./projection";
 import { doneInMonth, expenseAlerts, groupDetail, lastBalanceMonth, monthResult, monthSummaries, type MonthSummary, type Part, parts, yearSummary } from "./summary";
 import { priceRises } from "./Spending";
+import { evened } from "./spreads";
 import { treemap } from "./treemap";
 import { UpcomingCard } from "./Upcoming";
 import { formatDate, reviewReason, type Txn } from "./transactionList";
@@ -64,7 +65,7 @@ const allOut = (projected: boolean) => (projected ? "devem sair" : "saíram");
 
 // Itens com valor no mês; os outros ficam recolhidos.
 function GroupDetail({ data, group, month }: { data: BudgetResponse; group: string; month: number }) {
-  const items = groupDetail(data, group, month);
+  const items = groupDetail(data, group, month, evened(data, today().slice(0, 7)));
   const spent = items.filter((i) => i.amount !== null && !new Decimal(i.amount).isZero());
   const idle = items.filter((i) => !spent.includes(i));
   const label = MONTH_NAME[month - 1]!;
@@ -203,6 +204,7 @@ function GoalsCard({ list, month, onEdit }: { list: GoalStatus[]; month: number;
               {g.percent === null ? "nada lançado no mês" : g.over ? `${g.over} em ${brl(g.excess)}` : `${g.percent === g.realizedPercent ? "restam" : "devem restar"} ${brl(g.left)}`}
             </span>
             <span className="muted">{g.spent !== null && `${formatBRL(g.spent)} `}de {formatBRL(g.goal)}</span>
+            {g.yearly && <span className="muted">inclui {brl(g.yearly)} de gasto anual</span>}
             {g.spent !== null && g.percent !== g.realizedPercent && <span className="muted">já gasto: {formatBRL(g.done)}</span>}
           </li>
         ))}
@@ -327,7 +329,8 @@ export function Home({ year, month, data, onMonth, onGo, firstUse }: { year: num
   }
   const summaries = monthSummaries(data);
   const s = summaries[month - 1]!;
-  const alert = expenseAlerts(data, summaries).find((a) => a.month === month);
+  const even = evened(data, today().slice(0, 7));
+  const alert = expenseAlerts(even, monthSummaries(even)).find((a) => a.month === month);
   // O cartão das metas mostra o mês na tela. No mês corrente ainda dá tempo de segurar o gasto: se for outro, um aviso.
   const now = today().slice(0, 7);
   const current = now.startsWith(`${year}-`) ? Number(now.slice(5)) : month;

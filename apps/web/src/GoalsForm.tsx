@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
-import { type BudgetCell, today } from "@finapp/core";
+import { type BudgetCell, type Spread, today } from "@finapp/core";
 import { send, useSave } from "./api";
 import { allCategories } from "./categoryList";
 import { LoadError } from "./connection";
@@ -12,7 +12,7 @@ import { Unsaved } from "./Unsaved";
 import { read } from "./WealthCards";
 
 // Metas mensais de custos fixos: do total e de cada grupo. Campo vazio = sem meta.
-export function GoalsForm({ cells }: { cells: BudgetCell[] }) {
+export function GoalsForm({ cells, spreads }: { cells: BudgetCell[]; spreads: Spread[] }) {
   const [values, setValues] = useState<Record<string, string> | null>(null);
   const [edited, setEdited] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -55,7 +55,7 @@ export function GoalsForm({ cells }: { cells: BudgetCell[] }) {
             <thead><tr><th scope="col">Custos fixos</th><th scope="col" className="num">Mês típico</th><th scope="col">Meta por mês (R$)</th></tr></thead>
             <tbody>
               {targets.map((t) => {
-                const typical = typicalMonth(cells, allCategories(), t, today().slice(0, 7));
+                const typical = typicalMonth(cells, allCategories(), t, today().slice(0, 7), spreads);
                 return (
                   <tr key={t} className={t === "" ? "total" : undefined}>
                     <th scope="row">{goalLabel(t)}</th>
@@ -67,7 +67,7 @@ export function GoalsForm({ cells }: { cells: BudgetCell[] }) {
             </tbody>
           </table>
         </div>
-        <p className="card-sub">Mês típico = metade dos últimos meses fechados (até 12) ficou abaixo deste valor.</p>
+        <p className="card-sub">Mês típico = metade dos últimos meses fechados (até 12) ficou abaixo deste valor. Gasto anual diluído entra com 1/12.</p>
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">Metas gravadas.</p>}
         <div className="actions"><button className="primary" disabled={busy}>Gravar metas</button><Unsaved card="Metas de custos fixos" when={edited} /></div>

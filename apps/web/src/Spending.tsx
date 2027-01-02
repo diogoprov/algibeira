@@ -3,7 +3,10 @@ import { Decimal } from "decimal.js";
 import { type CategorySpending, MONTH_ABBR, type ProjectedMonth, type RecurringRule, type RepeatedCharge, type SpendingReview, type UnusualMonth } from "@finapp/core";
 import { categoryById } from "./categoryList";
 import { Fold } from "./Fold";
+import { send, useSave } from "./api";
 import { brl, formatBRL } from "./format";
+import { SpreadForm } from "./SpreadForm";
+import { leftOut, SPREAD_LABEL, type StoredSpread } from "./spreads";
 import { SimilarServicesCheck } from "./SimilarServicesCheck";
 import { formatDate } from "./transactionList";
 
@@ -38,12 +41,14 @@ export function baseMismatches(spending: readonly CategorySpending[], month: Pro
 // Assinaturas ainda ativas que subiram de preço há pouco.
 export const priceRises = (review: SpendingReview) => review.subscriptions.flatMap(({ name, stopped, rise }) => (rise === null || stopped ? [] : [{ name, rise }]));
 
-export function Spending({ review, unusual, repeated, spending, months, rules, base, saved, until, onChange }: {
+export function Spending({ review, unusual, repeated, spending, months, spreads, onSpread, rules, base, saved, until, onChange }: {
   review: SpendingReview;
   unusual: UnusualMonth[];
   repeated: RepeatedCharge[];
   spending: CategorySpending[];
   months: string[]; // meses fechados usados nas médias
+  spreads: StoredSpread[];
+  onSpread: () => Promise<void>; // relê depois de diluir
   rules: RecurringRule[];
   base: ProjectedMonth; // mês típico da projeção
   saved: string; // quanto os itens marcados mudam a sobra
@@ -52,6 +57,13 @@ export function Spending({ review, unusual, repeated, spending, months, rules, b
 }) {
   const [marked, setMarked] = useState<number[]>([]);
   const [cuts, setCuts] = useState<Record<string, string>>({});
+  const [spreading, setSpreading] = useState<number | null>(null); // compra com a escolha aberta
+  const spread = useSave();
+  const applySpread = (txnId: number, kind: "yearly" | "once" | null) => void spread.save(async () => {
+    await send("/spreads", { txnId, kind });
+    await onSpread();
+    setSpreading(null);
+  });
   const variable = [...new Set(rules.filter((r) => r.variable).map((r) => r.categoryId))]
     .map((id) => ({
       id,
@@ -146,7 +158,7 @@ export function Spending({ review, unusual, repeated, spending, months, rules, b
           </div>
           <p className="card-sub">
             O gasto foi pelo menos o dobro do normal e R$ 100 a mais. Normal é o valor do meio dos outros meses, entre {label(months[0]!)} e {label(months.at(-1)!)}.
-            O mês é o do pagamento da fatura; a data é a da compra. Só o mês que mais fugiu aparece em cada categoria.
+            O mês é o do pagamento da fatura; a data é a da compra. Só o mês que mais fugiu aparece em cada categoria. {months.length > 0 && leftOut(spreads, months[0]!, months.at(-1)!)}
           </p>
         </Fold>
       )}
@@ -247,15 +259,27 @@ export function Spending({ review, unusual, repeated, spending, months, rules, b
       )}
       {review.oneOffs.length > 0 && (
         <Fold title="Maiores compras avulsas" hint={`${Math.min(ONE_OFFS, review.oneOffs.length)}`}>
-          <p className="card-sub">Não se repetiram todo mês nos dados. Podem ser anuais: veja se alguma volta.</p>
+          <p className="card-sub">Não se repetiram todo mês nos dados. Podem ser anuais: a que volta todo ano pode contar em 12 partes nas médias.</p>
           <div className="scroll-x">
             <table className="mini">
-              <thead><tr><th scope="col">Compra</th><th scope="col">Categoria</th><th scope="col" className="num">Data</th><th scope="col" className="num">Valor</th></tr></thead>
+              <thead><tr><th scope="col">Compra</th><th scope="col">Categoria</th><th scope="col" className="num">Data</th><th scope="col" className="num">Valor</th><th scope="col">Nas médias</th></tr></thead>
               <tbody>
-                {review.oneOffs.slice(0, ONE_OFFS).map((o, i) => <tr key={i}><th scope="row">{o.name}</th><td>{categoryName(o.categoryId)}</td><td className="num">{formatDate(o.date)}</td><td className="num">{formatBRL(o.amount)}</td></tr>)}
+                {review.oneOffs.slice(0, ONE_OFFS).map((o, i) => {
+                  const kind = spreads.find((s) => s.txnId !== null && s.txnId === o.id)?.kind ?? null;
+                  return (
+                    <tr key={i}>
+                      <th scope="row">{o.name}</th><td>{categoryName(o.categoryId)}</td><td className="num">{formatDate(o.date)}</td><td className="num">{formatBRL(o.amount)}</td>
+                      <td className="roomy">
+                        {o.id !== undefined && <button className="link" disabled={spread.busy} aria-expanded={spreading === o.id} aria-label={kind ? `${o.name}: ${SPREAD_LABEL[kind]}. Mudar` : `Diluir ${o.name}`} onClick={() => setSpreading(spreading === o.id ? null : o.id!)}>{kind ? SPREAD_LABEL[kind] : "diluir"}</button>}
+                        {o.id !== undefined && spreading === o.id && <SpreadForm what={o.name} amount={o.amount} current={kind} busy={spread.busy} onApply={(k) => applySpread(o.id!, k)} onClose={() => setSpreading(null)} />}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          {spread.error && <p role="alert">{spread.error}</p>}
         </Fold>
       )}
     </section>

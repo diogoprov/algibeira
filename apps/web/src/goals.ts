@@ -1,7 +1,8 @@
-import { type BudgetCell, type Category, kindOf } from "@finapp/core";
+import { type BudgetCell, type Category, kindOf, type Spread, spreadIn, spreadShares, today, yearlyPerMonth } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { isFixed } from "./freedom";
 import type { BudgetResponse } from "./grid";
+import { evened } from "./spreads";
 import { doneTotal } from "./summary";
 
 // Metas de custos fixos. "Fixo" é o mesmo da Liberdade financeira: a regra de cada categoria, em Ajustes. Resposta de GET /goals; `target` vazio = todos os custos fixos.
@@ -22,10 +23,15 @@ export interface GoalStatus {
   realizedPercent: number | null; // só o que já aconteceu
   over: "passou" | "deve passar" | null; // "deve passar": só com o que ainda é previsão
   excess: string; // quanto passa da meta; "0" se não passa
+  yearly?: string; // parte do gasto que vem de um gasto anual diluído
   left: string; // quanto ainda cabe na meta, com as previsões; "0" se passa
 }
 
-export function goalStatus(data: BudgetResponse, goals: readonly SpendingGoal[], month: number): GoalStatus[] {
+// Gasto anual conta em 12 partes: inteiro, estouraria a meta num mês e sumiria nos outros. O de só desta vez conta inteiro.
+export function goalStatus(original: BudgetResponse, goals: readonly SpendingGoal[], month: number, current = today().slice(0, 7)): GoalStatus[] {
+  const yearlySpreads = (original.spreads ?? []).filter((s) => s.kind === "yearly");
+  const data = evened(original, current, yearlySpreads);
+  const shares = yearlySpreads.flatMap(spreadShares).filter((s) => s.month === `${data.year}-${String(month).padStart(2, "0")}`);
   return goals.flatMap(({ target, amount }): GoalStatus[] => {
     const ids = new Set(data.categories.filter(inTarget(target)).map((c) => c.id));
     if (ids.size === 0) return []; // o grupo deixou de existir
@@ -34,11 +40,13 @@ export function goalStatus(data: BudgetResponse, goals: readonly SpendingGoal[],
     const add = (list: typeof cells) => list.reduce((s, c) => s.plus(c.amount), new Decimal(0));
     const [spent, realized] = [add(cells), doneTotal(cells)];
     const over = realized.gt(amount) ? "passou" : spent.gt(amount) ? "deve passar" : null;
+    const yearly = shares.filter((s) => ids.has(s.categoryId)).reduce((s, x) => s.plus(x.amount), new Decimal(0));
     const percent = (v: Decimal) => v.div(amount).times(100).toDecimalPlaces(0, Decimal.ROUND_DOWN).toNumber();
     return [{
       target, goal: amount, done: realized.toString(), spent: spent.toString(), over,
       percent: percent(spent), realizedPercent: percent(realized),
       excess: over === null ? "0" : (over === "passou" ? realized : spent).minus(amount).toString(),
+      ...(yearly.isZero() ? {} : { yearly: yearly.toString() }),
       left: over === null ? new Decimal(amount).minus(spent).toString() : "0",
     }];
   });
@@ -58,14 +66,16 @@ export function gaugePoint(percent: number, r: number): [number, number] {
 }
 
 // Mês típico: mediana dos até 12 meses fechados mais recentes. Serve de referência ao escolher a meta; um mês
-// muito caro não a puxa. Mês sem nenhum lançamento do grupo conta como zero.
-export function typicalMonth(cells: readonly BudgetCell[], categories: readonly Category[], target: string, current: string): string | null {
+// muito caro não a puxa. Gasto diluído conta como na reserva de emergência. Mês sem nenhum lançamento do grupo conta como zero.
+export function typicalMonth(cells: readonly BudgetCell[], categories: readonly Category[], target: string, current: string, spreads: readonly Spread[] = []): string | null {
   const key = (c: BudgetCell) => `${c.year}-${String(c.month).padStart(2, "0")}`;
   const closed = cells.filter((c) => c.status === "realized" && kindOf(c.categoryId) === "expense" && key(c) < current);
   const months = [...new Set(closed.map(key))].sort().slice(-12);
   if (months.length === 0) return null;
   const ids = new Set(categories.filter(inTarget(target)).map((c) => c.id));
-  return median(months.map((m) => closed.filter((c) => key(c) === m && ids.has(c.categoryId)).reduce((s, c) => s.plus(c.amount.amount), new Decimal(0))));
+  const inIds = (id: string) => ids.has(id);
+  const usual = median(months.map((m) => closed.filter((c) => key(c) === m && ids.has(c.categoryId)).reduce((s, c) => s.plus(c.amount.amount), new Decimal(0)).minus(spreadIn(spreads, m, inIds))));
+  return new Decimal(usual).plus(yearlyPerMonth(spreads, current, inIds)).toFixed(2);
 }
 
 export function median(values: readonly Decimal[]): string {

@@ -65,12 +65,12 @@ para o outro, mais larga ela fica.
 | No menu | Telas | Para quê |
 |---|---|---|
 | Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
-| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, dividir uma compra mista entre categorias, sem mudar o valor da fatura, e marcar as compras de uma viagem ou festa, uma a uma ou várias de uma vez |
-| | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
+| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, dividir uma compra mista entre categorias, sem mudar o valor da fatura, e marcar as compras de uma viagem ou festa, uma a uma ou várias de uma vez. Uma compra grande pode contar em 12 partes nas médias, ou ficar fora delas |
+| | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar ou para diluir um gasto grande nas médias |
 | Entrada de dados | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
 | | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento; um Pix também pode receber marcador |
 | Planejar | Projeção | Sobra dos próximos dois anos, com faixa provável e cenários; à vista ou parcelado |
-| | Metas e cortes | Metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço |
+| | Metas e cortes | Metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço; os gastos diluídos, com a pergunta quando um deles volta |
 | | Renda e gastos esperados | O que você espera receber e gastar por mês: a base da projeção |
 | Investimentos | Carteira | Patrimônio, saldo por instituição, distância até a divisão por classe que você definir, ativos e aplicações do ano |
 | | Rentabilidade | Rendimento ao lado do CDI, do IPCA e da sua meta; liberdade financeira |

@@ -14,6 +14,7 @@ testes novos; **G** = várias entregas.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
 - Extratos em OFX, de qualquer banco.
 - Marcadores: um rótulo que cruza categorias, como uma viagem ou uma festa, com o total de cada um. Valem para compras e para linhas do extrato, e a parcela nova herda o da compra.
+- Gasto grande diluído: o que volta todo ano conta em 12 partes nas médias, nos alertas e nas metas; o que foi só desta vez sai das médias. O valor do mês na Planilha não muda.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
 - Cópia de segurança diária, com aviso no Início se falhar, e outra antes de mudar o formato do banco. O README explica como voltar a uma cópia, e um teste repete a troca.
 - Patrimônio, dívidas, rentabilidade, divisão por classe, liquidez, reserva de emergência e liberdade financeira.
@@ -59,11 +60,10 @@ Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertu
 
 Ideias tiradas da comparação com o [iFinance](https://www.syniumsoftware.com/ifinance), pelas páginas e pelo manual do site, sem testar o programa. Em ordem:
 
-1. **Diluir gasto grande.** Um gasto anual ou fora do comum conta em 12 partes nas médias e nos alertas. O valor do mês na Planilha não muda. (M)
-2. **Comparar até o mesmo dia.** O que já foi gasto no mês, ao lado do gasto até o mesmo dia do mês anterior. (P)
-3. **Nota e anexo.** Um comentário ou a nota fiscal guardados na compra. O anexo fica no computador e precisa entrar na cópia de segurança. (M)
-4. **Busca por valor.** Achar uma compra em Lançamentos pelo valor, além da descrição e da categoria. (P)
-5. **Exportar em CSV.** Baixar os lançamentos e a planilha, só quando você pedir. (P)
+1. **Comparar até o mesmo dia.** O que já foi gasto no mês, ao lado do gasto até o mesmo dia do mês anterior. (P)
+2. **Nota e anexo.** Um comentário ou a nota fiscal guardados na compra. O anexo fica no computador e precisa entrar na cópia de segurança. (M)
+3. **Busca por valor.** Achar uma compra em Lançamentos pelo valor, além da descrição e da categoria. (P)
+4. **Exportar em CSV.** Baixar os lançamentos e a planilha, só quando você pedir. (P)
 
 ## Planejamento de vida
 

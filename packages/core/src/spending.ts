@@ -30,13 +30,14 @@ export interface OneOff {
   categoryId: string;
   amount: string;
   date: string;
+  id?: number; // da compra, se a lista trouxe
 }
 export interface SpendingReview {
   subscriptions: Subscription[]; // maior custo primeiro
   instalments: InstalmentPlan[]; // ainda em aberto; a que acaba antes, primeiro
   oneOffs: OneOff[]; // maior primeiro
 }
-export type ReviewTransaction = Transaction & { readonly bankDescription: string | null };
+export type ReviewTransaction = Transaction & { readonly bankDescription: string | null; readonly id?: number };
 
 // Escolhas de projeto, não referência de mercado.
 const MIN_MONTHS = 3;
@@ -174,7 +175,7 @@ export function reviewSpending(txns: readonly ReviewTransaction[], on: string): 
     oneOffs: charges
       .filter((c) => c.t.installment === null && !recurring.has(c))
       .sort((a, b) => b.total.comparedTo(a.total))
-      .map((c) => ({ name: c.name, categoryId: c.t.categoryId, amount: c.total.toFixed(2), date: c.t.date })),
+      .map((c) => ({ name: c.name, categoryId: c.t.categoryId, amount: c.total.toFixed(2), date: c.t.date, ...(c.t.id === undefined ? {} : { id: c.t.id }) })),
   };
 }
 

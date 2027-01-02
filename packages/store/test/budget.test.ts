@@ -51,7 +51,7 @@ describe("budget_cell", () => {
       [1, "realized"],
       [2, "projected"],
     ]);
-    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 29 });
+    expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 30 });
     db.close();
     // Reabrir não roda a migração de novo.
     expect(() => openStore(path).close()).not.toThrow();
