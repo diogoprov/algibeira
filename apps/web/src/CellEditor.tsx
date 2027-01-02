@@ -4,7 +4,7 @@ import { type Category, MONTH_NAME } from "@finapp/core";
 import { send, useSave } from "./api";
 import { brl, typedBRL, withSymbol } from "./format";
 import type { GridCell } from "./grid";
-import { SpreadForm } from "./SpreadForm";
+import { SpreadForm, useSpread } from "./SpreadForm";
 import { SPREAD_LABEL, type StoredSpread } from "./spreads";
 
 type Answer = { saved: true } | { saved: false; closed: boolean; replaces: boolean; before: string | null };
@@ -23,11 +23,8 @@ export function CellEditor({ category, year, month, cell, spreads, onSpread, onS
   const key = `${year}-${String(month).padStart(2, "0")}`;
   const spread = spreads.find((s) => s.txnId === null && s.categoryId === category.id && s.from === key);
   const [spreading, setSpreading] = useState(false);
-  const applySpread = (kind: "yearly" | "once" | null) => void save(async () => {
-    await send("/spreads", { categoryId: category.id, month: key, kind });
-    setSpreading(false);
-    onSpread();
-  });
+  const spreader = useSpread(onSpread);
+  const account = new Decimal(cell?.account ?? 0); // pode incluir linhas do extrato
   const when = `${MONTH_NAME[month - 1]} de ${year}`;
 
   const write = (value: string | null, confirmed: boolean) => save(async () => {
@@ -68,11 +65,13 @@ export function CellEditor({ category, year, month, cell, spreads, onSpread, onS
           <button type="button" disabled={busy} onClick={() => setQuestion(null)}>Voltar</button>
         </>
       )}
-      {question === null && category.kind === "expense" && (own !== null || spread) && (
-        <button type="button" disabled={busy} aria-expanded={spreading} onClick={() => setSpreading(!spreading)}>{spread ? `Nas médias: ${SPREAD_LABEL[spread.kind]}` : "Diluir nas médias"}</button>
+      {question === null && category.kind === "expense" && (account.gt(0) || spread) && (
+       
+        <button type="button" disabled={busy || spreader.busy} aria-expanded={spreading} onClick={() => setSpreading(!spreading)}>{spread ? `Nas médias: ${SPREAD_LABEL[spread.kind]}` : "Diluir nas médias"}</button>
       )}
-      <button type="button" onClick={onClose}>Cancelar</button>
-      {spreading && <SpreadForm what={`${category.name}, ${when}`} amount={spread?.amount ?? own ?? "0"} current={spread?.kind ?? null} busy={busy} onApply={applySpread} onClose={() => setSpreading(false)} />}
+      {!spreading && <button type="button" onClick={onClose}>Cancelar</button>}
+      {spreading && <SpreadForm what={`${category.name}, ${when}`} amount={spread?.amount ?? account.toString()} current={spread?.kind ?? null} busy={spreader.busy} onApply={(kind) => spreader.apply({ categoryId: category.id, month: key }, kind, spread?.kind ?? null, category.name, () => setSpreading(false))} onClose={() => setSpreading(false)} />}
+      {spreader.notice}
       {error && <p role="alert">{error}</p>}
     </form>
   );

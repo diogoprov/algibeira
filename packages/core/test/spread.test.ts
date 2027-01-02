@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameBack, type Spread, spreadIn, spreadPeriods, spreadShares, type SpreadValue, yearlyPerMonth } from "../src/index.js";
+import { cameBack, renewals, type Spread, spreadIn, spreadPeriods, spreadShares, type SpreadValue, yearlyPerMonth } from "../src/index.js";
 
 // ⚠️ DADOS FICTÍCIOS (anos 2098 a 2100).
 const A = "expense/Teste/Seguro";
@@ -38,6 +38,16 @@ it("spreadPeriods: pago de novo antes da hora, o novo substitui o antigo", () =>
   const list = [value(), value({ txnId: 2, month: "2099-12" })].map((v) => ({ ...v, kind: "yearly" as const }));
   expect(spreadPeriods(list).map((s) => [s.from, s.to])).toEqual([["2099-01", "2099-11"], ["2099-12", "2100-11"]]);
   expect(spreadPeriods([{ ...value(), kind: "once" as const }])[0]).toMatchObject({ from: "2099-01", to: "2099-01" });
+});
+
+it("renewals: duas apólices no mesmo lugar voltam cada uma com o seu valor", () => {
+  const a = { ...value({ txnId: 1 }, "1200"), kind: "yearly" as const };
+  const b = { ...value({ txnId: 2 }, "1300"), kind: "yearly" as const };
+  const [a2, b2] = [value({ txnId: 3, month: "2099-12" }, "1210"), value({ txnId: 4, month: "2100-01" }, "1310")];
+  const found = renewals([a, b], [b2, a2]);
+  expect([found.get(a), found.get(b)]).toEqual([a2, b2]);
+  // Só uma foi paga antes da hora: a outra segue até o fim.
+  expect(spreadPeriods([a, b], [a, b, a2]).map((s) => s.to)).toEqual(["2099-11", "2099-12"]);
 });
 
 it("yearlyPerMonth: conta depois que o mês do pagamento fecha e até fechar o mês em que voltaria", () => {

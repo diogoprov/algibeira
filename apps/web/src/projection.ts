@@ -4,7 +4,7 @@ import { budgetCells, type ExpectedInflation, inflationByYear } from "./annualRe
 import type { StoredRule } from "./Expected";
 import { median } from "./goals";
 import type { BudgetResponse } from "./grid";
-import { evened, type StoredSpread } from "./spreads";
+import { leveledCells, type StoredSpread } from "./spreads";
 import { read } from "./WealthCards";
 
 // Dados da projeção, usados em Planejar e no resumo do Início.
@@ -29,8 +29,10 @@ export async function loadPlan(): Promise<PlanData> {
   const [budgets, rules, rows, inflation] = await Promise.all([
     Promise.all(years.map((y) => read<BudgetResponse>(`/budget/${y}`))), read<StoredRule[]>("/rules"), read<Row[]>("/transactions"), read<ExpectedInflation[]>("/inflation"),
   ]);
+  const cells = budgets.flatMap(budgetCells);
+  const spreads = budgets[0]!.spreads ?? [];
   return {
-    cells: budgets.flatMap(budgetCells), even: budgets.flatMap((b) => budgetCells(evened(b, today().slice(0, 7)))), spreads: budgets[0]!.spreads ?? [],
+    cells, even: leveledCells(cells, spreads, today().slice(0, 7)), spreads,
     rules, txns: rows.map((t) => ({ ...t, amount: money(t.amount, t.currency), parts: t.parts.map((p) => ({ ...p, amount: money(p.amount, t.currency) })) })), inflation,
   };
 }

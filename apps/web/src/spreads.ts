@@ -1,4 +1,4 @@
-import { addMonths, type Spread, spreadShares } from "@finapp/core";
+import { addMonths, type BudgetCell, inForce, money, type Spread, spreadShares } from "@finapp/core";
 import { Decimal } from "decimal.js";
 import { categoryById } from "./categoryList";
 import { brl, list } from "./format";
@@ -13,6 +13,7 @@ export interface StoredSpread extends Spread {
   categoryId: string;
   name: string; // vazio = valor da Planilha
   amount: string;
+  paid: boolean; // o dinheiro já saiu
   returned: { txnId: number | null; categoryId: string; month: string; name: string; amount: string } | null;
 }
 export type SpreadChoice = Spread["kind"] | "none" | null;
@@ -22,10 +23,12 @@ export const spreadName = (s: { name: string; categoryId: string }) => s.name ||
 export const SPREAD_LABEL = { yearly: "em 12 partes", once: "fora da média" } as const;
 
 // O ano com cada gasto anual em 12 partes e sem os que foram só desta vez. `current` (AAAA-MM): a parte de um mês já chegado conta como paga.
-export function evened(data: BudgetResponse, current: string, spreads: readonly Spread[] = data.spreads ?? []): BudgetResponse {
+export function evened(data: BudgetResponse, current: string, spreads: readonly (Spread & { paid: boolean })[] = data.spreads ?? []): BudgetResponse {
   const cells = new Map(data.cells.map((c) => [`${c.month}|${c.categoryId}`, c]));
   const expenses = new Set(data.categories.filter((c) => c.kind === "expense").map((c) => c.id));
-  const filled = new Set(data.cells.filter((c) => expenses.has(c.categoryId)).map((c) => c.month)); // mês sem dado continua sem dado
+  const spent = data.cells.filter((c) => expenses.has(c.categoryId));
+  const filled = new Set(spent.map((c) => c.month)); // mês sem dado continua sem dado
+  const real = new Set(spent.filter((c) => c.status === "realized").map((c) => c.month)); // e mês só com previsão, só com previsão
   const monthOf = (key: string) => (key.startsWith(`${data.year}-`) ? Number(key.slice(5)) : null);
   const change = (month: number | null, categoryId: string, next: (cell: GridCell | undefined) => GridCell | null) => {
     if (month === null || !filled.has(month)) return;
@@ -41,33 +44,39 @@ export function evened(data: BudgetResponse, current: string, spreads: readonly 
         if (!c) return null;
         const rest = new Decimal(c.amount).minus(p.amount);
         if (rest.isZero()) return null;
-        // No mês aberto, só sai do que já aconteceu se ele mesmo já aconteceu.
-        const done = c.done !== undefined && new Decimal(c.done).gte(p.amount) ? new Decimal(c.done).minus(p.amount).toString() : c.done;
-        return { ...c, amount: rest.toString(), ...(done === undefined ? {} : { done }) };
+        return { ...c, amount: rest.toString(), ...(c.done !== undefined && s.paid && { done: new Decimal(c.done).minus(p.amount).toString() }) };
       });
     }
-    // O dinheiro já saiu? No mês do próprio pagamento, só se não sobrou previsão dele.
-    const paid = (categoryId: string) => s.from < current || data.cells.some((c) => c.month === monthOf(s.from) && c.categoryId === categoryId && (c.status === "realized" || new Decimal(c.done ?? 0).gte(s.parts.find((p) => p.categoryId === categoryId)!.amount)));
     for (const { month, categoryId, amount } of shares) {
-      const happened = month <= current && paid(categoryId);
+      const happened = month <= current && s.paid;
       change(monthOf(month), categoryId, (c) => {
-        const total = amount.plus(c?.amount ?? 0).toString();
-        if (c?.status === "realized" || (!c && month < current)) return { ...(c ?? { month: monthOf(month)!, categoryId, currency: "BRL", provenance: "rule" }), status: "realized", amount: total };
-        const done = new Decimal(c?.done ?? 0).plus(happened ? amount : 0);
-        return { ...(c ?? { month: monthOf(month)!, categoryId, currency: "BRL", provenance: "rule" }), status: "projected", amount: total, ...(done.isZero() ? {} : { done: done.toString() }) };
+        const at = monthOf(month)!;
+        const cell: GridCell = c ?? { month: at, categoryId, currency: "BRL", provenance: "rule", status: month < current && real.has(at) ? "realized" : "projected", amount: "0" };
+        const total = { ...cell, amount: amount.plus(cell.amount).toString() };
+        return cell.status === "realized" || !happened ? total : { ...total, done: amount.plus(cell.done ?? 0).toString() };
       });
     }
   }
   return { ...data, cells: [...cells.values()] };
 }
 
-// As compras como contam nas médias: a anual vira uma parte em cada mês; a de só desta vez sai.
-export const evenedTransactions = (txns: readonly SplitTransaction[], spreads: readonly Spread[]): SplitTransaction[] =>
-  txns.flatMap((t) => {
-    const s = spreads.find((x) => x.txnId !== null && x.txnId === t.id);
-    if (!s) return [t];
-    return spreadShares(s).map(({ month, categoryId, amount }) => ({ ...t, parts: [], categoryId, cashDate: `${month}-01`, amount: { ...t.amount, amount }, description: `${t.description}, parte de 12` }));
-  });
+// As células para as médias de vários meses: sem o que foi diluído e com 1/12 de cada gasto anual em vigor em todo mês fechado.
+// Somar só os meses desde o pagamento faria a média de um gasto recente parecer menor do que ele pesa.
+export function leveledCells(cells: readonly BudgetCell[], spreads: readonly Spread[], current: string): BudgetCell[] {
+  const keyOf = (c: { year: number; month: number }) => `${c.year}-${String(c.month).padStart(2, "0")}`;
+  const expenses = cells.filter((c) => c.categoryId.startsWith("expense/") && c.status === "realized" && keyOf(c) < current);
+  const closed = [...new Map(expenses.map((c) => [keyOf(c), c])).values()];
+  const cell = (at: { year: number; month: number }, categoryId: string, amount: Decimal): BudgetCell => ({ year: at.year, month: at.month, categoryId, amount: { ...money("0", "BRL"), amount }, provenance: "rule", status: "realized" });
+  return [
+    ...cells,
+    ...spreads.flatMap((s) => s.parts.flatMap((p) => cells.filter((c) => keyOf(c) === s.from && c.categoryId === p.categoryId).map((c) => ({ ...cell(c, p.categoryId, new Decimal(p.amount).negated()), status: c.status })))),
+    ...spreads.filter((s) => inForce(s, current)).flatMap((s) => s.parts.flatMap((p) => closed.map((c) => cell(c, p.categoryId, new Decimal(p.amount).div(12))))),
+  ];
+}
+
+// As compras que entram na análise dos meses: as diluídas saem, e o gasto anual aparece como valor sem compra.
+export const undilutedPurchases = (txns: readonly SplitTransaction[], spreads: readonly Spread[]): SplitTransaction[] =>
+  txns.filter((t) => !spreads.some((s) => s.txnId !== null && s.txnId === t.id));
 
 // Aviso do que ficou fora das médias de um período, ou vazio.
 export function leftOut(spreads: readonly StoredSpread[], from: string, to: string): string {

@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type InvoiceLine, findCategory, money, type Transaction } from "@finapp/core";
 import { describe, expect, it } from "vitest";
 import { importInvoice } from "../src/invoice.js";
@@ -65,6 +68,24 @@ describe("setSpread e loadSpreads", () => {
     expect(loadSpreads(db, NOW).map((s) => s.returned)).toEqual([null, null]);
   });
 
+  it("duas apólices na mesma seguradora: pergunta das duas, e a resposta de uma não cala a outra", () => {
+    const next = { date: "2099-12-20", cashDate: "2100-01-10" };
+    const db = open(t(), t({ amount: money("1300", "BRL") }), t({ ...next, amount: money("1210", "BRL") }), t({ ...next, amount: money("1310", "BRL") }));
+    for (const txnId of [1, 2]) setSpread(db, { txnId }, "yearly", NOW);
+    const asked = () => loadSpreads(db, NOW).map((s) => s.returned?.txnId ?? null);
+    expect(asked()).toEqual([3, 4]);
+    setSpread(db, { txnId: 3 }, "none", NOW);
+    expect(asked()).toEqual([null, 4]);
+  });
+
+  it("paid: no mês aberto, valor da conta ainda não visto no extrato é previsão", () => {
+    const db = open(t({ date: "2100-06-01", cashDate: "2100-06-10", categoryId: home, amount: money("1500", "BRL") }));
+    setManualCell(db, { category: home, month: "2100-06", amount: "1200,00" }, true, NOW);
+    setSpread(db, { categoryId: home, month: "2100-06" }, "yearly", NOW);
+    setSpread(db, { txnId: 1 }, "yearly", NOW);
+    expect(loadSpreads(db, NOW).map((s) => [s.amount, s.paid])).toEqual([["1200", false], ["1500", true]]);
+  });
+
   it("aponta também o da Planilha, mas não um mês que ainda não chegou", () => {
     const db = open();
     for (const month of ["2099-08", "2100-08"]) setManualCell(db, { category: home, month, amount: "600,00" }, true, NOW);
@@ -79,6 +100,26 @@ describe("setSpread e loadSpreads", () => {
     db.exec("DELETE FROM txn");
     expect(loadSpreads(db, NOW)).toEqual([]);
   });
+});
+
+it("banco da versão 29 ganha a tabela sem perder nada", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "finapp-spread-")), "f.db");
+  const old = openStore(path);
+  putTransactions(old, [t()]);
+  old.exec("DROP TABLE spread; PRAGMA user_version = 29");
+  old.close();
+  const db = openStore(path);
+  expect(loadTransactions(db)).toHaveLength(1);
+  setSpread(db, { txnId: 1 }, "yearly", NOW);
+  expect(loadSpreads(db, NOW)).toHaveLength(1);
+  db.close();
+});
+
+it("a fatura não pergunta de um gasto anual que já foi renovado", () => {
+  const db = open(t(), t({ date: "2099-11-20", cashDate: "2099-12-10" }));
+  for (const txnId of [1, 2]) setSpread(db, { txnId }, "yearly", NOW);
+  const lines: InvoiceLine[] = [{ date: "2100-01-20", amount: money("1200", "BRL"), description: "SEGURADORA TESTE", installment: null }];
+  expect(importInvoice(db, { fileHash: "r", invoice: { account: "Cartão XP", dueDate: "2100-02-10", lines, ignoredPayments: 0 } }, false, { now: NOW })).toMatchObject({ added: [{ yearly: null }] });
 });
 
 it("a fatura nova avisa qual compra parece o gasto anual e só dilui se o usuário pediu", () => {

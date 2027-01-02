@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
-import { addMonths, cameBack, cellKey, kindOf, type Spread, type SpreadKind, spreadPeriods, spreadTotal, type SpreadValue, splitParts, today, type Transaction, type TransactionPart } from "@finapp/core";
+import { Decimal } from "decimal.js";
+import { cellKey, kindOf, renewalMonths, renewals, type Spread, type SpreadKind, spreadPeriods, spreadTotal, type SpreadValue, splitParts, today, type Transaction, type TransactionPart } from "@finapp/core";
+import { loadHappened } from "./statement.js";
 import { loadEntries, loadGrid, loadTransactions, type StoredTransaction, TransactionError } from "./transactions.js";
 
 // Gastos diluídos que o usuário escolheu. Só a escolha é gravada; o valor é sempre o da compra ou da Planilha de agora.
@@ -10,6 +12,7 @@ export interface StoredSpread extends Spread {
   readonly categoryId: string;
   readonly name: string;
   readonly amount: string; // "0" = o valor não está mais na Planilha
+  readonly paid: boolean; // o dinheiro já saiu; no mês aberto, pode ainda ser previsão
   // Parece ter sido pago de novo, e o usuário ainda não disse se dilui.
   readonly returned: { readonly txnId: number | null; readonly categoryId: string; readonly month: string; readonly name: string; readonly amount: string } | null;
 }
@@ -23,11 +26,15 @@ function purchase(t: Bought, txnId: number): SpreadValue | null {
 }
 
 // O que a conta pagou em cada categoria e mês: a grade sem as compras, que se diluem uma a uma.
-function accountValues(db: DatabaseSync, now: Date): (categoryId: string, month: string) => SpreadValue {
+export function accountValues(db: DatabaseSync, now = new Date()): (categoryId: string, month: string) => SpreadValue {
   const at = (categoryId: string, month: string) => cellKey({ year: Number(month.slice(0, 4)), month: Number(month.slice(5)), categoryId });
   const grid = new Map(loadGrid(db, now).map((c) => [cellKey(c), c.amount]));
   const bought = new Map<string, Transaction[]>();
-  for (const t of loadEntries(db)) if (t.cashDate !== null) bought.set(at(t.categoryId, t.cashDate.slice(0, 7)), [...(bought.get(at(t.categoryId, t.cashDate.slice(0, 7))) ?? []), t]);
+  for (const t of loadEntries(db)) {
+    if (t.cashDate === null) continue;
+    const key = at(t.categoryId, t.cashDate.slice(0, 7));
+    bought.set(key, [...(bought.get(key) ?? []), t]);
+  }
   return (categoryId, month) => {
     const key = at(categoryId, month);
     const total = grid.get(key);
@@ -44,41 +51,57 @@ export function loadSpreads(db: DatabaseSync, now = new Date()): StoredSpread[] 
   if (all.length === 0) return [];
   const txns = new Map(loadTransactions(db).map((t) => [t.id, t]));
   const account = accountValues(db, now);
-  const chosen = all.flatMap((r) => {
-    if (r.kind === "none") return [];
+  const values = all.flatMap((r) => {
     const value = r.txn_id === null ? account(r.category_id!, r.month!) : purchase(txns.get(r.txn_id)!, r.txn_id);
     return value === null ? [] : [{ ...value, id: r.id, kind: r.kind }];
   });
+  const chosen = values.flatMap((v) => (v.kind === "none" ? [] : [{ ...v, kind: v.kind }]));
   const answered = { txns: new Set(all.map((r) => r.txn_id)), cells: new Set(all.map((r) => `${r.category_id}|${r.month}`)) };
-  const open = [...txns.values()].filter((t) => !answered.txns.has(t.id)).flatMap((t) => purchase(t, t.id) ?? []);
   const until = today(now).slice(0, 7);
-  return spreadPeriods(chosen).map((s): StoredSpread => {
-    // Com outro já diluído no lugar dele, não há o que perguntar.
-    const settled = s.kind === "once" || chosen.some((x) => cameBack(s, x));
-    const later = s.txnId !== null ? open : Array.from({ length: 24 }, (_, i) => addMonths(s.month, i + 1))
-      .filter((m) => m <= until && !answered.cells.has(`${s.categoryId}|${m}`)).map((m) => account(s.categoryId, m));
-    const back = settled ? undefined : later.find((v) => cameBack(s, v));
-    const name = (v: SpreadValue) => (v.txnId === null ? "" : txns.get(v.txnId)!.description);
+  // O que pode ser a volta de um gasto anual sem resposta: as compras, e o que a conta pagou nas categorias dele até este mês.
+  const yearly = chosen.filter((s) => s.kind === "yearly");
+  const settled = renewals(yearly, values);
+  const waiting = yearly.filter((s) => !settled.has(s));
+  const months = [...new Set(waiting.filter((s) => s.txnId === null).flatMap((s) => renewalMonths(s.month).map((m) => `${s.categoryId}|${m}`)))];
+  const open = [
+    ...[...txns.values()].filter((t) => !answered.txns.has(t.id)).flatMap((t) => purchase(t, t.id) ?? []),
+    ...months.filter((k) => !answered.cells.has(k)).map((k) => k.split("|") as [string, string]).filter(([, m]) => m <= until).map(([categoryId, m]) => account(categoryId, m)),
+  ];
+  const back = new Map([...renewals(waiting, open)].map(([s, v]) => [s.id, v]));
+  const name = (v: SpreadValue) => (v.txnId === null ? "" : txns.get(v.txnId)!.description);
+  const happened = loadHappened(db, now);
+  const paid = (s: SpreadValue) => {
+    if (s.month < until) return true;
+    if (s.txnId !== null) return txns.get(s.txnId)!.date <= today(now);
+    const key = cellKey({ year: Number(s.month.slice(0, 4)), month: Number(s.month.slice(5)), categoryId: s.categoryId });
+    const bought = loadEntries(db).filter((t) => t.categoryId === s.categoryId && t.cashDate?.slice(0, 7) === s.month && t.date <= today(now)).reduce((sum, t) => sum.plus(t.amount.amount), new Decimal(0));
+    return (happened.get(key) ?? new Decimal(0)).minus(bought).gte(spreadTotal(s));
+  };
+  return spreadPeriods(chosen, values).map((s): StoredSpread => {
+    const r = back.get(s.id);
     return {
-      id: s.id, txnId: s.txnId, categoryId: s.categoryId, kind: s.kind, from: s.from, to: s.to, parts: s.parts, name: name(s), amount: spreadTotal(s).toString(),
-      returned: back === undefined ? null : { txnId: back.txnId, categoryId: back.categoryId, month: back.month, name: name(back), amount: spreadTotal(back).toString() },
+      id: s.id, txnId: s.txnId, categoryId: s.categoryId, kind: s.kind, from: s.from, to: s.to, parts: s.parts, name: name(s), amount: spreadTotal(s).toString(), paid: paid(s),
+      returned: r === undefined ? null : { txnId: r.txnId, categoryId: r.categoryId, month: r.month, name: name(r), amount: spreadTotal(r).toString() },
     };
   });
 }
 
-// Para a prévia da fatura: o mês do gasto anual que uma compra ainda não gravada parece repetir, ou null.
-export function returningSpread(db: DatabaseSync): (t: Transaction) => string | null {
+// Para a prévia da fatura: o mês do gasto anual que cada compra ainda não gravada parece repetir, ou null.
+export function returningSpreads(db: DatabaseSync, added: readonly Transaction[]): (string | null)[] {
   const txns = new Map(loadTransactions(db).map((t) => [t.id, t]));
-  const yearly = rows(db).flatMap((r) => (r.kind === "yearly" && r.txn_id !== null ? (purchase(txns.get(r.txn_id)!, r.txn_id) ?? []) : []));
-  return (t) => {
-    const value = purchase(t, 0);
-    return value === null ? null : (yearly.find((s) => cameBack(s, value))?.month ?? null);
-  };
+  const values = rows(db).flatMap((r) => {
+    const value = r.txn_id === null ? null : purchase(txns.get(r.txn_id)!, r.txn_id);
+    return value === null ? [] : [{ ...value, kind: r.kind }];
+  });
+  const yearly = values.filter((v) => v.kind === "yearly");
+  const settled = renewals(yearly, values);
+  const news = added.map((t, i) => purchase(t, i));
+  const back = renewals(yearly.filter((s) => !settled.has(s)), news.filter((v) => v !== null));
+  return news.map((v) => [...back].find(([, x]) => x === v)?.[0].month ?? null);
 }
 
 // kind null para de diluir; "none" responde que não é para diluir.
 export function setSpread(db: DatabaseSync, target: SpreadTarget, kind: SpreadKind | "none" | null, now = new Date()): void {
-  const [where, values] = "txnId" in target ? ["txn_id = ?", [target.txnId]] : ["category_id = ? AND month = ?", [target.categoryId, target.month]];
   if (kind !== null) {
     if ("txnId" in target) {
       const t: StoredTransaction | undefined = loadTransactions(db).find((x) => x.id === target.txnId);
@@ -94,8 +117,9 @@ export function setSpread(db: DatabaseSync, target: SpreadTarget, kind: SpreadKi
       }
     }
   }
-  db.prepare(`DELETE FROM spread WHERE ${where}`).run(...values);
-  if (kind === null) return;
-  if ("txnId" in target) db.prepare("INSERT INTO spread (txn_id, kind) VALUES (?, ?)").run(target.txnId, kind);
-  else db.prepare("INSERT INTO spread (category_id, month, kind) VALUES (?, ?, ?)").run(target.categoryId, target.month, kind);
+  if ("txnId" in target) {
+    if (kind === null) db.prepare("DELETE FROM spread WHERE txn_id = ?").run(target.txnId);
+    else db.prepare("INSERT INTO spread (txn_id, kind) VALUES (?, ?) ON CONFLICT (txn_id) DO UPDATE SET kind = excluded.kind").run(target.txnId, kind);
+  } else if (kind === null) db.prepare("DELETE FROM spread WHERE category_id = ? AND month = ?").run(target.categoryId, target.month);
+  else db.prepare("INSERT INTO spread (category_id, month, kind) VALUES (?, ?, ?) ON CONFLICT (category_id, month) DO UPDATE SET kind = excluded.kind").run(target.categoryId, target.month, kind);
 }

@@ -3,9 +3,8 @@ import { Decimal } from "decimal.js";
 import { type CategorySpending, MONTH_ABBR, type ProjectedMonth, type RecurringRule, type RepeatedCharge, type SpendingReview, type UnusualMonth } from "@finapp/core";
 import { categoryById } from "./categoryList";
 import { Fold } from "./Fold";
-import { send, useSave } from "./api";
 import { brl, formatBRL } from "./format";
-import { SpreadForm } from "./SpreadForm";
+import { SpreadForm, useSpread } from "./SpreadForm";
 import { leftOut, SPREAD_LABEL, type StoredSpread } from "./spreads";
 import { SimilarServicesCheck } from "./SimilarServicesCheck";
 import { formatDate } from "./transactionList";
@@ -58,12 +57,8 @@ export function Spending({ review, unusual, repeated, spending, months, spreads,
   const [marked, setMarked] = useState<number[]>([]);
   const [cuts, setCuts] = useState<Record<string, string>>({});
   const [spreading, setSpreading] = useState<number | null>(null); // compra com a escolha aberta
-  const spread = useSave();
-  const applySpread = (txnId: number, kind: "yearly" | "once" | null) => void spread.save(async () => {
-    await send("/spreads", { txnId, kind });
-    await onSpread();
-    setSpreading(null);
-  });
+  const spread = useSpread(onSpread);
+  const out = months.length > 0 ? leftOut(spreads, months[0]!, months.at(-1)!) : "";
   const variable = [...new Set(rules.filter((r) => r.variable).map((r) => r.categoryId))]
     .map((id) => ({
       id,
@@ -121,6 +116,7 @@ export function Spending({ review, unusual, repeated, spending, months, spreads,
         </Fold>
       )}
 
+      {unusual.length === 0 && out !== "" && <p className="card-sub">{out}</p>}
       {repeated.length > 0 && (
         <Fold title="Possíveis cobranças em dobro" hint={`${repeated.length} para conferir`}>
           <div className="scroll-x">
@@ -158,7 +154,7 @@ export function Spending({ review, unusual, repeated, spending, months, spreads,
           </div>
           <p className="card-sub">
             O gasto foi pelo menos o dobro do normal e R$ 100 a mais. Normal é o valor do meio dos outros meses, entre {label(months[0]!)} e {label(months.at(-1)!)}.
-            O mês é o do pagamento da fatura; a data é a da compra. Só o mês que mais fugiu aparece em cada categoria. {months.length > 0 && leftOut(spreads, months[0]!, months.at(-1)!)}
+            O mês é o do pagamento da fatura; a data é a da compra. Só o mês que mais fugiu aparece em cada categoria. {out}
           </p>
         </Fold>
       )}
@@ -271,7 +267,7 @@ export function Spending({ review, unusual, repeated, spending, months, spreads,
                       <th scope="row">{o.name}</th><td>{categoryName(o.categoryId)}</td><td className="num">{formatDate(o.date)}</td><td className="num">{formatBRL(o.amount)}</td>
                       <td className="roomy">
                         {o.id !== undefined && <button className="link" disabled={spread.busy} aria-expanded={spreading === o.id} aria-label={kind ? `${o.name}: ${SPREAD_LABEL[kind]}. Mudar` : `Diluir ${o.name}`} onClick={() => setSpreading(spreading === o.id ? null : o.id!)}>{kind ? SPREAD_LABEL[kind] : "diluir"}</button>}
-                        {o.id !== undefined && spreading === o.id && <SpreadForm what={o.name} amount={o.amount} current={kind} busy={spread.busy} onApply={(k) => applySpread(o.id!, k)} onClose={() => setSpreading(null)} />}
+                        {o.id !== undefined && spreading === o.id && <SpreadForm what={o.name} amount={o.amount} current={kind} busy={spread.busy} onApply={(k) => spread.apply({ txnId: o.id! }, k, kind, o.name, () => setSpreading(null))} onClose={() => setSpreading(null)} />}
                       </td>
                     </tr>
                   );
@@ -279,7 +275,7 @@ export function Spending({ review, unusual, repeated, spending, months, spreads,
               </tbody>
             </table>
           </div>
-          {spread.error && <p role="alert">{spread.error}</p>}
+          {spread.notice}
         </Fold>
       )}
     </section>

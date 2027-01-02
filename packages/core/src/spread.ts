@@ -33,6 +33,8 @@ const TOLERANCE = "0.3";
 
 export const spreadTotal = (v: { readonly parts: readonly SpreadPart[] }): Decimal => v.parts.reduce((s, p) => s.plus(p.amount), new Decimal(0));
 
+export const renewalMonths = (month: string): string[] => Array.from({ length: LATEST - SOONEST + 1 }, (_, i) => addMonths(month, SOONEST + i));
+
 // `next` parece ser o gasto anual `v` pago de novo?
 export function cameBack(v: SpreadValue, next: SpreadValue): boolean {
   if ((v.txnId === null) !== (next.txnId === null)) return false;
@@ -44,13 +46,30 @@ export function cameBack(v: SpreadValue, next: SpreadValue): boolean {
   );
 }
 
-// Até quando cada um conta. Pago de novo antes de completar 12 meses, o novo substitui o antigo.
-export function spreadPeriods<T extends SpreadValue & { readonly kind: SpreadKind }>(list: readonly T[]): (T & { from: string; to: string })[] {
+// Quem renovou quem: cada pagamento renova só um gasto, o de valor mais próximo. Assim, duas apólices no mesmo lugar não se confundem.
+export function renewals<A extends SpreadValue, B extends SpreadValue>(list: readonly A[], payments: readonly B[]): Map<A, B> {
+  const gap = (a: A, b: B) => spreadTotal(b).minus(spreadTotal(a)).abs();
+  const pairs = list.flatMap((a) => payments.filter((b) => cameBack(a, b)).map((b) => ({ a, b })));
+  const found = new Map<A, B>();
+  const used = new Set<B>();
+  for (const { a, b } of pairs.sort((x, y) => gap(x.a, x.b).comparedTo(gap(y.a, y.b)) || x.b.month.localeCompare(y.b.month))) {
+    if (found.has(a) || used.has(b)) continue;
+    found.set(a, b);
+    used.add(b);
+  }
+  return found;
+}
+
+// Até quando cada um conta. Pago de novo antes de completar 12 meses, o novo substitui o antigo, conte ele em partes ou inteiro
+// (`answered`: todos os que o usuário já respondeu).
+export function spreadPeriods<T extends SpreadValue & { readonly kind: SpreadKind }>(list: readonly T[], answered: readonly SpreadValue[] = list): (T & { from: string; to: string })[] {
+  const next = renewals(list.filter((s) => s.kind === "yearly"), answered);
   return list.map((s) => {
     if (s.kind === "once") return { ...s, from: s.month, to: s.month };
-    const next = list.filter((x) => x.kind === "yearly" && cameBack(s, x)).map((x) => addMonths(x.month, -1)).sort()[0];
+    const renewed = next.get(s);
     const last = addMonths(s.month, MONTHS - 1);
-    return { ...s, from: s.month, to: next !== undefined && next < last ? next : last };
+    const until = renewed === undefined ? last : addMonths(renewed.month, -1);
+    return { ...s, from: s.month, to: until < last ? until : last };
   });
 }
 
@@ -73,9 +92,10 @@ export function spreadShares(s: Spread): SpreadShare[] {
 
 // Quanto os gastos anuais em vigor pesam por mês. Em vigor: já pago, num mês fechado, e ainda dentro dos 12 meses. O mês
 // corrente não conta, para o gasto não sumir enquanto o novo pagamento não fecha.
+export const inForce = (s: Spread, current: string): boolean => s.kind === "yearly" && s.from < current && s.to >= addMonths(current, -1);
 export function yearlyPerMonth(spreads: readonly Spread[], current: string, includes: (categoryId: string) => boolean = () => true): Decimal {
   return spreads
-    .filter((s) => s.kind === "yearly" && s.from < current && s.to >= addMonths(current, -1))
+    .filter((s) => inForce(s, current))
     .flatMap((s) => s.parts)
     .filter((p) => includes(p.categoryId))
     .reduce((sum, p) => sum.plus(p.amount), new Decimal(0))

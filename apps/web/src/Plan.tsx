@@ -17,7 +17,7 @@ import type { MonthRates } from "./netWorth";
 import { FROM, loadPlan, type PlanData, type SplitTransaction, TO, YEARS } from "./projection";
 import { type Drop, Spending } from "./Spending";
 import { SpreadCard } from "./SpreadCard";
-import { evenedTransactions, type StoredSpread } from "./spreads";
+import { undilutedPurchases, type StoredSpread } from "./spreads";
 import { read } from "./WealthCards";
 
 const EXTRA_KEY = "finapp-renda-extra"; // o último valor digitado, só neste computador
@@ -191,7 +191,7 @@ function Projection({ view, cells, even, spreads, rules, txns, expected, onInfla
       <div hidden={view !== "metas"}>
       <Spending
         review={reviewSpending(txns, today())}
-        unusual={unusualMonths(evenedTransactions(txns, spreads).flatMap(splitParts), even, months)}
+        unusual={unusualMonths(undilutedPurchases(txns, spreads).flatMap(splitParts), even, months)}
         repeated={repeatedCharges(txns)}
         spending={categorySpending(even, months)}
         months={months}

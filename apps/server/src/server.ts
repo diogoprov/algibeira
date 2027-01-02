@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, type TaxReturn, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
+import { CASES, cellKey, comparableServices, DebtError, type Decision, DECISIONS, isTypedAmount, kindOf, type NewDebt, newDebt, type PayoffQuote, type ProtectionPlan, type RetirementPlan, reviewSpending, similarServices, spreadTotal, type TaxReturn, type TaxUse, today, type Transaction, type TransactionPart, withPayment, withQuote } from "@finapp/core";
 import {
   accountBalances,
   checkedMonths,
@@ -58,6 +58,7 @@ import {
   setTransactionParts,
   deleteTag,
   lineTags,
+  accountValues,
   loadSpreads,
   loadTags,
   type Mark,
@@ -645,6 +646,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
         const year = Number(budget[1]);
         const done = loadHappened(db);
         const own = loadOwnCells(db);
+        const account = accountValues(db);
         const cells = loadGrid(db)
           .filter((c) => c.year === year)
           .map((c) => ({
@@ -655,6 +657,7 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
             provenance: c.provenance,
             status: c.status,
             own: own.get(cellKey(c))?.amount.amount.toString() ?? null, // a parte editável; o resto vem de faturas e extratos
+            ...(kindOf(c.categoryId) === "expense" ? { account: spreadTotal(account(c.categoryId, `${year}-${String(c.month).padStart(2, "0")}`)).toString() } : {}), // tudo o que não é compra do cartão
             // Mês aberto: quanto do valor já aconteceu; o resto é previsão.
             ...(c.status === "projected" && done.has(cellKey(c)) ? { done: done.get(cellKey(c))!.toString() } : {}),
           }));

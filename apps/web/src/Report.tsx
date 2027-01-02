@@ -69,13 +69,14 @@ function Unusual({ data, onMonth }: { data: BudgetResponse; onMonth: (month: num
   const even = evened(data, today().slice(0, 7));
   const alerts = expenseAlerts(even, monthSummaries(even));
   const out = leftOut(data.spreads ?? [], ...yearSpan(data.year));
-  if (alerts.length === 0) return null;
+  if (alerts.length === 0 && out === "") return null;
   return (
     <section className="card alerts">
       <h2>Meses atípicos</h2>
       <p className="card-sub">
         Despesa realizada acima de {comma(String(ALERT_FACTOR))}× a mediana dos meses realizados em {data.year}. Meses projetados ficam de fora.{(data.spreads ?? []).some((s) => s.kind === "yearly") && " Gastos anuais diluídos contam em 12 partes."} {out}
       </p>
+      {alerts.length === 0 && <p>Nenhum mês atípico.</p>}
       <ul>
         {alerts.map((a) => (
           <li key={a.month}>

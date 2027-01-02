@@ -2,13 +2,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import { configure, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { money, type Spread, type Transaction } from "@finapp/core";
+import { type BudgetCell, categorySpending, money, type Spread, type Transaction } from "@finapp/core";
 import { setManualCell, setSpread } from "@finapp/store";
 import { putTransactions } from "../../../packages/store/test/helpers.js";
+import { monthlyAverage } from "../src/Expected";
 import { goalStatus } from "../src/goals";
 import type { BudgetResponse, GridCell } from "../src/grid";
 import { monthlySpending } from "../src/reserve";
-import { evened } from "../src/spreads";
+import { evened, leveledCells } from "../src/spreads";
 import { card, click, E, goTo, open, shows, start, stop, WAIT } from "./demo";
 
 // Gasto grande fora das médias, pelas contas e pela tela. ⚠️ DADOS FICTÍCIOS.
@@ -19,19 +20,35 @@ const INSURANCE = E("Seguro de Vida");
 
 describe("contas", () => {
   const cell = (month: number, amount: string, over: Partial<GridCell> = {}): GridCell => ({ month, categoryId: ENERGY, amount, currency: "BRL", provenance: "manual", status: "realized", ...over });
-  const spread = (kind: Spread["kind"], month = "2099-02"): Spread => ({ txnId: null, kind, from: month, to: kind === "once" ? month : "2100-01", parts: [{ categoryId: ENERGY, amount: "1200" }] });
+  const spread = (kind: Spread["kind"], paid = true, month = "2099-02"): Spread & { paid: boolean } => ({ paid, txnId: null, kind, from: month, to: kind === "once" ? month : "2100-01", parts: [{ categoryId: ENERGY, amount: "1200" }] });
   const year = (cells: GridCell[], spreads: Spread[] = []): BudgetResponse => ({
     year: 2099, plan: [], cells, spreads: spreads as BudgetResponse["spreads"] & object,
     categories: [{ id: ENERGY, kind: "expense", group: "Habitação", name: "Energia", fixed: true }] as unknown as BudgetResponse["categories"],
   });
-  const amounts = (b: BudgetResponse) => b.cells.toSorted((a, c) => a.month - c.month).map((c) => [c.month, Number(c.amount), c.status]);
+  const amounts = (b: BudgetResponse) => b.cells.toSorted((a, c) => a.month - c.month).map((c) => [c.month, c.amount, c.status]);
 
   it("evened: tira do mês pago, soma 1/12 daí em diante e não inventa mês sem dado", () => {
     const b = year([cell(1, "100"), cell(2, "1300"), cell(3, "100", { status: "projected" })]);
-    expect(amounts(evened(b, "2099-03", [spread("yearly")]))).toEqual([[1, 100, "realized"], [2, 200, "realized"], [3, 200, "projected"]]);
+    expect(amounts(evened(b, "2099-03", [spread("yearly")]))).toEqual([[1, "100", "realized"], [2, "200", "realized"], [3, "200", "projected"]]);
     expect(evened(b, "2099-03", [spread("yearly")]).cells.find((c) => c.month === 3)!.done).toBe("100"); // a parte de março já foi paga
-    expect(amounts(evened(b, "2099-03", [spread("once")]))).toEqual([[1, 100, "realized"], [2, 100, "realized"], [3, 100, "projected"]]);
-    expect(amounts(b)).toEqual([[1, 100, "realized"], [2, 1300, "realized"], [3, 100, "projected"]]); // o original não muda
+    expect(amounts(evened(b, "2099-03", [spread("once")]))).toEqual([[1, "100", "realized"], [2, "100", "realized"], [3, "100", "projected"]]);
+    expect(amounts(b)).toEqual([[1, "100", "realized"], [2, "1300", "realized"], [3, "100", "projected"]]); // o original não muda
+  });
+
+  it("evened: no mês aberto, o que ainda não saiu não reduz o já gasto; mês só com previsão continua só com previsão", () => {
+    const b = year([cell(1, "50", { status: "projected" }), cell(2, "2700", { status: "projected", done: "1500" })]);
+    expect(evened(b, "2099-02", [spread("yearly", false)]).cells.find((c) => c.month === 2)).toMatchObject({ amount: "1600", done: "1500" });
+    const other = E("Aluguel");
+    const only = { ...b, cells: [cell(3, "50", { status: "projected", categoryId: other })], categories: [...b.categories, { ...b.categories[0]!, id: other }] };
+    expect(evened(only, "2099-04", [spread("yearly")]).cells.map((c) => c.status)).toEqual(["projected", "projected"]);
+  });
+
+  it("leveledCells: um gasto anual recente pesa 1/12 na média, mesmo com poucos meses desde o pagamento", () => {
+    const cells = [cell(1, "60"), cell(2, "1260"), cell(3, "60")].map((c) => ({ ...c, year: 2099, amount: money(c.amount, "BRL") })) as BudgetCell[];
+    const months = ["2099-01", "2099-02", "2099-03"];
+    const on = (s: Spread) => { const c = leveledCells(cells, [s], "2099-04"); return [categorySpending(c, months)[0]!.mean, monthlyAverage(c, ENERGY, "2099-04")!.amount]; };
+    expect(on(spread("yearly"))).toEqual(["160.00", "160.00"]);
+    expect(on(spread("once"))).toEqual(["60.00", "60.00"]);
   });
 
   it("monthlySpending: o gasto anual vale 1/12 assim que o mês fecha, e o de só desta vez some", () => {
@@ -82,6 +99,7 @@ describe("telas", () => {
     click("Só desta vez: fora da média");
     await screen.findByRole("button", { name: "Nas médias: fora da média" }, WAIT);
     expect(kinds()).toEqual(["once"]);
+    await screen.findByText(/^Energia: fora da média/, {}, WAIT);
     expect(screen.getByRole("button", { name: "Energia, Nov: 1.400,00. Editar" })).toBeTruthy();
   });
 
@@ -113,6 +131,16 @@ describe("telas", () => {
     click("Não diluir");
     await until(() => expect(screen.queryByText(/parece ter voltado/)).toBeNull());
     expect(kinds()).toEqual(["yearly", "none"]);
+  });
+
+  it("Maiores compras avulsas: dilui e desfaz ali mesmo", async () => {
+    putTransactions(db, [insurance()]);
+    await open("#metas/2026");
+    fireEvent.click(await screen.findByRole("button", { name: "Diluir Seguradora Teste" }, WAIT));
+    click("Só desta vez: fora da média");
+    await screen.findByRole("button", { name: "Seguradora Teste: fora da média. Mudar" }, WAIT);
+    click("Desfazer");
+    await until(() => expect(kinds()).toEqual([]));
   });
 
   it("Importar: a prévia aponta o gasto anual, e só dilui com a caixa marcada", async () => {

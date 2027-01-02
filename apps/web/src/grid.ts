@@ -9,6 +9,7 @@ export interface GridCell {
   provenance: string;
   status: "projected" | "realized";
   own?: string | null; // a parte da conta, que dá para editar na Planilha; null = tudo veio de faturas e extratos
+  account?: string; // só despesa: tudo o que não é compra do cartão; é o que dá para diluir na Planilha
   done?: string; // célula projetada: quanto já aconteceu (cartão já comprado, extrato); sem ele, nada
 }
 
