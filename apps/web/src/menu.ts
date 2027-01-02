@@ -8,7 +8,7 @@ export const MENU = [
   { group: "Investimentos", icon: "investimentos", screens: { carteira: "Carteira", rentabilidade: "Rentabilidade", liquidez: "Liquidez e reserva", fundos: "Fundos imobiliários", acoes: "Ações" } },
   { group: "Vida", icon: "vida", screens: { aposentadoria: "Aposentadoria", objetivos: "Objetivos", ciclo: "Ciclo de vida", riscos: "Riscos e proteção" } },
   { group: "Patrimônio", icon: "dividas", screens: { dividas: "Dívidas", bens: "Bens" } },
-  { group: "Relatórios", icon: "relatorio", screens: { ano: "Ano", mes: "Mês", ir: "Imposto de Renda" } },
+  { group: "Relatórios", icon: "relatorio", screens: { ano: "Ano", mes: "Mês", marcadores: "Marcadores", ir: "Imposto de Renda" } },
   { group: "Ajustes", icon: "ajustes", screens: { contas: "Contas", categorias: "Categorias", aparencia: "Aparência" } },
 ] as const satisfies { group: string; icon: IconName; screens: Record<string, string> }[];
 

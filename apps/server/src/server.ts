@@ -56,6 +56,13 @@ import {
   setMonthChecked,
   setTransactionCategory,
   setTransactionParts,
+  deleteTag,
+  lineTags,
+  loadTags,
+  type Mark,
+  saveTag,
+  setLineTag,
+  setTransactionTags,
   TransactionError,
   importPay,
   loadImportedPayers,
@@ -113,6 +120,19 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 }
 
 const partJson = (p: TransactionPart) => ({ categoryId: p.categoryId, amount: p.amount.amount.toString() });
+
+const isMark = (m: unknown): m is Mark => {
+  const { id, tagId } = (m ?? {}) as { id?: unknown; tagId?: unknown };
+  return Number.isInteger(id) && (tagId === null || Number.isInteger(tagId));
+};
+function tagAnswer(res: ServerResponse, action: () => unknown): void {
+  try {
+    return send(res, 200, action());
+  } catch (e) {
+    if (e instanceof TransactionError) return send(res, 400, { error: e.message });
+    throw e;
+  }
+}
 
 async function readJson(req: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
@@ -173,8 +193,9 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
       }
       if (req.method === "GET" && req.url === "/statements") {
         const { lines, open } = loadReconciliation(db);
+        const tags = lineTags(db);
         return send(res, 200, {
-          lines: lines.map(({ amount, matchedCategoryId, ...l }) => ({ ...l, categoryId: matchedCategoryId, amount: amount.amount.toString() })),
+          lines: lines.map(({ amount, matchedCategoryId, ...l }) => ({ ...l, categoryId: matchedCategoryId, amount: amount.amount.toString(), tagId: tags.get(l.id) ?? null })),
           open: open.map((o) => ({ ...o, amount: o.amount.amount.toString(), missing: o.missing.amount.toString() })),
         });
       }
@@ -282,6 +303,25 @@ export function createApp(db: DatabaseSync, webDir?: string, ask = askLocalModel
           if (e instanceof TransactionError) return send(res, 400, { error: e.message });
           throw e;
         }
+      }
+      // Marcadores: a lista com os totais, criar ou renomear, apagar, e pôr ou tirar de compras e de uma linha do extrato.
+      if (req.method === "GET" && req.url === "/tags") return send(res, 200, loadTags(db));
+      const tag = req.method === "DELETE" ? /^\/tags\/(\d+)$/.exec(req.url ?? "") : null;
+      if (tag) return tagAnswer(res, () => (deleteTag(db, Number(tag[1])), { ok: true }));
+      if (req.method === "POST" && req.url === "/tags") {
+        const { id, name } = (await readJson(req)) as { id?: unknown; name?: unknown };
+        if ((id !== null && !Number.isInteger(id)) || typeof name !== "string") return send(res, 400, { error: "id e name são obrigatórios" });
+        return tagAnswer(res, () => saveTag(db, id as number | null, name));
+      }
+      if (req.method === "POST" && req.url === "/transactions/tag") {
+        const { marks } = (await readJson(req)) as { marks?: unknown };
+        if (!Array.isArray(marks) || marks.length === 0 || !marks.every(isMark)) return send(res, 400, { error: "marks é obrigatório" });
+        return tagAnswer(res, () => ({ others: setTransactionTags(db, marks) }));
+      }
+      if (req.method === "POST" && req.url === "/statements/tag") {
+        const mark = await readJson(req);
+        if (!isMark(mark)) return send(res, 400, { error: "id e tagId são obrigatórios" });
+        return tagAnswer(res, () => (setLineTag(db, mark), { ok: true }));
       }
       if (req.method === "GET" && req.url === "/accounts") {
         return send(res, 200, accountBalances(db).map((b) => ({ ...b, amount: b.amount.amount.toString() })));

@@ -7,6 +7,7 @@ export * from "./checkedMonth.js";
 export * from "./readers.js";
 export * from "./plan.js";
 export * from "./transactions.js";
+export * from "./tags.js";
 export * from "./manual.js";
 export * from "./categories.js";
 export * from "./invoice.js";

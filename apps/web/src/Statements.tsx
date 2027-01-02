@@ -5,6 +5,8 @@ import { Empty, type Go } from "./Empty";
 import { categoryById, categoryGroups } from "./categoryList";
 import { CategoryPicker, type Groups } from "./CategoryPicker";
 import { formatBRL } from "./format";
+import { send, useSave } from "./api";
+import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
 import { formatDate } from "./transactionList";
 
 // Tela Extratos: conferência das contas com o orçamento, mês a mês. O extrato não muda o orçamento;
@@ -19,6 +21,7 @@ interface Line {
   decision: Decision | null;
   status: LineStatus;
   categoryId: string | null;
+  tagId: number | null;
 }
 interface Data {
   lines: Line[];
@@ -34,6 +37,8 @@ const STATUS: Record<LineStatus, string> = {
   transfer: "Entre contas suas",
   invoice: "Pagamento de fatura",
 };
+// As compras da fatura já têm marcador em Lançamentos, e dinheiro entre contas suas não é gasto. Rendimento não é de evento nenhum.
+const NO_TAG: LineStatus[] = ["invoice", "transfer", "yield"];
 const categoryOptions = (): Groups =>
   (["income", "expense", "investContribution"] as const).flatMap((k) => categoryGroups(k).map(([g, cs]): Groups[number] => [`${KIND_LABEL[k]} › ${g}`, cs]));
 const monthLabel = (m: string) => `${MONTH_ABBR[Number(m.slice(5)) - 1]}/${m.slice(0, 4)}`;
@@ -43,11 +48,15 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
   const [error, setError] = useState<string | null>(null);
   const [month, setMonth] = useState<string | null>(null);
   const [onlyPending, setOnlyPending] = useState(false);
+  const [tags, setTags] = useState<TagName[]>([]);
+  const [marking, setMarking] = useState<number | null>(null); // linha com o marcador aberto
+  const tagging = useSave();
 
   const load = useCallback(async () => {
     try {
-      const r = await reach("/api/statements");
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const [r, names] = await Promise.all([reach("/api/statements"), reach("/api/tags")]);
+      if (!r.ok || !names.ok) throw new Error(`HTTP ${r.status}`);
+      setTags((await names.json()) as TagName[]);
       setData((await r.json()) as Data);
     } catch {
       setError("Não consegui ler os extratos.");
@@ -70,6 +79,14 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
       setError("A escolha não foi gravada. O servidor local está rodando?");
     }
   }
+
+  const mark = (line: Line, choice: TagChoice) =>
+    void tagging.save(() => applyTag(choice, async (tag) => {
+      await send("/statements/tag", { id: line.id, tagId: tag?.id ?? null });
+      setTags((prev) => withTag(prev, tag));
+      setData((prev) => prev && { ...prev, lines: prev.lines.map((l) => (l.id === line.id ? { ...l, tagId: tag?.id ?? null } : l)) });
+      setMarking(null);
+    }));
 
   if (!data) return error ? <LoadError>{error}</LoadError> : <p className="muted">Lendo…</p>;
   if (data.lines.length === 0) {
@@ -148,7 +165,18 @@ export function Statements({ onChanged, onGo }: { onChanged: () => void; onGo: G
                   <td>{l.account}</td>
                   <td className="desc" title={l.description}>{l.description}</td>
                   <td className="num">{formatBRL(l.amount)}</td>
-                  <td>{l.status === "pending" ? <Decide line={l} decide={decide} /> : <Settled line={l} decide={decide} />}</td>
+                  <td>{l.status === "pending" ? <Decide line={l} decide={decide} /> : <Settled line={l} decide={decide} />}
+                    {(l.tagId !== null || !NO_TAG.includes(l.status)) && (
+                      <div className="small">
+                        {l.tagId !== null && <span className="tag">{tags.find((t) => t.id === l.tagId)?.name}{NO_TAG.includes(l.status) && " (não conta no total)"}</span>}
+                        <button className="link" disabled={tagging.busy} aria-expanded={marking === l.id} aria-label={`${l.tagId === null ? "Marcar" : "Mudar o marcador de"} ${l.description}`} onClick={() => { tagging.setError(null); setMarking(marking === l.id ? null : l.id); }}>
+                          {l.tagId === null ? "marcar" : "mudar"}
+                        </button>
+                      </div>
+                    )}
+                    {marking === l.id && <TagForm tags={tags} current={l.tagId} what={l.description} busy={tagging.busy} onApply={(choice) => mark(l, choice)} onClose={() => setMarking(null)} />}
+                    {marking === l.id && tagging.error && <p role="alert">{tagging.error}</p>}
+                  </td>
                 </tr>
               ))}
             </tbody>

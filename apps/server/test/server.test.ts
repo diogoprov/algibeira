@@ -269,7 +269,7 @@ describe("lançamentos", () => {
     const list = (await call("127.0.0.1", "GET", "/transactions")).json as { id: number }[];
     expect(list).toEqual([{
       id: 1, account: "Cartão", date: "2098-01-05", cashDate: "2098-02-10", amount: "10.5", currency: "BRL",
-      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false, parts: [],
+      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false, parts: [], tagId: null,
     }]);
     const path = "/transactions/category";
     const ids = [list[0]!.id];
@@ -549,6 +549,20 @@ describe("pedidos que dão errado", () => {
   // ⚠️ DADOS FICTÍCIOS.
   const post = (path: string, body: unknown) => call("127.0.0.1", "POST", path, body, APP);
   afterEach(() => vi.unstubAllGlobals());
+
+  it("marcadores: cria, marca, lista e apaga; pedido errado é recusado", async () => {
+    const tag = (await post("/tags", { id: null, name: "Viagem Fictícia" })).json as { id: number };
+    expect(await post("/tags", { id: null, name: "viagem ficticia" })).toMatchObject({ status: 400, json: { error: expect.stringMatching(/Já existe/) } });
+    for (const [path, body] of [
+      ["/tags", { name: "X" }], ["/tags", { id: 99_999, name: "X" }], ["/transactions/tag", { marks: [] }], ["/transactions/tag", { marks: [null] }], ["/transactions/tag", { marks: [{ id: 99_999, tagId: tag.id }] }],
+      ["/statements/tag", { id: 1 }], ["/statements/tag", { id: 99_999, tagId: null }],
+    ] as const) expect([path, (await post(path, body)).status]).toEqual([path, 400]);
+    expect((await call("127.0.0.1", "GET", "/tags")).json).toMatchObject([{ id: tag.id, name: "Viagem Fictícia", totals: [], entries: [] }]);
+    expect((await call("127.0.0.1", "DELETE", `/tags/${tag.id}`)).status).toBe(403); // sem o cabeçalho do app
+    expect((await call("127.0.0.1", "DELETE", `/tags/${tag.id}`, undefined, APP)).status).toBe(200);
+    expect((await call("127.0.0.1", "DELETE", `/tags/${tag.id}`, undefined, APP)).status).toBe(400);
+    expect((await call("127.0.0.1", "GET", "/tags")).json).toEqual([]);
+  });
 
   it("pedido incompleto ou que não é JSON é recusado com explicação", async () => {
     for (const [path, body, message] of [

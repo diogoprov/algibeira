@@ -6,6 +6,7 @@ import { CategoryPicker, type Groups } from "./CategoryPicker";
 import { Empty, type Go } from "./Empty";
 import { allCategories, categoryById, categoryGroups, groupedOptions } from "./categoryList";
 import { send, useSave } from "./api";
+import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
 import { brl, inCurrency, typedBRL } from "./format";
 import { byDay, byName, cashMonths, type Filter, filterTransactions, formatDate, isRefund, longDate, NO_FILTER, remainder, reviewReason, shares, totalBRL, type Txn } from "./transactionList";
 
@@ -18,16 +19,20 @@ const monthLabel = (m: string) => `${MONTH_ABBR[Number(m.slice(5)) - 1]}/${m.sli
 export function Transactions({ onChanged, review, onGo }: { onChanged: () => void; review: boolean; onGo: Go }) {
   const [list, setList] = useState<Txn[] | null>(null);
   const [failed, setFailed] = useState(false);
-  // O último gravado, como estava antes, para desfazer.
-  const [last, setLast] = useState<{ text: string; undo: () => void } | null>(null);
+  const [tags, setTags] = useState<TagName[]>([]);
+  // Marcar várias: começa com todas as da lista filtrada, menos as que o usuário tirar.
+  const [picking, setPicking] = useState(false);
+  const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
+  // O último gravado, como estava antes, para desfazer. `more` é um passo opcional, como marcar as outras parcelas.
+  const [last, setLast] = useState<{ text: string; undo: () => void; more?: { label: string; run: () => void } } | null>(null);
   const { busy, error, save: run } = useSave();
   const [filter, setFilter] = useState<Filter>({ ...NO_FILTER, onlyReview: review });
   const set = (patch: Partial<Filter>) => setFilter((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
-    reach("/api/transactions")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setList)
+    const read = (path: string) => reach(path).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+    Promise.all([read("/api/transactions"), read("/api/tags")])
+      .then(([txns, names]) => { setTags(names as TagName[]); setList(txns as Txn[]); })
       .catch(() => setFailed(true));
   }, []);
 
@@ -64,6 +69,31 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       onChanged();
     });
 
+  // `before` guarda como estava tudo o que esta escolha mudou, inclusive no passo das outras parcelas.
+  const mark = (txns: readonly Txn[], choice: TagChoice, onDone: () => void, before: Mark[] = []) =>
+    void run(() => applyTag(choice, async (tag) => {
+      if (before.length === 0) setLast(null); // se as outras parcelas falharem, o primeiro passo ainda se desfaz
+      const marks = txns.map((t): Mark => ({ id: t.id, tagId: tag?.id ?? null }));
+      const { others } = (await send("/transactions/tag", { marks })) as { others: number[] };
+      setTags((prev) => withTag(prev, tag));
+      apply(marks);
+      const all = [...before, ...txns.map((t): Mark => ({ id: t.id, tagId: t.tagId }))];
+      const what = txns.length === 1 ? txns[0]!.description : `${txns.length} lançamentos`;
+      const rest = others.length === 1 ? "a outra parcela" : `as outras ${others.length} parcelas`;
+      setLast({
+        text: tag === null ? `Sem marcador: ${what}.${others.length > 0 ? ` Ainda ${others.length === 1 ? "tem" : "têm"}: ${rest}.` : ""}` : `Marcado: ${what} em ${tag.name}.${others.length > 0 ? ` Falta${others.length === 1 ? "" : "m"} ${rest}.` : ""}`,
+        undo: () => void run(async () => {
+          await send("/transactions/tag", { marks: all });
+          apply(all);
+          setLast(null);
+        }),
+        ...(others.length > 0 && { more: { label: tag === null ? `Tirar d${rest}` : `Marcar ${rest}`, run: () => mark(list!.filter((t) => others.includes(t.id)), tag, () => undefined, all) } }),
+      });
+      onDone();
+    }));
+  const apply = (marks: Mark[]) => setList((prev) => prev && prev.map((t) => { const m = marks.find((x) => x.id === t.id); return m ? { ...t, tagId: m.tagId } : t; }));
+  const tagging: Tagging = { tags, mark };
+
   const shown = useMemo(() => (list ? filterTransactions(list, filter) : []), [list, filter]);
   if (!list) return failed ? <LoadError>Não consegui ler os lançamentos.</LoadError> : <p className="muted">Lendo…</p>;
   if (list.length === 0) {
@@ -75,6 +105,9 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
   }
 
   const { total, foreign } = totalBRL(shown, filter.categoryId);
+  const selected = picking ? shown.filter((t) => !skipped.has(t.id)) : [];
+  const replaced = selected.filter((t) => t.tagId !== null).length;
+  const stopPicking = () => { setPicking(false); setSkipped(new Set()); };
   const filtered = JSON.stringify({ ...filter, onlyReview: false }) !== JSON.stringify(NO_FILTER);
 
   return (
@@ -83,7 +116,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
         <button aria-pressed={!filter.onlyReview} onClick={() => set({ onlyReview: false })}>
           Todos ({list.length})
         </button>
-        <button aria-pressed={filter.onlyReview} onClick={() => set({ onlyReview: true })}>
+        <button aria-pressed={filter.onlyReview} onClick={() => { stopPicking(); set({ onlyReview: true }); }}>
           Para revisar ({list.filter((t) => reviewReason(t) !== null).length})
         </button>
       </nav>
@@ -107,6 +140,8 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
             <option value="none">sem fatura</option>
           </select>
         </label>
+        <label>Comprado de <input type="date" value={filter.from} max={filter.to || undefined} onChange={(e) => set({ from: e.target.value })} /></label>
+        <label>até <input type="date" aria-label="Comprado até" value={filter.to} min={filter.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
         <label>
           Conta{" "}
           <select value={filter.account} onChange={(e) => set({ account: e.target.value })}>
@@ -121,6 +156,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
           groups={() => (["expense", "income"] as const).flatMap((kind) => groupedOptions(allCategories().map((c) => ({ ...c, hidden: false })), kind))}
         />
         {filtered && <button onClick={() => setFilter({ ...NO_FILTER, onlyReview: filter.onlyReview })}>Limpar filtros</button>}
+        {!filter.onlyReview && !picking && shown.length > 0 && <button onClick={() => setPicking(true)}>Marcar várias</button>}
       </div>
 
       <p className="list-summary" aria-live="polite">
@@ -128,16 +164,25 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
         {foreign > 0 && <span className="muted"> (sem contar {foreign} em dólar)</span>}
       </p>
 
+      {picking && (
+        <section className="card" aria-label="Marcar várias">
+          <p><strong>{selected.length} de {shown.length} selecionadas.</strong> Use os filtros para achar as compras e tire a seleção do que não entra.</p>
+          {replaced > 0 && <p>{replaced === 1 ? "1 já tem marcador e vai trocar" : `${replaced} já têm marcador e vão trocar`} pelo que você escolher.</p>}
+          <TagForm tags={tags} current={null} what="várias compras" action={`Marcar ${selected.length === 1 ? "a selecionada" : `as ${selected.length}`}`} busy={busy || selected.length === 0} onApply={(choice) => mark(selected, choice, stopPicking)} onClose={stopPicking} />
+        </section>
+      )}
+
       {shown.length === 0 ? (
         <p className="muted">{filter.onlyReview && !filtered ? "Nada para revisar." : "Nenhum lançamento com esses filtros."}</p>
       ) : (
-        filter.onlyReview ? <Queue list={shown} save={save} split={split} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} busy={busy} />
+        filter.onlyReview ? <Queue list={shown} save={save} split={split} tagging={tagging} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} tagging={tagging} busy={busy} pick={picking ? { skipped, toggle: (id) => setSkipped((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; }) } : undefined} />
       )}
       {/* Preso embaixo da janela: quem rolou a lista também vê, e pode desfazer. */}
       {(error || last) && (
         <div className="toast" role={error ? "alert" : "status"}>
           {error ?? last!.text}
-          {!error && <button className="link" disabled={busy} onClick={() => last!.undo()}>Desfazer</button>}
+          {last?.more && <button className="link" disabled={busy} onClick={last.more.run}>{last.more.label}</button>}
+          {last && <button className="link" disabled={busy} onClick={() => last.undo()}>Desfazer</button>}
         </div>
       )}
       <footer>Valor negativo = estorno ou desconto: numa categoria de despesa, abate o gasto; numa de receita, soma na renda. O mês do Início e da Planilha é o da saída da conta, não o da compra.</footer>
@@ -150,7 +195,10 @@ const optionsFor = (txns: Txn[], keep?: string): Groups => [...(txns.every(isRef
 
 type Save = (txns: Txn[], categoryId: string) => void;
 type Split = (t: Txn, parts: { categoryId: string; amount: string }[], onDone: () => void) => void;
-interface Saving { save: Save; split: Split; busy: boolean }
+interface Mark { id: number; tagId: number | null }
+interface Tagging { tags: TagName[]; mark: (txns: readonly Txn[], choice: TagChoice, onDone: () => void) => void }
+interface Saving { save: Save; split: Split; tagging: Tagging; busy: boolean; pick?: Picking | undefined }
+interface Picking { skipped: ReadonlySet<number>; toggle: (id: number) => void } // só ao marcar várias
 
 function Total({ txns, categoryId }: { txns: Txn[]; categoryId?: string }) {
   const { total, foreign } = totalBRL(txns, categoryId);
@@ -162,10 +210,11 @@ const DAYS = 30;
 function Days({ list, ...rest }: { list: Txn[]; categoryId: string } & Saving) {
   const [count, setCount] = useState(DAYS);
   const days = byDay(list);
+  const limit = rest.pick ? days.length : count; // ninguém marca o que não está vendo
   return (
     <>
-      {days.slice(0, count).map((d) => <Day key={d.date} {...d} {...rest} />)}
-      {days.length > count && (
+      {days.slice(0, limit).map((d) => <Day key={d.date} {...d} {...rest} />)}
+      {days.length > limit && (
         <div className="actions">
           <button onClick={() => setCount(count + DAYS)}>Mostrar mais dias</button>
           <span className="muted small">{count} de {days.length} dias na tela. A busca e o total contam todos.</span>
@@ -185,11 +234,11 @@ function Day({ date, txns, categoryId, ...saving }: { date: string; txns: Txn[];
 }
 
 // Primeiro o que dá para resolver aqui: a categoria. Sem fatura, só a importação resolve.
-function Queue({ list, save, split, busy }: { list: Txn[] } & Saving) {
+function Queue({ list, save, split, tagging, busy }: { list: Txn[] } & Saving) {
   const groups = byName(list.filter((t) => reviewReason(t) === "category"));
   const single = groups.filter((g) => g.txns.length === 1).flatMap((g) => g.txns);
   const noInvoice = list.filter((t) => reviewReason(t) === "invoice");
-  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} busy={busy} dated keep={keep} />)}</ul>;
+  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} tagging={tagging} busy={busy} dated keep={keep} />)}</ul>;
   return (
     <>
       {groups.length > 0 && <p className="muted small">Estes estão em “Outros”. Escolha a categoria certa ou mantenha em Outros: nos dois casos, saem da fila.</p>}
@@ -216,7 +265,7 @@ function Queue({ list, save, split, busy }: { list: Txn[] } & Saving) {
 }
 
 // Uma escolha para todos os de mesmo nome. Tem botão, para não mudar dezenas com um clique na lista.
-function Together({ txns, save, busy }: { txns: Txn[] } & Omit<Saving, "split">) {
+function Together({ txns, save, busy }: { txns: Txn[] } & Pick<Saving, "save" | "busy">) {
   const [categoryId, setCategoryId] = useState("");
   return (
     <div className="actions together">
@@ -227,8 +276,10 @@ function Together({ txns, save, busy }: { txns: Txn[] } & Omit<Saving, "split">)
   );
 }
 
-function Row({ t, save, split, busy, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
+function Row({ t, save, split, tagging, busy, pick, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
   const [splitting, setSplitting] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const tag = tagging.tags.find((x) => x.id === t.tagId);
   const symbol = t.currency === "USD" ? "US$" : "R$";
   const details = [
     dated && formatDate(t.date),
@@ -239,8 +290,14 @@ function Row({ t, save, split, busy, dated = false, keep = false }: { t: Txn; da
   return (
     <li className="txn">
       <span className="txn-text">
-        <span className="txn-name">{t.description}</span>
-        <span className="txn-details">{details.filter(Boolean).join(" · ")}</span>
+        {pick ? (
+          <label className="txn-name"><input type="checkbox" checked={!pick.skipped.has(t.id)} onChange={() => pick.toggle(t.id)} /> {t.description}</label>
+        ) : <span className="txn-name">{t.description}</span>}
+        <span className="txn-details">
+          {details.filter(Boolean).join(" · ")}
+          {tag && <> · <span className="tag">{tag.name}</span></>}
+          {!pick && <button className="link keep" disabled={busy} aria-expanded={marking} aria-label={`${tag ? "Mudar o marcador de" : "Marcar"} ${t.description}`} onClick={() => setMarking(!marking)}>{tag ? "mudar" : "marcar"}</button>}
+        </span>
         {t.parts.length > 0 && <span className="txn-details">Dividido: {shares(t).map((s) => `${categoryById(s.categoryId)?.name ?? s.categoryId} ${inCurrency(symbol, s.amount)}`).join(" + ")}</span>}
       </span>
       <span className="txn-category">
@@ -250,6 +307,7 @@ function Row({ t, save, split, busy, dated = false, keep = false }: { t: Txn; da
         {t.cashDate !== null && <button className="link" disabled={busy} aria-expanded={splitting} aria-label={`Dividir ${t.description}`} onClick={() => setSplitting(!splitting)}>dividir</button>}
       </span>
       <span className="txn-value">{inCurrency(symbol, t.amount)}</span>
+      {marking && <TagForm tags={tagging.tags} current={t.tagId} what={t.description} busy={busy} onApply={(choice) => tagging.mark([t], choice, () => setMarking(false))} onClose={() => setMarking(false)} />}
       {splitting && <SplitForm t={t} symbol={symbol} split={split} busy={busy} onClose={() => setSplitting(false)} />}
     </li>
   );

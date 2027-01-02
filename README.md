@@ -65,10 +65,10 @@ para o outro, mais larga ela fica.
 | No menu | Telas | Para quê |
 |---|---|---|
 | Dia a dia | Início | Quanto sobrou no mês, o que já foi gasto e o que ainda é previsão, o que falta revisar, os próximos vencimentos e se o saldo cobre cada um, com exportação para o calendário do celular, para onde foi o dinheiro, um velocímetro para cada meta e aviso de mês acima da meta, sobra estimada por mês, patrimônio |
-| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, e dividir uma compra mista entre categorias, sem mudar o valor da fatura |
+| | Lançamentos | Compras do cartão: buscar, filtrar, corrigir a categoria, achada pelo nome, dividir uma compra mista entre categorias, sem mudar o valor da fatura, e marcar as compras de uma viagem ou festa, uma a uma ou várias de uma vez |
 | | Planilha | Categoria × mês, com o realizado separado do projetado; clique num valor para editar |
 | Entrada de dados | Importar | Recebe um ou mais arquivos, soltos na tela ou salvos em `~/FinApp/entrada`, e mostra a prévia de cada um; só grava quando você confirma |
-| | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento |
+| | Conferir extratos | Liga cada lançamento da conta ao valor que já está no orçamento; um Pix também pode receber marcador |
 | Planejar | Projeção | Sobra dos próximos dois anos, com faixa provável e cenários; à vista ou parcelado |
 | | Metas e cortes | Metas de custos fixos, onde dá para cortar, alertas de mês fora do normal, de cobrança em dobro e de assinatura que subiu de preço |
 | | Renda e gastos esperados | O que você espera receber e gastar por mês: a base da projeção |
@@ -84,6 +84,7 @@ para o outro, mais larga ela fica.
 | Patrimônio | Dívidas | Parcelas, pagamentos e cotações do banco; comparação entre amortizar e investir |
 | | Bens | Carro, imóvel e outros, pelo valor que você informar |
 | Relatórios | Ano, Mês, Imposto de Renda | Resumo do ano, demonstrativo do mês, meses atípicos e apoio à declaração; comparação entre a simplificada e a completa, com a renda dos holerites e o efeito de um PGBL |
+| | Marcadores | Quanto custou uma viagem, festa ou reforma, somando categorias: gasto, devolvido e total. Só soma; não muda o orçamento |
 | Ajustes | Contas | Contas de investimento: criar, renomear, digitar o saldo do mês e dar uma meta de rentabilidade |
 | | Categorias | Criar, renomear e esconder; dizer o que é custo fixo, o que aceita corte e o que entra no IR |
 | | Aparência | Modo claro, escuro ou o do sistema |

@@ -410,6 +410,9 @@ nav[hidden] { display: none; }
 .txn { display: grid; grid-template-columns: minmax(0, 1fr) 250px 120px; align-items: center; gap: 4px 14px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .txn-text { overflow-wrap: anywhere; }
 .txn-details { display: block; font-size: 12px; color: var(--muted); }
+.tag { display: inline-block; padding: 0 8px; border-radius: 9px; background: var(--accent-soft); color: var(--ink); }
+.txn-details .keep { margin-left: 8px; }
+.txns form.split { margin: 6px 0; }
 .txn-value { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .txn-category { display: flex; gap: 8px; align-items: center; }
 .txn-category .picker { flex: 1; }
