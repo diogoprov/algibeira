@@ -7,6 +7,7 @@ import { Empty, type Go } from "./Empty";
 import { allCategories, categoryById, categoryGroups, groupedOptions } from "./categoryList";
 import { send, useSave } from "./api";
 import { applyTag, type TagChoice, TagForm, type TagName, withTag } from "./TagForm";
+import { LooseNotes, NoteButton, NoteForm, type Notes, UnsavedNotes, useNotes } from "./Notes";
 import { SpreadForm } from "./SpreadForm";
 import { SPREAD_LABEL, type StoredSpread } from "./spreads";
 import { brl, inCurrency, typedBRL } from "./format";
@@ -28,6 +29,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
   // O último gravado, como estava antes, para desfazer. `more` é um passo opcional, como marcar as outras parcelas.
   const [last, setLast] = useState<{ text: string; undo: () => void; more?: { label: string; run: () => void } } | null>(null);
+  const notes = useNotes();
   const { busy, error, save: run } = useSave();
   const [filter, setFilter] = useState<Filter>({ ...NO_FILTER, onlyReview: review });
   const set = (patch: Partial<Filter>) => setFilter((f) => ({ ...f, ...patch }));
@@ -107,8 +109,15 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       onChanged();
     });
   const spreading: Spreading = { spreads, dilute };
+  const noting: Noting = {
+    notes,
+    saved: (t, before) => setLast({
+      text: `Nota gravada: ${t.description}.`,
+      undo: () => void run(async () => { notes.set((await send("/notes", { txnId: t.id, text: before })) as Notes["list"]); setLast(null); }),
+    }),
+  };
 
-  const shown = useMemo(() => (list ? filterTransactions(list, filter) : []), [list, filter]);
+  const shown = useMemo(() => (list ? filterTransactions(list, filter, notes.byTxn) : []), [list, filter, notes.list]);
   if (!list) return failed ? <LoadError>Não consegui ler os lançamentos.</LoadError> : <p className="muted">Lendo…</p>;
   if (list.length === 0) {
     return (
@@ -138,7 +147,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
         <input
           type="search"
           aria-label="Buscar"
-          placeholder="Buscar descrição ou categoria"
+          placeholder="Buscar nome, categoria, nota"
           value={filter.search}
           onChange={(e) => set({ search: e.target.value })}
         />
@@ -169,6 +178,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
           label="Categoria" blank="todas" value={filter.categoryId} onChange={(categoryId) => set({ categoryId })}
           groups={() => (["expense", "income"] as const).flatMap((kind) => groupedOptions(allCategories().map((c) => ({ ...c, hidden: false })), kind))}
         />
+        <label><input type="checkbox" checked={filter.withFile} onChange={(e) => set({ withFile: e.target.checked })} /> Com anexo</label>
         {filtered && <button onClick={() => setFilter({ ...NO_FILTER, onlyReview: filter.onlyReview })}>Limpar filtros</button>}
         {!filter.onlyReview && !picking && shown.length > 0 && <button onClick={() => setPicking(true)}>Marcar várias</button>}
       </div>
@@ -178,6 +188,9 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
         {foreign > 0 && <span className="muted"> (sem contar {foreign} em dólar)</span>}
       </p>
 
+      {notes.failed && <LoadError>Não consegui ler as notas.</LoadError>}
+      <UnsavedNotes notes={notes} />
+      <LooseNotes notes={notes.list} onChange={notes.set} />
       {picking && (
         <section className="card" aria-label="Marcar várias">
           <p><strong>{selected.length} de {shown.length} selecionadas.</strong> Use os filtros para achar as compras e tire a seleção do que não entra.</p>
@@ -189,7 +202,7 @@ export function Transactions({ onChanged, review, onGo }: { onChanged: () => voi
       {shown.length === 0 ? (
         <p className="muted">{filter.onlyReview && !filtered ? "Nada para revisar." : "Nenhum lançamento com esses filtros."}</p>
       ) : (
-        filter.onlyReview ? <Queue list={shown} save={save} split={split} tagging={tagging} spreading={spreading} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} tagging={tagging} spreading={spreading} busy={busy} pick={picking ? { skipped, toggle: (id) => setSkipped((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; }) } : undefined} />
+        filter.onlyReview ? <Queue list={shown} save={save} split={split} tagging={tagging} spreading={spreading} noting={noting} busy={busy} /> : <Days key={JSON.stringify(filter)} list={shown} categoryId={filter.categoryId} save={save} split={split} tagging={tagging} spreading={spreading} noting={noting} busy={busy} pick={picking ? { skipped, toggle: (id) => setSkipped((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; }) } : undefined} />
       )}
       {/* Preso embaixo da janela: quem rolou a lista também vê, e pode desfazer. */}
       {(error || last) && (
@@ -212,7 +225,8 @@ type Split = (t: Txn, parts: { categoryId: string; amount: string }[], onDone: (
 interface Mark { id: number; tagId: number | null }
 interface Tagging { tags: TagName[]; mark: (txns: readonly Txn[], choice: TagChoice, onDone: () => void) => void }
 interface Spreading { spreads: ReadonlyMap<number, SpreadKind>; dilute: (t: Txn, kind: SpreadKind | null, onDone: () => void) => void }
-interface Saving { save: Save; split: Split; tagging: Tagging; spreading: Spreading; busy: boolean; pick?: Picking | undefined }
+interface Noting { notes: Notes; saved: (t: Txn, before: string) => void }
+interface Saving { save: Save; split: Split; tagging: Tagging; spreading: Spreading; noting: Noting; busy: boolean; pick?: Picking | undefined }
 interface Picking { skipped: ReadonlySet<number>; toggle: (id: number) => void } // só ao marcar várias
 
 function Total({ txns, categoryId }: { txns: Txn[]; categoryId?: string }) {
@@ -249,11 +263,11 @@ function Day({ date, txns, categoryId, ...saving }: { date: string; txns: Txn[];
 }
 
 // Primeiro o que dá para resolver aqui: a categoria. Sem fatura, só a importação resolve.
-function Queue({ list, save, split, tagging, spreading, busy }: { list: Txn[] } & Saving) {
+function Queue({ list, save, split, tagging, spreading, noting, busy }: { list: Txn[] } & Saving) {
   const groups = byName(list.filter((t) => reviewReason(t) === "category"));
   const single = groups.filter((g) => g.txns.length === 1).flatMap((g) => g.txns);
   const noInvoice = list.filter((t) => reviewReason(t) === "invoice");
-  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} tagging={tagging} spreading={spreading} busy={busy} dated keep={keep} />)}</ul>;
+  const rows = (txns: Txn[], keep: boolean) => <ul>{txns.map((t) => <Row key={t.id} t={t} save={save} split={split} tagging={tagging} spreading={spreading} noting={noting} busy={busy} dated keep={keep} />)}</ul>;
   return (
     <>
       {groups.length > 0 && <p className="muted small">Estes estão em “Outros”. Escolha a categoria certa ou mantenha em Outros: nos dois casos, saem da fila.</p>}
@@ -294,10 +308,11 @@ function Together({ txns, save, busy }: { txns: Txn[] } & Pick<Saving, "save" | 
 // Abaixo disto, 1/12 quase não muda a média, e o botão só encheria a lista.
 const SPREAD_FROM = 500;
 
-function Row({ t, save, split, tagging, spreading, busy, pick, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
+function Row({ t, save, split, tagging, spreading, noting, busy, pick, dated = false, keep = false }: { t: Txn; dated?: boolean; keep?: boolean } & Saving) {
   const [splitting, setSplitting] = useState(false);
   const [marking, setMarking] = useState(false);
   const [diluting, setDiluting] = useState(false);
+  const [writing, setWriting] = useState(false);
   const spread = spreading.spreads.get(t.id) ?? null;
   const large = t.installment === null && t.cashDate !== null && t.currency === "BRL" && new Decimal(t.amount).gte(SPREAD_FROM);
   const tag = tagging.tags.find((x) => x.id === t.tagId);
@@ -319,6 +334,7 @@ function Row({ t, save, split, tagging, spreading, busy, pick, dated = false, ke
           {tag && <> · <span className="tag">{tag.name}</span></>}
           {!pick && <button className="link keep" disabled={busy} aria-expanded={marking} aria-label={`${tag ? "Mudar o marcador de" : "Marcar"} ${t.description}`} onClick={() => setMarking(!marking)}>{tag ? "mudar" : "marcar"}</button>}
           {!pick && (large || spread) && <button className="link keep" disabled={busy} aria-expanded={diluting} aria-label={spread ? `${t.description}: ${SPREAD_LABEL[spread]}. Mudar` : `Diluir ${t.description}`} onClick={() => setDiluting(!diluting)}>{spread ? SPREAD_LABEL[spread] : "diluir"}</button>}
+          {!pick && <NoteButton notes={noting.notes} target={{ txnId: t.id }} what={t.description} open={writing} onClick={() => setWriting(!writing)} />}
         </span>
         {t.parts.length > 0 && <span className="txn-details">Dividido: {shares(t).map((s) => `${categoryById(s.categoryId)?.name ?? s.categoryId} ${inCurrency(symbol, s.amount)}`).join(" + ")}</span>}
       </span>
@@ -331,6 +347,7 @@ function Row({ t, save, split, tagging, spreading, busy, pick, dated = false, ke
       <span className="txn-value">{inCurrency(symbol, t.amount)}</span>
       {marking && <TagForm tags={tagging.tags} current={t.tagId} what={t.description} busy={busy} onApply={(choice) => tagging.mark([t], choice, () => setMarking(false))} onClose={() => setMarking(false)} />}
       {diluting && <SpreadForm what={t.description} amount={t.amount} current={spread} busy={busy} onApply={(kind) => spreading.dilute(t, kind, () => setDiluting(false))} onClose={() => setDiluting(false)} />}
+      {writing && <NoteForm notes={noting.notes} target={{ txnId: t.id }} what={t.description} parts={t.installment !== null} onSaved={(before) => { noting.saved(t, before); setWriting(false); }} onClose={() => setWriting(false)} />}
       {splitting && <SplitForm t={t} symbol={symbol} split={split} busy={busy} onClose={() => setSplitting(false)} />}
     </li>
   );

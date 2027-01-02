@@ -1,5 +1,6 @@
 import { type Currency, findCategory, isTypedAmount, money, purchaseDate, sum, typedDecimal } from "@finapp/core";
 import { categoryById } from "./categoryList";
+import type { Note } from "./Notes";
 
 // Lançamento como vem do servidor (GET /transactions). Valor em texto decimal exato.
 export interface Txn {
@@ -50,12 +51,13 @@ export interface Filter {
   account: string;
   categoryId: string;
   onlyReview: boolean;
+  withFile: boolean; // com anexo
 }
-export const NO_FILTER: Filter = { search: "", from: "", to: "", month: "", account: "", categoryId: "", onlyReview: false };
+export const NO_FILTER: Filter = { search: "", from: "", to: "", month: "", account: "", categoryId: "", onlyReview: false, withFile: false };
 
 export const normalize = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-export function filterTransactions(list: readonly Txn[], f: Filter): Txn[] {
+export function filterTransactions(list: readonly Txn[], f: Filter, notes: ReadonlyMap<number, Note> = new Map()): Txn[] {
   const search = normalize(f.search);
   return list
     .filter(
@@ -66,7 +68,8 @@ export function filterTransactions(list: readonly Txn[], f: Filter): Txn[] {
         (f.account === "" || t.account === f.account) &&
         (f.categoryId === "" || shares(t).some((s) => s.categoryId === f.categoryId)) &&
         (!f.onlyReview || reviewReason(t) !== null) &&
-        normalize(`${t.description} ${shares(t).map((s) => categoryById(s.categoryId)?.name ?? "").join(" ")}`).includes(search),
+        (!f.withFile || (notes.get(t.id)?.files.length ?? 0) > 0) &&
+        normalize(`${t.description} ${shares(t).map((s) => categoryById(s.categoryId)?.name ?? "").join(" ")} ${notes.get(t.id)?.text ?? ""}`).includes(search),
     )
     .sort((a, b) => b.date.localeCompare(a.date) || a.id - b.id);
 }

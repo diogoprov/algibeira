@@ -14,6 +14,7 @@ testes novos; **G** = várias entregas.
 - Pasta de entrada: o que é salvo nela aparece no app para revisar, e só entra com confirmação.
 - Extratos em OFX, de qualquer banco.
 - Marcadores: um rótulo que cruza categorias, como uma viagem ou uma festa, com o total de cada um. Valem para compras e para linhas do extrato, e a parcela nova herda o da compra.
+- Nota e anexo na compra ou na linha do extrato: a nota vale para todas as parcelas, e o arquivo (PDF, JPG, PNG ou HEIC) fica numa pasta do computador, com cópia na nuvem.
 - Gasto grande diluído: o que volta todo ano conta em 12 partes nas médias, nos alertas e nas metas; o que foi só desta vez sai das médias. O valor do mês na Planilha não muda.
 - Compras no cartão no mês, ao lado das feitas até o mesmo dia do mês anterior e do normal. Vale a data da compra, não o mês da fatura.
 - Conferência dos extratos com o orçamento, com correção do que o app ligou errado.
@@ -61,9 +62,8 @@ Sem assinatura digital paga, o Windows pode mostrar um alerta na primeira abertu
 
 Ideias tiradas da comparação com o [iFinance](https://www.syniumsoftware.com/ifinance), pelas páginas e pelo manual do site, sem testar o programa. Em ordem:
 
-1. **Nota e anexo.** Um comentário ou a nota fiscal guardados na compra. O anexo fica no computador e precisa entrar na cópia de segurança. (M)
-2. **Busca por valor.** Achar uma compra em Lançamentos pelo valor, além da descrição e da categoria. (P)
-3. **Exportar em CSV.** Baixar os lançamentos e a planilha, só quando você pedir. (P)
+1. **Busca por valor.** Achar uma compra em Lançamentos pelo valor, além da descrição e da categoria. (P)
+2. **Exportar em CSV.** Baixar os lançamentos e a planilha, só quando você pedir. (P)
 
 ## Planejamento de vida
 

@@ -421,6 +421,14 @@ nav[hidden] { display: none; }
 .split-part { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .filters .split-part label:has(> input) { flex-direction: row; align-items: center; }
 .split-rest { flex-basis: 100%; }
+form.note { display: grid; gap: 10px; max-width: 640px; }
+form.note label { display: grid; gap: 4px; }
+form.note textarea { font: inherit; font-size: 14px; box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--card); color: var(--ink); resize: vertical; }
+form.note .actions { margin: 0; }
+.note-files { margin: 0; padding: 0; list-style: none; }
+.note-files .keep { margin-left: 8px; }
+.txn-details .keep { text-align: left; }
+.note-files li { padding: 2px 0; overflow-wrap: anywhere; }
 .together { flex-wrap: wrap; margin: 8px 0; }
 /* Estreita: nome e valor na primeira linha, categoria embaixo. */
 @media (max-width: 800px) {

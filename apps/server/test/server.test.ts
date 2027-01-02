@@ -269,7 +269,7 @@ describe("lançamentos", () => {
     const list = (await call("127.0.0.1", "GET", "/transactions")).json as { id: number }[];
     expect(list).toEqual([{
       id: 1, account: "Cartão", date: "2098-01-05", cashDate: "2098-02-10", amount: "10.5", currency: "BRL",
-      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false, parts: [], tagId: null,
+      description: "Loja", bankDescription: null, categoryId: outros, installment: { n: 1, of: 3 }, reviewed: false, parts: [], tagId: null, noteId: null,
     }]);
     const path = "/transactions/category";
     const ids = [list[0]!.id];
@@ -438,6 +438,46 @@ describe("cópia de segurança", () => {
     } finally {
       app.close();
     }
+  });
+});
+
+describe("notas e anexos", () => {
+  // ⚠️ Banco, compra e arquivo fictícios, numa pasta temporária.
+  const dir = join(mkdtempSync(join(tmpdir(), "finapp-anexos-")), "anexos");
+  const store = openStore(":memory:");
+  store.exec(`INSERT INTO import_batch (source, file_hash, imported_at, parsed_count, inserted_count, conflict_count) VALUES ('teste', 't', '2099-01-01', 1, 1, 0);
+    INSERT INTO txn (account, date, cash_date, amount, currency, description, category_id, dedupe_key, import_batch_id) VALUES ('Cartão', '2099-01-05', NULL, '10', 'BRL', 'Loja', 'expense/x/y', 'k', 1)`);
+  const opened: string[] = [];
+  let added = 0;
+  const app = createApp(store, undefined, undefined, undefined, [], { dir, open: async (path) => { if (opened.length > 0) throw new Error("sem programa"); opened.push(path); }, added: () => added++ });
+  let base = "";
+  beforeAll(async () => void (base = `http://127.0.0.1:${await listen(app, 0)}/api/notes`));
+  afterAll(() => void app.close());
+  const ask = async (path: string, method: string, body?: string | Uint8Array<ArrayBuffer>, headers: Record<string, string> = { "x-finapp": "1" }) => {
+    const r = await fetch(base + path, { method, headers, ...(body === undefined ? {} : { body }) });
+    return { status: r.status, body: (await r.json()) as unknown };
+  };
+
+  it("grava o texto, anexa, abre, remove e avisa da cópia", async () => {
+    expect(await ask("", "POST", JSON.stringify({ txnId: 1, text: "garantia" }))).toMatchObject({ status: 200, body: [{ text: "garantia", txns: [1] }] });
+    expect(await ask("/files?txnId=1&nome=nota%20a.pdf", "POST", "%PDF-1.4")).toMatchObject({ status: 200, body: [{ files: [{ id: 1, name: "nota a.pdf" }] }] });
+    expect(added).toBe(1);
+    expect(await ask("/files/1/open", "POST")).toMatchObject({ status: 200 });
+    expect(opened).toEqual([expect.stringContaining(join(dir, "nota a-"))]);
+    expect(await ask("/files/1/open", "POST")).toMatchObject({ status: 500, body: { error: expect.stringContaining("Ele está em") } });
+    expect(await ask("/loose/1", "DELETE")).toMatchObject({ status: 400 });
+    expect(await ask("/files/1", "DELETE")).toMatchObject({ status: 200, body: [{ text: "garantia", files: [] }] });
+    expect(await ask("/files/1/open", "POST")).toMatchObject({ status: 404 });
+  });
+
+  it("recusa pedido de outra página, alvo errado, arquivo de outro tipo e grande demais", async () => {
+    expect(await ask("/files?txnId=1&nome=a.pdf", "POST", "%PDF-1.4", {})).toMatchObject({ status: 403 });
+    expect(await ask("/files/1/open", "POST", undefined, {})).toMatchObject({ status: 403 });
+    for (const q of ["nome=a.pdf", "txnId=1&lineId=1&nome=a.pdf", "txnId=x&nome=a.pdf"]) expect(await ask(`/files?${q}`, "POST", "%PDF-1.4")).toMatchObject({ status: 400 });
+    expect(await ask("", "POST", JSON.stringify({ txnId: 1 }))).toMatchObject({ status: 400 });
+    expect(await ask("/files?txnId=1&nome=a.pdf", "POST", "MZ")).toMatchObject({ status: 400, body: { error: expect.stringContaining("PDF, JPG") } });
+    expect(await ask("/files?txnId=1&nome=a.pdf", "POST", new Uint8Array(10 * 1024 * 1024 + 1))).toMatchObject({ status: 413 });
+    expect(added).toBe(1);
   });
 });
 

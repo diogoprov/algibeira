@@ -47,6 +47,9 @@ export async function parseInvoiceFile(bytes: Buffer, name: string): Promise<Inv
 // igual a uma de outra fatura (vencimento errado no nome do arquivo, ou duas compras de verdade).
 export class UnconfirmedError extends Error {}
 
+// Como a nota solta diz de que compra era.
+const originOf = (t: Transaction): string => `${t.description}, ${t.date.split("-").reverse().join("/")}, R$ ${t.amount.amount.toFixed(2).replace(".", ",")}`;
+
 export function importInvoice(
   db: DatabaseSync, file: InvoiceFile, commit: boolean, { accepted = false, spread = false, now = new Date() }: { accepted?: boolean; spread?: boolean; now?: Date } = {},
 ) {
@@ -67,12 +70,18 @@ export function importInvoice(
     account, date: l.date, cashDate: dueDate, amount: l.amount, description: l.description,
     categoryId: suggestCategory(l.description, history), installment: l.installment,
   });
-  // Parcela nova de uma compra marcada herda o marcador. Se as que já estão no app divergem, o usuário decide.
+  // Parcela nova herda o marcador e a nota da compra. Se as que já estão no app divergem, o usuário decide.
   const tagNames = new Map((db.prepare("SELECT id, name FROM tag").all() as { id: number; name: string }[]).map((t) => [t.id, t.name]));
-  const tagOf = (t: Transaction): number | null => {
-    const tags = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s.tagId));
-    return tags.size === 1 ? [...tags][0]! : null;
+  const inherited = (t: Transaction, key: "tagId" | "noteId"): number | null => {
+    const ids = new Set(stored.filter((s) => samePurchase(s, t)).map((s) => s[key]));
+    return ids.size === 1 ? [...ids][0]! : null;
   };
+  // Duas parcelas iguais na mesma fatura: não dá para saber de qual compra é a nota.
+  const twin = (t: Transaction) => t.installment !== null && lines.filter((l) => l.installment?.n === t.installment!.n && stored.some((s) => samePurchase(s, t) && samePurchase(s, toTxn(l)))).length > 1;
+  const inUse = new Set(
+    (db.prepare("SELECT id, note_id FROM txn WHERE note_id IS NOT NULL").all() as { id: number; note_id: number }[])
+      .filter((r) => !m.missing.some((x) => x.id === r.id)).map((r) => r.note_id),
+  );
   const keys = dedupeKeys(lines.map(toTxn));
   // Chave já usada por uma linha que fica: passa para a próxima ocorrência livre.
   const leaving = new Set(m.missing.map((r) => r.id));
@@ -88,7 +97,7 @@ export function importInvoice(
     if (other && other !== dueDate) repeated.push({ ...t, otherDueDate: other });
     while (taken.has(key)) key = key.replace(/\d+$/, (n) => String(Number(n) + 1));
     taken.set(key, dueDate);
-    return { t, key, tagId: tagOf(t) };
+    return { t, key, tagId: inherited(t, "tagId"), noteId: twin(t) ? null : inherited(t, "noteId") };
   });
   const total = sum(lines.map((l) => l.amount), "BRL").amount;
   // Estorno posto em receita não mexe na despesa do mês.
@@ -111,7 +120,7 @@ export function importInvoice(
     matched: m.matched.length,
     resolved: m.resolved.map(({ row, line }) => ({ ...row, billed: line.amount.amount })),
     added: added.map(({ t, tagId }, i) => ({ ...t, tag: tagId === null ? null : tagNames.get(tagId)!, yearly: yearly[i]! })),
-    removed: m.missing,
+    removed: m.missing.map((r) => ({ ...r, loosens: r.noteId !== null && !inUse.has(r.noteId) })), // a nota fica solta
   };
   if (!commit) return { status: "preview" as const, ...result };
   if (!accepted && (warnings.removesBank || warnings.closedMonth || repeated.length > 0)) throw new UnconfirmedError("esta fatura precisa de confirmação");
@@ -131,7 +140,12 @@ export function importInvoice(
        ON CONFLICT (account, due_date) DO UPDATE SET total = excluded.total, import_batch_id = excluded.import_batch_id`,
     ).run(account, dueDate, total.toString(), id);
     const remove = db.prepare("DELETE FROM txn WHERE id = ?");
-    for (const r of m.missing) remove.run(r.id);
+    // A nota não sai com a compra: fica solta em Lançamentos, dizendo de onde veio.
+    const loosen = db.prepare("UPDATE note SET origin = ? WHERE id = ?");
+    for (const r of m.missing) {
+      if (r.noteId !== null) loosen.run(originOf(r), r.noteId);
+      remove.run(r.id);
+    }
     // A data do banco também vale: o app já teve compra com o mês trocado.
     const learn = db.prepare("UPDATE txn SET bank_description = ?, date = ? WHERE id = ?");
     for (const { line, row } of [...m.matched, ...m.resolved]) learn.run(line.description, line.date, row.id);
@@ -140,13 +154,15 @@ export function importInvoice(
     for (const { line, row } of m.resolved) resolve.run(account, dueDate, line.amount.amount.toString(), row.id);
     const insert = db.prepare(
       `INSERT INTO txn (account, date, cash_date, amount, currency, description, bank_description, category_id,
-                        installment_n, installment_count, dedupe_key, import_batch_id, tag_id)
-       VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        installment_n, installment_count, dedupe_key, import_batch_id, tag_id, note_id)
+       VALUES (?, ?, ?, ?, 'BRL', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const [i, { t, key, tagId }] of added.entries()) {
+    // A compra que volta igual recupera a nota que tinha ficado solta.
+    const loose = db.prepare(`SELECT id FROM note WHERE origin = ? AND NOT EXISTS (SELECT 1 FROM txn WHERE note_id = note.id) AND NOT EXISTS (SELECT 1 FROM statement_line WHERE note_id = note.id)`);
+    for (const [i, { t, key, tagId, noteId }] of added.entries()) {
       const { lastInsertRowid } = insert.run(
         account, t.date, dueDate, t.amount.amount.toString(), t.description, t.description, t.categoryId,
-        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId,
+        t.installment?.n ?? null, t.installment?.of ?? null, key, id, tagId, noteId ?? (loose.get(originOf(t)) as { id: number } | undefined)?.id ?? null,
       );
       if (spread && yearly[i] !== null) setSpread(db, { txnId: Number(lastInsertRowid) }, "yearly");
     }
